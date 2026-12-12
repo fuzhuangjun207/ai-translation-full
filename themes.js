@@ -4,7 +4,7 @@
   var THEMES=[
     ["","默认","#0a0e14","#93c7ee","#eef3f8"],
     ["snow","雪山白","#eef2f6","#2e6ea6","#c9d8e6"],
-    ["deepblue","深空蓝","#0b1420","#8fc3ec","#22354c"],
+    ["deepblue","深空蓝","#04122e","#0a7cff","#54c2ff"],
     ["deepblack","深空黑","#06080c","#93c7ee","#202a38"],
     ["glacier","冰川蓝","#e8f2f8","#1f6fae","#a8d2ec"],
     ["warm","暖阳橙","#f7efe7","#b45a24","#f0c9a3"],
@@ -37,7 +37,19 @@
     });
     wrap.appendChild(grid);return wrap;
   }
+
+  function ensureOrb(){
+    if(document.getElementById("deepOrb"))return;
+    var h1=document.querySelector("h1");
+    if(!h1||(h1.textContent||"").trim()!=="翻译")return;
+    var header=h1.closest("header")||h1.parentElement;
+    if(!header||!header.parentElement)return;
+    var wrap=document.createElement("div");wrap.className="deep-orb-wrap";wrap.id="deepOrb";wrap.setAttribute("aria-hidden","true");
+    wrap.innerHTML='<div class="deep-orb"><span>文A</span></div>';
+    header.parentElement.insertBefore(wrap,header.nextSibling);
+  }
   function inject(){
+    ensureOrb();
     if(document.getElementById("themePicker"))return;
     var els=document.querySelectorAll("p,div,span,h1,h2,h3");
     for(var i=0;i<els.length;i++){
