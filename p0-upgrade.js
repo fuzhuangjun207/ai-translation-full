@@ -5,7 +5,7 @@ var LS=window.localStorage;
 function get(k,d){try{var v=LS.getItem("p0up-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}
 function set(k,v){try{LS.setItem("p0up-"+k,JSON.stringify(v))}catch(e){}}
 /* 全局异常日志(只存事件不存私人文本,上限100) */
-function logErr(type,msg){try{var a=get("errlog",[]);a.push({t:new Date().toISOString(),type:type,msg:String(msg||"").slice(0,200)});if(a.length>100)a=a.slice(-100);set("errlog",a)}catch(e){}}
+function logErr(type,msg){try{var a=get("errlog",[]);a.push({t:new Date().toISOString(),type:type,msg:(window.__batch1?__batch1.sanitizeText(msg):String(msg||"")).slice(0,200)});if(a.length>100)a=a.slice(-100);set("errlog",a)}catch(e){}}
 window.__errLog=logErr;
 window.addEventListener("error",function(e){logErr("error",(e.message||"")+" @"+(e.filename||"")+":"+(e.lineno||""))});
 window.addEventListener("unhandledrejection",function(e){logErr("promise",e.reason&&e.reason.message||e.reason)});
@@ -54,7 +54,7 @@ function openPanel(){
   ["数据管理","导出本机数据或清空(二次确认)在下方。"],
   ["隐私说明","翻译文本会发送给免费翻译接口(Google/MyMemory)处理；AI功能发送给免费LLM通道或你自带Key的服务商；账号/历史/生词只存本机浏览器，不上传服务器，换设备不同步；清除浏览器数据即删除本机数据；第三方服务的数据无法代为删除。"],
   ["网络设置","接口状态检测在下方；翻译失败自动重试并保留原文。"],
-  ["关于软件","版本 v34(P0全面升级)。异常日志只记录错误事件不记录私人文本，可查看/导出。"]];
+  ["关于软件","版本 v38(第一批修复 B7/E1/A4/A3)。异常日志只记录错误事件不记录私人文本，可查看/导出。"]];
  var h='<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">⚙️ 设置中心</h2><button id="p0close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:15px">关闭</button></div>';
  cats.forEach(function(c){h+='<div style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin-top:12px"><div style="font-weight:700;font-size:16px">'+c[0]+'</div><div style="color:#94a3b8;font-size:13px;margin-top:6px;line-height:1.6">'+c[1]+'</div><div class="p0ctl" data-cat="'+c[0]+'"></div></div>'});
  panel.innerHTML=h;document.body.appendChild(panel);
@@ -73,8 +73,7 @@ function openPanel(){
  row(ctl("字幕设置"),"识别看门狗",[["开启",true],["关闭",false]],"watchdog");
  row(ctl("字幕设置"),"切后台释放麦克风",[["开启",true],["关闭",false]],"micRelease");
  var dc=el('<div style="display:flex;gap:8px;margin-top:10px"><button style="flex:1;padding:11px;border-radius:12px;border:0;background:#1e293b;color:#fff">导出本机数据</button><button style="flex:1;padding:11px;border-radius:12px;border:0;background:#7f1d1d;color:#fff">清空本机数据</button></div>');
- dc.children[0].onclick=function(){var out={};for(var i=0;i<LS.length;i++){var k=LS.key(i);out[k]=LS.getItem(k)}
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download="translation-data.json";a.click()};
+ dc.children[0].onclick=function(){if(window.__batch1){__batch1.downloadBackup();alert("已导出统一备份(已排除 API Key 与密码哈希)。导入恢复在「☰更多→🛡数据与术语」。")}else alert("备份模块未加载,请刷新重试")};
  dc.children[1].onclick=function(){if(confirm("确定清空全部本机数据(账号/历史/生词)?")&&confirm("再次确认:清空后无法恢复")){LS.clear();alert("已清空,页面将刷新");location.reload()}};
  ctl("数据管理").appendChild(dc);
  var nc=el('<div style="margin-top:10px"><button style="padding:11px 18px;border-radius:12px;border:0;background:#0a7cff;color:#fff">检测接口状态</button><div style="color:#94a3b8;font-size:13px;margin-top:8px"></div></div>');

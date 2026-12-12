@@ -431,27 +431,43 @@
       : [["MyMemory", viaMyMemory], ["Google", viaGoogle]];
     // 长文本按段落分段,保留段落顺序与空行
     var paras = String(text).split(/\n{2,}/), outParas = [], used = {}, segCount = 0;
+    var B1 = window.__batch1 || null;
+    var totalSegs = paras.reduce(function (n, p) { return n + chunks(p, 450).filter(function (x) { return x.trim(); }).length; }, 0);
+    var doneSegs = 0;
     for (var pi = 0; pi < paras.length; pi++) {
       var parts = chunks(paras[pi], 450), out = [];
       for (var i = 0; i < parts.length; i++) {
         if (!parts[i].trim()) { out.push(parts[i]); continue; }
         segCount++; var done = null, lastErr = null;
+        if (B1) done = B1.segGet(parts[i], from, to); // E1 成功段落盘复用,不重复提交
+        if (done !== null) { used["本机段缓存"] = 1; }
         for (var attempt = 0; attempt < 2 && done === null; attempt++) { // 失败自动重试一次
           for (var ei = 0; ei < engines.length; ei++) {
-            try { done = await engines[ei][1](parts[i], from, to); used[engines[ei][0]] = 1; break; }
+            try {
+              var prot = B1 ? B1.protectTerms(parts[i], from, to) : { text: parts[i], hits: [] }; // A3 译前约束
+              var raw = await engines[ei][1](prot.text, from, to);
+              done = B1 ? B1.restoreTerms(raw, prot.hits, parts[i]).text : raw; // A3 译后检查
+              used[engines[ei][0]] = 1; break;
+            }
             catch (e) { lastErr = e; }
           }
           if (done === null && attempt === 0) await new Promise(function (r) { setTimeout(r, 600); });
         }
-        if (done === null) throw lastErr || new Error("translate failed"); // 原文由调用方保留
-        out.push(done);
+        if (done === null) {
+          if (B1) B1.taskSave({ text: String(text), from: from, to: to, doneSegs: doneSegs, totalSegs: totalSegs, failedAt: new Date().toISOString() }); // E1 保留任务
+          throw lastErr || new Error("translate failed"); // 原文由调用方保留
+        }
+        if (B1) B1.segPut(parts[i], from, to, done);
+        doneSegs++; out.push(done);
       }
       outParas.push(out.join(""));
     }
+    if (B1) { var t = B1.taskGet(); if (t && t.text === String(text)) B1.taskClear(); }
     var joined = outParas.join("\n\n");
     window.dispatchEvent(new CustomEvent("__engine",{detail:{engine:Object.keys(used).join("+")||"机器翻译",from:from,to:to,segments:segCount}}));
     return to === "zh" || to === "yue" ? toSimplified(joined) : joined;
   }
+  window.__translateText = translateText;
   function resolveLangs(text, from, to) {
     var f = !from || from === "auto" ? detectLang(text) : from;
     var t = !to || to === "auto" ? (f === "zh" ? "en" : "zh") : (to === "zh-TW" || to === "cht" ? "zh" : to);

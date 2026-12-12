@@ -37,6 +37,7 @@ var DOMAINS={
  '金融':[['interest rate','利率'],['inflation','通货膨胀'],['dividend','股息'],['equity','股权'],['bond','债券'],['portfolio','投资组合'],['asset','资产'],['liability','负债'],['revenue','营收'],['profit margin','利润率'],['cash flow','现金流'],['exchange rate','汇率'],['mortgage','抵押贷款'],['derivative','衍生品'],['liquidity','流动性'],['valuation','估值'],['shareholder','股东'],['audit','审计'],['fiscal year','财年'],['capital','资本']]
 };
 function allTerms(domain){var custom=load(LS.custom,[]);return (DOMAINS[domain]||[]).concat(custom)}
+window.__p0Terms={DOMAINS:DOMAINS,allTerms:allTerms};
 function termHits(text,domain){return allTerms(domain).filter(function(p){return text.toLowerCase().indexOf(p[0].toLowerCase())>=0})}
 
 /* ---------- 反向检测：词级 diff + 数字/专名遗漏检查（规则，不造假百分比） ---------- */

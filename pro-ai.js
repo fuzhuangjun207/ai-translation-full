@@ -1000,7 +1000,9 @@ function (e) { box.fail(e, runBtn, goSettings);});
       }
     }
 
+    function persistCues() { try { localStorage.setItem('batch1.cues.v1', JSON.stringify(cues)); } catch (e) {} }
     function render() {
+      persistCues(); // E1 字幕(含已译)持久化,刷新不丢
       tableWrap.innerHTML = '';
       if (!cues.length) {
         status.textContent = '尚未导入字幕。';
@@ -1118,8 +1120,10 @@ function (e) { box.fail(e, runBtn, goSettings);});
         var tl = tlMap[tgtSel.value] || 'zh-CN';
         job = indexes.reduce(function (seq, idx) {
           return seq.then(function () {
-            return translateGtx(cues[idx].text.replace(/\n/g, ' '), 'auto', tl).then(function (t) {
-              cues[idx].translation = t; done++; label = 'Google gtx 非官方端点'; progress(); render();
+            var prot = window.__batch1 ? __batch1.protectTerms(cues[idx].text.replace(/\n/g, ' '), 'en', tl === 'zh-CN' ? 'zh' : tl) : { text: cues[idx].text.replace(/\n/g, ' '), hits: [] };
+            return translateGtx(prot.text, 'auto', tl).then(function (t) {
+              cues[idx].translation = window.__batch1 ? __batch1.restoreTerms(t, prot.hits, cues[idx].text).text : t;
+              done++; label = 'Google gtx 非官方端点'; progress(); render();
             });
           });
         }, Promise.resolve());
@@ -1129,7 +1133,8 @@ function (e) { box.fail(e, runBtn, goSettings);});
         for (var i = 0; i < indexes.length; i += 15) batches.push(indexes.slice(i, i + 15));
         job = batches.reduce(function (seq, batch) {
           return seq.then(function () {
-            var numbered = batch.map(function (idx, j) { return (j + 1) + '. ' + cues[idx].text.replace(/\n/g, ' '); }).join('\n');
+            var prots = batch.map(function (idx) { return window.__batch1 ? __batch1.protectTerms(cues[idx].text.replace(/\n/g, ' '), 'en', 'zh') : { text: cues[idx].text.replace(/\n/g, ' '), hits: [] }; });
+            var numbered = batch.map(function (idx, j) { return (j + 1) + '. ' + prots[j].text; }).join('\n');
             return chat([
               { role: 'system', content: '你是字幕译者。逐条翻译，保持编号与行数完全一致，每条译文占一行，不要合并、不要遗漏、不要解释。译文简洁，适合字幕阅读。' },
               { role: 'user', content: '把下面 ' + batch.length + ' 条字幕翻译为「' + tgtSel.value + '」，严格按相同编号逐行输出：\n\n' + numbered }
@@ -1142,7 +1147,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
               });
               var missing = [];
               batch.forEach(function (idx, j) {
-                if (map[j + 1]) { cues[idx].translation = map[j + 1]; done++; }
+                if (map[j + 1]) { cues[idx].translation = window.__batch1 ? __batch1.restoreTerms(map[j + 1], prots[j].hits, cues[idx].text).text : map[j + 1]; done++; }
                 else missing.push(idx);
               });
               progress(); render();
@@ -1169,7 +1174,8 @@ function (e) { box.fail(e, runBtn, goSettings);});
       }).then(function () { translateAllBtn.disabled = false; });
     }
     translateAllBtn.addEventListener('click', function () {
-      translateCues(cues.map(function (_, i) { return i; }));
+      var pending = cues.map(function (c, i) { return c.translation ? -1 : i; }).filter(function (i) { return i >= 0; });
+      translateCues(pending.length ? pending : cues.map(function (_, i) { return i; })); // E1 只译未译,不重复提交成功条
     });
 
     function guardExport() {
@@ -1187,7 +1193,10 @@ function (e) { box.fail(e, runBtn, goSettings);});
     exportBi.addEventListener('click', function () { if (guardExport()) download('subtitles-bilingual.srt', formatSRT(cues, 'bilingual')); });
     exportVtt.addEventListener('click', function () { if (guardExport()) download('subtitles-bilingual.vtt', formatVTT(cues, 'bilingual'), 'text/vtt;charset=utf-8'); });
 
+    try { var savedCues = JSON.parse(localStorage.getItem('batch1.cues.v1') || '[]');
+      if (Array.isArray(savedCues) && savedCues.length) cues = savedCues; } catch (e) {}
     render();
+    if (cues.length) status.textContent = '已恢复上次字幕 ' + cues.length + ' 条(含已译 ' + cues.filter(function (c) { return c.translation; }).length + ' 条)。';
     return { loadCues: function (c) { loadCues(c, '已从音频转写导入。'); }, getCues: function () { return cues; } };
   }
 
