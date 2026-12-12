@@ -20,7 +20,7 @@
     if (srcDesc && srcDesc.set) {
       Object.defineProperty(HTMLMediaElement.prototype, "src", {
         get: srcDesc.get,
-        set: function (v) { var m = ttsMap[v]; if (m) { try { this.referrerPolicy = "no-referrer"; } catch (e) {} } srcDesc.set.call(this, m || v); },
+        set: function (v) { var m = ttsMap[v]; if (m) { try { this.referrerPolicy = "no-referrer"; } catch (e) {} this.__ttsMeta = m; this.__ttsGen = (this.__ttsGen || 0) + 1; srcDesc.set.call(this, m.url); return; } if (typeof v === "string" && /gettts|translate_tts|dictvoice/.test(v)) { this.__ttsMeta = metaFromUrl(v); this.__ttsGen = (this.__ttsGen || 0) + 1; try { this.referrerPolicy = "no-referrer"; } catch (e) {} } else { this.__ttsMeta = null; } srcDesc.set.call(this, v); },
         configurable: true,
       });
     }
@@ -43,6 +43,80 @@
     return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
       encodeURIComponent(tl) + "&ttsspeed=" + sp + "&q=" + encodeURIComponent(text.slice(0, 200));
   }
+
+  /* --- Playback reliability guardian ---
+     Intermittent silence causes: Baidu TTS throttling/timeouts, play()
+     AbortError when a new segment replaces src, async autoplay rejection,
+     and no retry in the App path. Wrap play(): watchdog 4s, retry the
+     primary URL twice (cache-busted), then Youdao (en) / Google, finally
+     speechSynthesis. Generation counter makes interruption clean. */
+  function ttsUrls(text, lang, speed) {
+    var primary = ttsUrl(text, lang, speed);
+    var urls = [primary, primary + (primary.indexOf("?") >= 0 ? "&" : "?") + "_r=1"];
+    if ((lang || "en") === "en") urls.push("https://dict.youdao.com/dictvoice?audio=" + encodeURIComponent(text.slice(0, 200)) + "&type=2");
+    var g = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" + encodeURIComponent(TTS_LANG[lang] || lang || "en") + "&q=" + encodeURIComponent(text.slice(0, 200));
+    if (urls.indexOf(g) < 0) urls.push(g);
+    return urls;
+  }
+  function makeMeta(text, lang, speed) { return { text: text, lang: lang || "en", speed: speed, urls: ttsUrls(text, lang, speed), url: ttsUrl(text, lang, speed) }; }
+  function metaFromUrl(v) {
+    try { var u = new URL(v); var text = u.searchParams.get("text") || u.searchParams.get("q") || u.searchParams.get("audio") || "";
+      var lan = u.searchParams.get("lan") || u.searchParams.get("tl") || "en";
+      var lang = { zh: "zh", en: "en", jp: "ja", kor: "ko" }[lan] || lan;
+      var m = makeMeta(text, lang, 100); m.url = v; m.urls = [v].concat(m.urls.slice(1)); return m;
+    } catch (e) { return { text: "", lang: "en", urls: [v], url: v }; }
+  }
+  function ttsToast(msg) {
+    try { var d = document.getElementById("tts-toast"); if (!d) { d = document.createElement("div"); d.id = "tts-toast";
+      d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.92);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px";
+      document.body.appendChild(d); } d.textContent = msg; d.style.display = "block";
+      clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.display = "none"; }, 2600); } catch (e) {}
+  }
+  function synthFallback(el, meta, gen) {
+    ttsToast("朗读重试中…");
+    if (!window.speechSynthesis || !meta.text) { el.dispatchEvent(new Event("ended")); return; }
+    try { speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(meta.text);
+      u.lang = { zh: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang;
+      u.rate = Math.min(2, Math.max(0.5, (meta.speed || 100) / 100));
+      var done = false;
+      u.onstart = function () { if (gen === el.__ttsGen) el.dispatchEvent(new Event("playing")); };
+      u.onend = u.onerror = function () { if (!done && gen === el.__ttsGen) { done = true; el.dispatchEvent(new Event("ended")); } };
+      speechSynthesis.speak(u);
+      setTimeout(function () { if (!done && gen === el.__ttsGen && !speechSynthesis.speaking) { done = true; ttsToast("朗读失败，请点「再听一遍」"); el.dispatchEvent(new Event("ended")); } }, 6000);
+    } catch (e) { el.dispatchEvent(new Event("ended")); }
+  }
+  var origPlay = HTMLMediaElement.prototype.play;
+  function attemptPlay(el, meta, gen, n) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      function cleanup() { el.removeEventListener("playing", onPlay); el.removeEventListener("error", onErr, true); clearTimeout(wd); }
+      function onPlay() { if (gen !== el.__ttsGen || settled) return; settled = true; cleanup(); resolve(); }
+      function fail() { if (settled) return; settled = true; cleanup();
+        if (gen !== el.__ttsGen) { resolve(); return; }
+        if (n < meta.urls.length - 1) { ttsToast("朗读重试中…");
+          setTimeout(function () { if (gen !== el.__ttsGen) { resolve(); return; }
+            try { el.pause(); } catch (e) {}
+            srcDesc.set.call(el, meta.urls[n + 1]); try { el.load(); } catch (e) {}
+            attemptPlay(el, meta, gen, n + 1).then(resolve); }, 350 * (n + 1));
+        } else { synthFallback(el, meta, gen); resolve(); } }
+      function onErr() { fail(); }
+      el.addEventListener("playing", onPlay); el.addEventListener("error", onErr, true);
+      var wd = setTimeout(function () { if (el.paused) fail(); }, 4000);
+      try { el.referrerPolicy = "no-referrer"; el.preload = "auto"; } catch (e) {}
+      var p; try { p = origPlay.call(el); } catch (e) { fail(); return; }
+      if (p && p.catch) p.catch(function (e) {
+        if (e && e.name === "AbortError" && gen !== el.__ttsGen) { settled = true; cleanup(); resolve(); }
+        else fail(); });
+    });
+  }
+  HTMLMediaElement.prototype.play = function () {
+    var meta = this.__ttsMeta;
+    if (!meta) return origPlay.call(this);
+    if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel();
+    var gen = this.__ttsGen || 0;
+    return attemptPlay(this, meta, gen, 0);
+  };
   var SILENT_MP3_B64 = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABwAAA2AAVVVVVVVVVVVVVVVVVVVxcXFxcXFxcXFxcXFxcY6Ojo6Ojo6Ojo6Ojo6Oqqqqqqqqqqqqqqqqqqqqx8fHx8fHx8fHx8fHx8fj4+Pj4+Pj4+Pj4+Pj4///////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQEIAAAAAAAAANgmVDIXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
 
   var PREFIX = "ai-translation-static-v1:";
@@ -364,7 +438,8 @@
     synthesizeSpeech: async function (a) {
       var text = (a && a.text || "").trim();
       if (!text) return { ok: false, audioBase64: "", mimeType: "", error: "empty text" };
-      ttsQueue.push(ttsUrl(text, a.lang, a.speed));
+      var meta = makeMeta(text, a.lang, a.speed); ttsQueue.push(meta);
+      try { var pre = new Audio(); pre.referrerPolicy = "no-referrer"; pre.preload = "auto"; pre.src = meta.url; pre.load(); } catch (e) {}
       return { ok: true, audioBase64: SILENT_MP3_B64, mimeType: "audio/mpeg", error: "" };
     },
     clearMessages: async function () { save("chat", []); return { ok: true }; },
@@ -544,7 +619,7 @@
         if (AC && !this.ctx) this.ctx = new AC();
         if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
         if (!this.audio) { this.audio = new Audio(); this.audio.preload = "auto"; this.audio.referrerPolicy = "no-referrer"; }
-        this.unlocked = true;
+        this.unlocked = true; try { localStorage.setItem(PREFIX + "tts-unlocked", "1"); } catch (e) {}
         this.emit("unlocked", { ctxState: this.ctx ? this.ctx.state : "none" });
         var b = document.getElementById("tts-enable-btn"); if (b) b.remove();
       } catch (e) { this.emit("unlock-error", { msg: String(e && e.message || e) }); }
@@ -562,7 +637,7 @@
       var self = this;
       this.audio.onplaying = function () { self.emit("playing", { lang: item.lang, len: item.text.length }); };
       this.audio.onended = function () { self.playing = false; self.emit("ended", {}); self.pump(); };
-      this.audio.onerror = function () { self.playing = false; self.emit("error", { code: self.audio.error && self.audio.error.code }); self.pump(); };
+      this.audio.onerror = function () { self.emit("error-retrying", { code: self.audio.error && self.audio.error.code }); };
       this.audio.src = ttsUrl(item.text, item.lang, Math.round(this.rate * 100));
       var p = this.audio.play();
       if (p) p.catch(function (e) { self.playing = false; self.emit("play-rejected", { name: e && e.name }); });
@@ -576,12 +651,11 @@
     getStatus: function () { return { unlocked: this.unlocked, playing: this.playing, queued: this.queue.length, rate: this.rate, voice: this.voice, log: ttsLog.slice(-20) }; }
   };
   window.TTSManager = TTS;
-  document.addEventListener("pointerdown", function () { if (!TTS.unlocked) TTS.initFromGesture(); }, { capture: true });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) TTS.stop(); });
+  document.addEventListener("pointerdown", function () { TTS.initFromGesture(); }, { capture: true });
   window.addEventListener("pagehide", function () { TTS.stop(); });
   if (/iPhone|iPad/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)) {
     document.addEventListener("DOMContentLoaded", function () {
-      if (TTS.unlocked || document.getElementById("tts-enable-btn")) return;
+      if (document.getElementById("tts-enable-btn")) return; try { if (localStorage.getItem(PREFIX + "tts-unlocked")) return; } catch (e) {}
       var b = document.createElement("button");
       b.id = "tts-enable-btn"; b.textContent = "🔊 启用朗读";
       b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
