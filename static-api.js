@@ -33,7 +33,7 @@
   function ttsUrl(text, lang, speed) {
     var lan = BAIDU_LAN[lang || "en"];
     if (lan) {
-      var spd = Math.min(9, Math.max(1, Math.round(3 * (speed || 100) / 100)));
+      var spd = Math.min(7, Math.max(2, Math.round(4 * (speed || 100) / 100)));
       return "https://fanyi.baidu.com/gettts?lan=" + lan +
         "&text=" + encodeURIComponent(text.slice(0, 200)) +
         "&spd=" + spd + "&source=web";
@@ -72,13 +72,32 @@
       document.body.appendChild(d); } d.textContent = msg; d.style.display = "block";
       clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.display = "none"; }, 2600); } catch (e) {}
   }
+
+  function pickNaturalVoice(lang) {
+    try {
+      var vs = speechSynthesis.getVoices() || [];
+      var want = { zh: "zh", en: "en", ja: "ja", ko: "ko" }[lang] || lang;
+      var pool = vs.filter(function (v) { return (v.lang || "").toLowerCase().indexOf(want) === 0; });
+      if (!pool.length) pool = vs;
+      var score = function (v) {
+        var n = (v.name || "").toLowerCase(), s = 0;
+        if (/xiaoxiao|yunxi|tingting|meijia|sin-ji|siri/.test(n)) s += 50;
+        if (/premium|enhanced|neural|natural/.test(n)) s += 40;
+        if (/google/.test(n)) s += 20;
+        if (v.localService) s += 5;
+        return s;
+      };
+      pool.sort(function (a, b) { return score(b) - score(a); });
+      return pool[0] || null;
+    } catch (e) { return null; }
+  }
   function synthFallback(el, meta, gen) {
     ttsToast("朗读重试中…");
     if (!window.speechSynthesis || !meta.text) { el.dispatchEvent(new Event("ended")); return; }
     try { speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(meta.text);
       u.lang = { zh: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang;
-      u.rate = Math.min(2, Math.max(0.5, (meta.speed || 100) / 100));
+      u.rate = Math.min(1.15, Math.max(0.85, (meta.speed || 100) / 100)); u.pitch = 1; var nv = pickNaturalVoice(meta.lang); if (nv) u.voice = nv;
       var done = false;
       u.onstart = function () { if (gen === el.__ttsGen) el.dispatchEvent(new Event("playing")); };
       u.onend = u.onerror = function () { if (!done && gen === el.__ttsGen) { done = true; el.dispatchEvent(new Event("ended")); } };
@@ -408,12 +427,9 @@
     saveLastCity(loc);
     var w = await fetchWeather(loc);
     var lang = weatherTargetLang(text || "", fallbackLang);
-    var zhText = w.name + "现在" + w.descZh + "，气温" + w.temp + "度，体感" + w.feels + "度，湿度百分之" + w.humidity +
-      "，风速每小时" + w.wind + "公里。今天最高" + w.high + "度，最低" + w.low + "度。" + fallbackNote;
-    var enText = "The weather in " + w.name + " is " + w.descEn + ". It is currently " + w.temp +
-      " degrees Celsius, feeling like " + w.feels + ", with humidity at " + w.humidity +
-      " percent and wind at " + w.wind + " kilometers per hour. Today's high is " + w.high +
-      " and the low is " + w.low + " degrees.";
+    var reminder = /雨|雪|雷/.test(w.descZh) ? "出门请带好雨具，注意路面湿滑。" : w.low <= 5 ? "气温偏低，出门注意添衣保暖。" : w.high >= 32 ? "天气炎热，注意防暑补水。" : w.wind >= 25 ? "风力较大，出行注意安全。" : "天气总体平稳，适合出行。";
+    var zhText = "现在播报" + w.name + "天气。" + w.name + "今天" + w.descZh + "，最高气温" + w.high + "度，最低气温" + w.low + "度。现在气温" + w.temp + "度，体感" + w.feels + "度，湿度百分之" + w.humidity + "，风速每小时" + w.wind + "公里。" + reminder + fallbackNote;
+    var enText = "Here is the weather forecast for " + w.name + ". " + w.name + " is " + w.descEn + " today, with a high of " + w.high + " degrees and a low of " + w.low + ". It is currently " + w.temp + " degrees, feeling like " + w.feels + ", with humidity at " + w.humidity + " percent and wind at " + w.wind + " kilometers per hour.";
     var broadcast = lang === "zh" ? zhText : lang === "en" ? enText : await translateText(zhText, "zh", lang);
     w.broadcast = broadcast; w.lang = lang; w.zhText = zhText;
     window.__lastWeather = w;
