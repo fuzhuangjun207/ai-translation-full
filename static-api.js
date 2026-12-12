@@ -154,7 +154,7 @@
     if (!window.speechSynthesis || !meta.text) { el.dispatchEvent(new Event("ended")); return; }
     try { speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(meta.text);
-      u.lang = { zh: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang;
+      u.lang = meta.lang === "en" ? ((window.__voiceCtl && window.__voiceCtl.accent()) || "en-US") : ({ zh: "zh-CN", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang);
       u.rate = Math.min(1.15, Math.max(0.85, (meta.speed || 100) / 100)); u.pitch = 1; var nv = pickNaturalVoice(meta.lang); if (nv) u.voice = nv;
       var done = false;
       u.onstart = function () { if (gen === el.__ttsGen) el.dispatchEvent(new Event("playing")); };
@@ -420,16 +420,36 @@
   }
   async function translateText(text, from, to) {
     if (to === "zh-TW" || to === "cht") to = "zh";
+    if (!from || from === "auto") from = detectLang(text); // 源语言识别结果传给所有引擎,不默认英语
+    if (!to || to === "auto") to = from === "zh" ? "en" : "zh";
     if (from === to) return to === "zh" ? toSimplified(text) : text;
-    // Glossary fixed terms first (whole-text match)
     var g = load("glossary", []).find(function (x) { return x.sourceTerm === text.trim(); });
-    if (g) return to === "zh" ? toSimplified(g.targetTerm) : g.targetTerm;
-    var parts = chunks(text, 450), out = [];
-    for (var i = 0; i < parts.length; i++) {
-      try { out.push(await viaMyMemory(parts[i], from, to)); }
-      catch (e) { out.push(await viaGoogle(parts[i], from, to)); }
+    if (g) { window.dispatchEvent(new CustomEvent("__engine",{detail:{engine:"专业词库",from:from,to:to,segments:1}}));
+      return to === "zh" ? toSimplified(g.targetTerm) : g.targetTerm; }
+    var pref = "auto"; try { pref = JSON.parse(localStorage.getItem("p0up-enginePref") || '"auto"'); } catch (e) {}
+    var engines = pref === "google" ? [["Google", viaGoogle], ["MyMemory", viaMyMemory]]
+      : [["MyMemory", viaMyMemory], ["Google", viaGoogle]];
+    // 长文本按段落分段,保留段落顺序与空行
+    var paras = String(text).split(/\n{2,}/), outParas = [], used = {}, segCount = 0;
+    for (var pi = 0; pi < paras.length; pi++) {
+      var parts = chunks(paras[pi], 450), out = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (!parts[i].trim()) { out.push(parts[i]); continue; }
+        segCount++; var done = null, lastErr = null;
+        for (var attempt = 0; attempt < 2 && done === null; attempt++) { // 失败自动重试一次
+          for (var ei = 0; ei < engines.length; ei++) {
+            try { done = await engines[ei][1](parts[i], from, to); used[engines[ei][0]] = 1; break; }
+            catch (e) { lastErr = e; }
+          }
+          if (done === null && attempt === 0) await new Promise(function (r) { setTimeout(r, 600); });
+        }
+        if (done === null) throw lastErr || new Error("translate failed"); // 原文由调用方保留
+        out.push(done);
+      }
+      outParas.push(out.join(""));
     }
-    var joined = out.join("");
+    var joined = outParas.join("\n\n");
+    window.dispatchEvent(new CustomEvent("__engine",{detail:{engine:Object.keys(used).join("+")||"机器翻译",from:from,to:to,segments:segCount}}));
     return to === "zh" || to === "yue" ? toSimplified(joined) : joined;
   }
   function resolveLangs(text, from, to) {
