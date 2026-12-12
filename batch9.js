@@ -1,4 +1,4 @@
-/* batch9 v47: lang-detect dynamic pill + unlock hint, friendly rate-limit
+/* batch9 v48: lang-detect dynamic pill + unlock hint, friendly rate-limit
    toast, dialect search/hot-pin/mode switch, more-button contrast,
    scene recommendation + shortcut cards, OCR block compare, vocab empty
    guide, prominent multi-engine entry, PWA install guide. */
@@ -32,9 +32,9 @@ function mode(){try{return localStorage.getItem("recog-lang-mode")||"zh"}catch(e
 function refreshPill(){
   var p=document.getElementById("b8-lockpill");if(!p)return;
   var m=mode();
-  if(m==="auto")p.textContent="🎙 自动"+(detected?"·"+(detected==="zh"?"中文":"EN"):"识别");
-  else if(m==="en")p.textContent="🔒 EN 锁定"+(detected==="zh"?"·听到中文?点解锁":"");
-  else p.textContent="🔒 中文锁定"+(detected==="en"?"·听到EN?点解锁":"");
+  if(m==="auto")p.textContent="🎙 自动识别"+(detected?"·检测到"+(detected==="zh"?"中文":"英文"):"·等待说话");
+  else if(m==="en")p.textContent="🔒 锁定英文"+(detected==="zh"?"·⚠检测到中文，点此切换":"·检测一致");
+  else p.textContent="🔒 锁定中文"+(detected==="en"?"·⚠检测到英文，点此切换":"·检测一致");
   p.classList.toggle("b9-hint",otherStreak>=2);
 }
 var Native=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -81,8 +81,7 @@ function enhanceDialectSelect(sel){
   search.addEventListener("input",function(){
     var q=search.value.trim();
     [].forEach.call(sel.options,function(o){o.hidden=q&&o.text.indexOf(q)<0;});
-    var first=[].find.call(sel.options,function(o){return !o.hidden});
-    if(q&&first)sel.value=first.value;
+    /* search only filters; never change current selection */
   });
   /* mode switch: 打字 / 开麦 */
   var modeBtn=document.createElement("button");
@@ -155,9 +154,14 @@ function enhanceOcr(){
         bar.style.cssText="position:fixed;left:12px;right:12px;bottom:130px;z-index:9997;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6";
         document.body.appendChild(bar);
       }
-      bar.innerHTML="<b>逐段对照</b>"+(orig?"<br>原文："+orig:"")+"<br>译文："+trans
-        +'<br><button type="button" style="margin-top:6px;border-radius:999px;padding:6px 14px">关闭对照</button>';
-      bar.querySelector("button").onclick=function(){bar.remove();blk.classList.remove("b9-sel");};
+      bar.textContent="";
+      var title=document.createElement("b");title.textContent="逐段对照";bar.appendChild(title);
+      if(orig){bar.appendChild(document.createElement("br"));bar.appendChild(document.createTextNode("原文："+orig));}
+      bar.appendChild(document.createElement("br"));bar.appendChild(document.createTextNode("译文："+trans));
+      bar.appendChild(document.createElement("br"));
+      var closeBtn=document.createElement("button");closeBtn.type="button";closeBtn.textContent="关闭对照";
+      closeBtn.style.cssText="margin-top:6px;border-radius:999px;padding:6px 14px";bar.appendChild(closeBtn);
+      closeBtn.onclick=function(){bar.remove();blk.classList.remove("b9-sel");};
     });
   });
 }
@@ -183,7 +187,7 @@ function showPwa(){
   try{if(localStorage.getItem("batch9.pwaDismissed")==="1")return;}catch(e){}
   if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)return;
   if(document.getElementById("b9-pwa"))return;
-  var isIOS=/iPhone|iPad/.test(navigator.userAgent);
+  var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var bar=document.createElement("div");bar.id="b9-pwa";
   bar.style.cssText="position:fixed;left:12px;right:12px;bottom:78px;z-index:9970;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
   bar.innerHTML="📲 <b>添加到主屏幕</b>，像 App 一样打开："
@@ -204,5 +208,5 @@ new MutationObserver(function(){
   enhanceDialectSelect(document.getElementById("dBarLang"));
   injectCards();enhanceOcr();enhanceVocab();
 }).observe(document.documentElement,{childList:true,subtree:true});
-window.__batch9={version:"47",refreshPill:refreshPill};
+window.__batch9={version:"48",refreshPill:refreshPill};
 })();
