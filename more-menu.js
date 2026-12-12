@@ -1,6 +1,6 @@
 // Unified "更多" entry: collect ALL floating buttons (incl. inside fixed roots).
 (function(){
-  var LABELS=["天气","Pro 功能","学习","词典","通话翻译","Pro 视觉","AI 助手","启用朗读","方言翻译","AI智能中心","设置中心"];
+  var LABELS=["天气","Pro 功能","学习","词典","通话翻译","Pro 视觉","AI 助手","启用朗读","方言翻译","AI智能中心","设置中心","记忆与质量","数据与术语"];
   function isFloating(b){
     var el=b;
     while(el && el!==document.body){ if(getComputedStyle(el).position==="fixed") return true; el=el.parentElement; }
