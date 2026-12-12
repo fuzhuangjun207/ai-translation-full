@@ -1,4 +1,4 @@
-/* v59: 作者署名 + 关于页
+/* v60: 作者署名 + 关于页
    入口：①「☰ 更多 → ℹ️ 关于作者」 ② 我的→设置 署名卡
          ③ ☰更多→⚙️设置中心 署名卡
    均为菜单项/页面内卡片，不悬浮、不固定、不挡屏；
@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var AUTHOR = "付付章俊";
-  var VERSION = "59";
+  var VERSION = "60";
   var SITE = "https://lumenhub.207282103.workers.dev";
   var REPO = "https://github.com/fuzhuangjun207/ai-translation-full";
   var SIGN_TEXT = "AI 全场景智能翻译 · 作者：付付章俊 · © 2026 付付章俊 版权所有 · " + SITE;
@@ -64,7 +64,7 @@
       ["官网", SITE],
       ["GitHub 账号", "fuzhuangjun207"],
       ["源码仓库", "github.com/fuzhuangjun207/ai-translation-full"],
-      ["联系作者", "邮箱待填写（作者提供后更新）"]
+      ["联系作者", "207282103@qq.com"]
     ].forEach(function (r, i) {
       var row = el("div", null,
         "display:flex;justify-content:space-between;gap:16px;padding:10px 0;" +
@@ -97,6 +97,11 @@
     };
     btns.appendChild(repoBtn); btns.appendChild(copyBtn);
     panel.appendChild(btns);
+    var mailBtn = el("button", "✉️ 发邮件联系作者",
+      "width:100%;margin-top:10px;padding:13px 8px;border-radius:14px;border:0;" +
+      "background:#0f766e;color:#fff;font-size:15px;font-weight:700;min-height:48px;cursor:pointer");
+    mailBtn.onclick = function () { window.location.href = "mailto:207282103@qq.com?subject=" + encodeURIComponent("AI 全场景智能翻译 · 联系作者"); };
+    panel.appendChild(mailBtn);
     panel.appendChild(el("div", SIGN_TEXT,
       "text-align:center;font-size:12px;opacity:.55;margin-top:22px;line-height:1.7;word-break:break-all"));
     document.body.appendChild(panel);

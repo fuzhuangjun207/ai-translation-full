@@ -6,7 +6,7 @@
 - 官网：https://lumenhub.207282103.workers.dev
 - GitHub 账号：fuzhuangjun207
 - 源码仓库：https://github.com/fuzhuangjun207/ai-translation-full
-- 联系作者：邮箱待填写（作者提供后更新）
+- 联系作者：207282103@qq.com
 
 本软件由付付章俊策划、设计并发布。未经作者许可，请勿冒充作者，
 或将本软件署名为他人作品。
