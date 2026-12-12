@@ -1,7 +1,7 @@
 /* Static GitHub Pages edition: browser-local implementation of /api/actions.
    Translation: MyMemory free API, Google gtx fallback. Data: localStorage. */
 (function () {
-  /* --- Real-audio TTS: Google translate_tts direct MP3 ---
+  /* --- Real-audio TTS: Baidu gettts direct MP3 (Google fallback) ---
      App expects {ok,audioBase64} and plays a blob: URL. Google TTS has
      no CORS header so fetch() cannot read it, but an <audio> element can
      play it cross-origin. synthesizeSpeech returns a tiny silent MP3 as
@@ -26,7 +26,18 @@
     }
   } catch (e) {}
   var TTS_LANG = { zh: "zh-CN", yue: "yue", tl: "fil", he: "iw", jw: "jw", "zh-TW": "zh-TW" };
+  /* Baidu TTS is reachable on China networks (Google is not).
+     Verified 200 audio/mpeg for lan=zh/en/jp/kor; other lan values
+     return 403, so unsupported languages fall back to Google. */
+  var BAIDU_LAN = { zh: "zh", "zh-TW": "zh", yue: "zh", en: "en", ja: "jp", ko: "kor" };
   function ttsUrl(text, lang, speed) {
+    var lan = BAIDU_LAN[lang || "en"];
+    if (lan) {
+      var spd = Math.min(9, Math.max(1, Math.round(3 * (speed || 100) / 100)));
+      return "https://fanyi.baidu.com/gettts?lan=" + lan +
+        "&text=" + encodeURIComponent(text.slice(0, 200)) +
+        "&spd=" + spd + "&source=web";
+    }
     var tl = TTS_LANG[lang] || lang || "en";
     var sp = Math.min(1, Math.max(0.24, (speed || 100) / 100));
     return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
