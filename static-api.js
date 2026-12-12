@@ -114,6 +114,83 @@
     else save(key, []);
   }
 
+  /* ---- browser-local Whisper STT (no server, no key) ---- */
+  var isWeChat = /MicroMessenger/i.test(navigator.userAgent || "");
+  function sttErrorMsg(e) {
+    return isWeChat
+      ? "微信内置浏览器不支持语音识别。请点右上角「···」→「在浏览器打开」，用系统浏览器打开本页并允许麦克风后再试；或先打字对话。"
+      : "语音识别失败：" + ((e && e.message) || e) + "。请允许麦克风、换 Chrome/Safari 打开重试，或先打字。";
+  }
+  function sttToast(msg) {
+    var el = document.getElementById("stt-toast");
+    if (!el) {
+      el = document.createElement("div"); el.id = "stt-toast";
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg; el.style.display = msg ? "block" : "none";
+  }
+  var whisperPipe = null;
+  async function getWhisper() {
+    if (whisperPipe) return whisperPipe;
+    sttToast("首次语音识别需下载识别模型（约40MB），请稍候…");
+    var mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2/dist/transformers.min.js");
+    mod.env.allowLocalModels = false;
+    whisperPipe = await mod.pipeline("automatic-speech-recognition", "Xenova/whisper-tiny", {
+      dtype: "q8",
+      progress_callback: function (p) {
+        if (p && p.status === "progress" && p.file && /\.onnx$/.test(p.file))
+          sttToast("下载语音模型 " + Math.round(p.progress || 0) + "%…");
+      },
+    });
+    sttToast("正在识别…");
+    return whisperPipe;
+  }
+  var WHISPER_LANG = { zh: "chinese", "zh-TW": "chinese", en: "english", ja: "japanese", ko: "korean", fr: "french", de: "german", es: "spanish", ru: "russian", ar: "arabic", hi: "hindi", th: "thai", it: "italian", pt: "portuguese", vi: "vietnamese", id: "indonesian" };
+  async function transcribeBlob(audioBase64, mimeType, hintLangs) {
+    var bin = atob(audioBase64 || "");
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ctx = new AC();
+    var audio = await ctx.decodeAudioData(bytes.buffer.slice(0));
+    var len = Math.ceil(audio.duration * 16000);
+    var off = new OfflineAudioContext(1, len, 16000);
+    var src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+    var rendered = await off.startRendering();
+    var pcm = rendered.getChannelData(0);
+    try { ctx.close(); } catch (e) {}
+    var pipe = await getWhisper();
+    var opts = { task: "transcribe", chunk_length_s: 30 };
+    var hints = (hintLangs || []).filter(Boolean);
+    if (hints.length === 1 && WHISPER_LANG[hints[0]]) opts.language = WHISPER_LANG[hints[0]];
+    var out = await pipe(pcm, opts);
+    sttToast("");
+    var text = ((out && out.text) || "").trim();
+    return { text: text, language: detectLang(text) };
+  }
+  /* WeChat guidance: banner + rewrite generic STT error */
+  if (isWeChat) {
+    var showBanner = function () {
+      if (document.getElementById("wechat-tip")) return;
+      var b = document.createElement("div"); b.id = "wechat-tip";
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:#b45309;color:#fff;padding:10px 14px;font-size:14px;line-height:1.5;text-align:center";
+      b.textContent = "微信里语音识别可能不可用：请点右上角「···」→「在浏览器打开」，并允许麦克风。打字翻译在微信里可正常用。";
+      document.body.appendChild(b);
+    };
+    if (document.body) showBanner(); else document.addEventListener("DOMContentLoaded", showBanner);
+    var rewrite = function () {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      var n; while ((n = walker.nextNode())) {
+        if (n.nodeValue && n.nodeValue.indexOf("录音转写暂时不可用") >= 0)
+          n.nodeValue = "语音识别在微信里不可用。请点右上角「···」→「在浏览器打开」，用系统浏览器打开并允许麦克风后再试；或先打字对话。";
+      }
+    };
+    document.addEventListener("DOMContentLoaded", function () {
+      new MutationObserver(rewrite).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  }
+
   var actions = {
     translate: async function (a) {
       var lr = resolveLangs(a.text, a.from, a.to), from = lr[0], to = lr[1];
@@ -216,8 +293,15 @@
       var items = load("chat", []); items.push(msg); save("chat", items);
       return { message: msg, detectedLang: from };
     },
-    transcribeTranslateMessage: async function () {
-      return { ok: false, error: "静态版不支持服务端语音转写，请用浏览器语音识别（麦克风按钮）或打字。", transcript: "", message: null, detectedLang: null };
+    transcribeTranslateMessage: async function (a) {
+      try {
+        var t = await transcribeBlob(a.audioBase64, a.mimeType, [a.myLang, a.theirLang]);
+        if (!t.text) return { ok: false, error: "empty", transcript: "", message: null, detectedLang: null };
+        var r = await actions.sendMessageAuto({ text: t.text, myLang: a.myLang, theirLang: a.theirLang });
+        return { ok: true, error: "", transcript: t.text, message: r.message, detectedLang: r.detectedLang };
+      } catch (e) {
+        return { ok: false, error: sttErrorMsg(e), transcript: "", message: null, detectedLang: null };
+      }
     },
     saveMessage: async function (a) {
       var msg = { id: nextId("chat"), speaker: a.speaker, sourceText: a.sourceText, translatedText: a.translatedText,
@@ -225,8 +309,13 @@
       var items = load("chat", []); items.push(msg); save("chat", items);
       return { message: msg };
     },
-    transcribeAudio: async function () {
-      return { ok: false, text: "", language: "", error: "静态版不支持服务端语音转写，请用浏览器语音识别。" };
+    transcribeAudio: async function (a) {
+      try {
+        var t = await transcribeBlob(a.audioBase64, a.mimeType, a.hintLangs || []);
+        return { ok: !!t.text, text: t.text, language: t.language, error: t.text ? "" : "empty" };
+      } catch (e) {
+        return { ok: false, text: "", language: "", error: sttErrorMsg(e) };
+      }
     },
     synthesizeSpeech: async function () {
       return { ok: false, audioBase64: "", mimeType: "", error: "静态版使用浏览器朗读" };
