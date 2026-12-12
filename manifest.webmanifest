@@ -2,7 +2,7 @@
   "name": "AI 全场景智能翻译",
   "short_name": "智能翻译",
   "lang": "zh-CN",
-  "description": "AI 全场景智能翻译（作者：付付章俊）：文本、语音对话、拍照 OCR、双语字幕、朗读、历史记录与生词本",
+  "description": "AI 全场景智能翻译（作者：MR FU）：文本、语音对话、拍照 OCR、双语字幕、朗读、历史记录与生词本",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -37,5 +37,5 @@
       "title": "title"
     }
   },
-  "author": "付付章俊"
+  "author": "MR FU"
 }

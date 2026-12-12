@@ -1,15 +1,15 @@
-/* v61: 作者署名 + 关于页
+/* v62: 作者署名 + 关于页
    入口：①「☰ 更多 → ℹ️ 关于作者」 ② 我的→设置 署名卡
          ③ ☰更多→⚙️设置中心 署名卡
    均为菜单项/页面内卡片，不悬浮、不固定、不挡屏；
    关于面板主动打开才出现，左上有关闭与 batch13 返回箭头。 */
 (function () {
   "use strict";
-  var AUTHOR = "付付章俊";
-  var VERSION = "61";
+  var AUTHOR = "MR FU";
+  var VERSION = "62";
   var SITE = "https://lumenhub.207282103.workers.dev";
   var REPO = "https://github.com/fuzhuangjun207/ai-translation-full";
-  var SIGN_TEXT = "AI 全场景智能翻译 · 作者：付付章俊 · 协助开发：小言 · © 2026 付付章俊 版权所有 · " + SITE;
+  var SIGN_TEXT = "AI 全场景智能翻译 · 作者：MR FU · 协助开发：小言 · © 2026 MR FU 版权所有 · " + SITE;
 
   function el(tag, text, css) {
     var d = document.createElement(tag);
