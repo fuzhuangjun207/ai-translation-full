@@ -1,6 +1,6 @@
-// Auto-update SW v51: on activate, clear old caches, claim clients, notify pages to auto-refresh once.
-const CACHE="ai-translation-shell-v51";
-const VERSION="51";
+// Auto-update SW v52: on activate, clear old caches, claim clients, notify pages to auto-refresh once.
+const CACHE="ai-translation-shell-v52";
+const VERSION="52";
 self.addEventListener("install",e=>{e.waitUntil(self.skipWaiting())});
 self.addEventListener("message",e=>{if(e.data&&e.data.type==="SKIP_WAITING")self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil((async()=>{

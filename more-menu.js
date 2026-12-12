@@ -36,7 +36,7 @@
       var cur=(window.__fontScale?window.__fontScale.get():100);
       var sec=document.createElement("div");
       sec.style.cssText="border-top:1px solid #263650;margin-top:6px;padding:10px 14px 6px";
-      sec.innerHTML='<div style="color:#e2e8f0;font-size:15px;font-weight:600;margin-bottom:8px">🔠 文字大小 <span id="fsVal" style="color:#94a3b8;font-weight:400">'+cur+'%</span></div>';
+      sec.innerHTML='<div style="color:var(--text,#e2e8f0);font-size:15px;font-weight:600;margin-bottom:8px">🔠 文字大小 <span id="fsVal" style="color:var(--dim,#94a3b8);font-weight:400">'+cur+'%</span></div>';
       var row=document.createElement("div");row.style.cssText="display:flex;gap:6px;margin-bottom:8px";
       [["小",90],["中",100],["大",115],["特大",130]].forEach(function(p){
         var b=document.createElement("button");b.textContent=p[0];b.dataset.fs=p[1];

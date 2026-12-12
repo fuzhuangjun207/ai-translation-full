@@ -13,7 +13,7 @@ function visionLLM(dataUrl){
  var prompt='识别图片中主要物体(家具/电器/日用品等)。只回复JSON,不要解释:{"zh":"中文名","en":"English name","alt":["其他可能中文名"]}。看不清就zh填"无法确定"。';
  var body={model:model,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}]};
  var ctl=('AbortController' in window)?new AbortController():null;
- var timer=ctl?setTimeout(function(){ctl.abort()},30000):null;
+ var timer=ctl?setTimeout(function(){ctl.abort()},20000):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},own?{'Authorization':'Bearer '+s.apiKey}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
   .then(function(d){var txt=((d.choices||[])[0]||{}).message&&d.choices[0].message.content||'';
@@ -68,8 +68,8 @@ function open(){if(panel){panel.style.display='block';return}
  }
  $('b5file').onchange=function(){var f=this.files[0];if(!f)return;var t0=Date.now();lastResult=null;$('b5out').innerHTML='';
   prog(15,'压缩图片加速中…');
-  compress(f,768,0.75).then(function(dataUrl){$('b5img').src=dataUrl;prog(40,'视觉AI识别物体中…');
-   return visionLLM(dataUrl).catch(function(e1){prog(60,'视觉AI暂不可用('+e1.message+'),本地模型识别中…(首次需下载模型)');
+  compress(f,640,0.62).then(function(dataUrl){$('b5img').src=dataUrl;prog(40,'视觉AI识别物体中…');
+   localModel().catch(function(){});return visionLLM(dataUrl).catch(function(e1){if(/413/.test(e1.message))return compress(f,384,0.5).then(function(small){prog(55,'图片过大已缩小重试…');return visionLLM(small)}).catch(function(e2){prog(60,'视觉AI暂不可用('+e2.message+'),本地模型识别中…');return localClassify(dataUrl)});prog(60,'视觉AI暂不可用('+e1.message+'),本地模型识别中…(首次需下载模型)');
     return localClassify(dataUrl)});
   }).then(function(r){lastResult=r;prog(90,'翻译中…');return render(r).then(function(){prog(100,'完成,用时 '+((Date.now()-t0)/1000).toFixed(1)+' 秒')})})
   .catch(function(e){prog(100,'识别失败');$('b5out').innerHTML='没识别出来:'+esc(e.message)+'。请让物体占满画面、光线充足再拍;或稍后再试(免费视觉通道可能限流)。'});
