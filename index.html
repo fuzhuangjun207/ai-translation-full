@@ -22,15 +22,28 @@
     <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2)" href="./splash/splash-1536x2048.png" />
     <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" href="./splash/splash-2048x2732.png" />
     <title>AI 全场景智能翻译</title>
-    <script type="module" crossorigin src="./assets/index-ByxmakCm.js?v=30"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Co7-TMXQ.css?v=30">
-  <link rel="stylesheet" href="./pro-ui.css?v=30"><link rel="stylesheet" href="./themes.css?v=30"><script>try{var t=localStorage.getItem("appearance-theme");if(t)document.documentElement.setAttribute("data-appearance",t)}catch(e){}</script></head>
+    <script type="module" crossorigin src="./assets/index-ByxmakCm.js?v=31"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Co7-TMXQ.css?v=31">
+  <link rel="stylesheet" href="./pro-ui.css?v=31"><link rel="stylesheet" href="./themes.css?v=31"><script>try{var t=localStorage.getItem("appearance-theme");if(t)document.documentElement.setAttribute("data-appearance",t)}catch(e){}</script></head>
   <body>
     <div id="root"></div>
-    <script src="./opencc-t2cn.js?v=30"></script><script src="./static-api.js?v=30"></script>
-  <script src="./pro.js?v=30"></script><script src="./pro-vision.js?v=30"></script><script src="./pro-learn.js?v=30"></script><script src="./pro-ai.js?v=30"></script><script src="./call.js?v=30"></script><script src="./account.js?v=30"></script>
-<script src="./account-merge.js?v=30"></script><script src="./themes.js?v=30"></script><script src="./dialect.js?v=30"></script>
-    <script src="./p0-ai.js?v=30"></script>
-<script src="./more-menu.js?v=30"></script><script>(function(){var V="29";try{if(localStorage.getItem("app-shell-version")!==V){localStorage.setItem("app-shell-version",V);if(window.caches&&!sessionStorage.getItem("sw-refresh-"+V)){sessionStorage.setItem("sw-refresh-"+V,"1");caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(function(){location.reload()});return}}}catch(e){}
-if("serviceWorker" in navigator){var reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(!reloaded&&sessionStorage.getItem("sw-cc-"+V)!=="1"){reloaded=true;try{sessionStorage.setItem("sw-cc-"+V,"1")}catch(e){}location.reload()}});window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v="+V,{updateViaCache:"none"}).then(function(r){return r.update()}).catch(function(){})})}})();</script></body>
+    <script src="./opencc-t2cn.js?v=31"></script><script src="./static-api.js?v=31"></script>
+  <script src="./pro.js?v=31"></script><script src="./pro-vision.js?v=31"></script><script src="./pro-learn.js?v=31"></script><script src="./pro-ai.js?v=31"></script><script src="./call.js?v=31"></script><script src="./account.js?v=31"></script>
+<script src="./account-merge.js?v=31"></script><script src="./themes.js?v=31"></script><script src="./dialect.js?v=31"></script>
+    <script src="./p0-ai.js?v=31"></script>
+<script src="./more-menu.js?v=31"></script><script>(function(){var V="31";var hadController=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);var refreshing=false;
+function refreshOnce(){if(refreshing)return;try{if(sessionStorage.getItem("sw-refresh-"+V)==="1")return;sessionStorage.setItem("sw-refresh-"+V,"1")}catch(e){}refreshing=true;
+ var done=function(){location.reload()};
+ if(window.caches){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}else{done()}}
+try{if(localStorage.getItem("app-shell-version")!==V){localStorage.setItem("app-shell-version",V);try{sessionStorage.setItem("sw-refresh-"+V,"1")}catch(e){}}}catch(e){}
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadController)refreshOnce()});
+ navigator.serviceWorker.addEventListener("message",function(e){if(e.data&&e.data.type==="SW_UPDATED"&&String(e.data.version)===V&&hadController)refreshOnce()});
+ window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js?v="+V,{updateViaCache:"none"}).then(function(r){
+   function check(){r.update().catch(function(){})}
+   check();setInterval(check,60000);
+   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")check()});
+   r.addEventListener("updatefound",function(){var w=r.installing;if(w)w.addEventListener("statechange",function(){if(w.state==="installed"&&hadController)w.postMessage({type:"SKIP_WAITING"})})});
+ }).catch(function(){})});
+}})();</script></body>
 </html>

@@ -1,7 +1,19 @@
-// Force-refresh SW v30: network-first for code, clear old caches.
-const CACHE="ai-translation-shell-v30";
+// Auto-update SW v31: on activate, clear old caches, claim clients, notify pages to auto-refresh once.
+const CACHE="ai-translation-shell-v31";
+const VERSION="31";
 self.addEventListener("install",e=>{e.waitUntil(self.skipWaiting())});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:"window"})).then(cs=>cs.forEach(c=>c.postMessage({type:"SW_UPDATED",version:"30"}))))});
+self.addEventListener("message",e=>{if(e.data&&e.data.type==="SKIP_WAITING")self.skipWaiting()});
+self.addEventListener("activate",e=>{e.waitUntil((async()=>{
+  const ks=await caches.keys();
+  const hadOld=ks.some(k=>k!==CACHE);
+  await Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
+  await self.clients.claim();
+  const cs=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+  for(const c of cs){
+    if(hadOld){try{c.navigate(c.url);continue}catch(err){}}
+    c.postMessage({type:"SW_UPDATED",version:VERSION});
+  }
+})())});
 self.addEventListener("fetch",e=>{
  const url=new URL(e.request.url);
  if(e.request.method!=="GET"||url.pathname.includes("/api/"))return;
