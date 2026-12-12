@@ -13,6 +13,8 @@
   var myLang = localStorage.getItem("callMyLang") || "zh-CN";
   var speakOn = localStorage.getItem("callSpeak") !== "0";
   var inCall = false, muted = false, lastInterim = 0;
+  var callMode = localStorage.getItem("callMode") === "video" ? "video" : "voice"; // voice=语音 video=视频(开摄像头)
+  var camOn = true;
 
   function el(tag, css, text) {
     var e = document.createElement(tag);
@@ -35,7 +37,7 @@
 
   var title = el("div", "font-size:22px;font-weight:800;margin-bottom:6px", "📞 通话实时翻译");
   var notice = el("div", "font-size:13px;color:var(--dim,#41617e);background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:14px;padding:12px;line-height:1.6;margin-bottom:12px",
-    "说明：普通电话的声音系统不允许截取，没法直接翻译。这是软件内通话——你创建房间把链接发给对方，对方打开链接加入，双方就能边通话边看双语字幕。语音识别需 Chrome / Safari，并允许麦克风。");
+    "说明：普通电话的声音系统不允许截取，没法直接翻译。这是软件内通话——先选语音或视频（视频会打开摄像头），你创建房间把链接发给对方，对方打开链接加入，双方就能边通话边看双语字幕。语音识别需 Chrome / Safari，并允许麦克风（视频还需允许摄像头）。");
   var status = el("div", "font-size:14px;font-weight:600;color:var(--accent,#1f6fae);margin:8px 0;line-height:1.6", "未连接");
   status.id = "callStatus";
 
@@ -61,6 +63,32 @@
   row1.appendChild(langSel);
   row1.appendChild(speakLabel);
 
+  var modeRow = el("div", "display:flex;gap:8px;align-items:center;margin:8px 0");
+  modeRow.appendChild(el("span", "font-size:14px", "通话方式："));
+  function modeBtn(mode, text) {
+    var b = el("button", "border:1px solid var(--border,#3d7ca82e);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700", text);
+    b.id = mode === "video" ? "callModeVideoBtn" : "callModeVoiceBtn";
+    b.onclick = function () { setMode(mode); };
+    return b;
+  }
+  var voiceModeBtn = modeBtn("voice", "🎙 语音通话");
+  var videoModeBtn = modeBtn("video", "📹 视频通话");
+  modeRow.appendChild(voiceModeBtn); modeRow.appendChild(videoModeBtn);
+  function paintMode() {
+    [[voiceModeBtn, "voice"], [videoModeBtn, "video"]].forEach(function (pair) {
+      var on = callMode === pair[1];
+      pair[0].style.background = on ? "var(--accent,#1f6fae)" : "var(--surface,#fbfdfe)";
+      pair[0].style.color = on ? "var(--on-accent,#fff)" : "var(--text,#14304a)";
+    });
+  }
+  function setMode(mode) {
+    callMode = mode;
+    localStorage.setItem("callMode", mode);
+    paintMode();
+    if (!inCall) setStatus(mode === "video" ? "视频通话：创建/加入时将打开摄像头" : "语音通话：只开麦克风，不开摄像头");
+  }
+  paintMode();
+
   function bigBtn(text, bg, fg) {
     return el("button",
       "background:" + bg + ";color:" + (fg || "#fff") + ";border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700", text);
@@ -68,14 +96,15 @@
   var createBtn = bigBtn("创建房间", "var(--accent,#1f6fae)", "var(--on-accent,#fff)"); createBtn.id = "callCreateBtn";
   var copyBtn = bigBtn("复制邀请链接", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); copyBtn.id = "callCopyBtn"; copyBtn.style.display = "none";
   var roomInput = el("input", "font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--border,#3d7ca82e);background:var(--surface,#fbfdfe);color:var(--text,#14304a);flex:1;min-width:140px");
-  roomInput.placeholder = "粘贴邀请链接或输入房间号（如 aitrans-abc123）"; roomInput.id = "callRoomInput";
-  var joinBtn = bigBtn("加入", "#059669"); joinBtn.id = "callJoinBtn";
+  roomInput.placeholder = "输入房间号直接进（如 12345，双方输同一个号）或粘贴邀请链接"; roomInput.id = "callRoomInput";
+  var joinBtn = bigBtn("进入房间", "#059669"); joinBtn.id = "callJoinBtn";
   var muteBtn = bigBtn("静音", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); muteBtn.id = "callMuteBtn"; muteBtn.style.display = "none";
+  var camBtn = bigBtn("关摄像头", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); camBtn.id = "callCamBtn"; camBtn.style.display = "none";
   var hangBtn = bigBtn("挂断", "#dc2626"); hangBtn.id = "callHangBtn"; hangBtn.style.display = "none";
   var closeBtn = bigBtn("关闭", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); closeBtn.id = "callCloseBtn";
 
   var row2 = el("div", "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0");
-  row2.appendChild(createBtn); row2.appendChild(copyBtn); row2.appendChild(muteBtn); row2.appendChild(hangBtn); row2.appendChild(closeBtn);
+  row2.appendChild(createBtn); row2.appendChild(copyBtn); row2.appendChild(muteBtn); row2.appendChild(camBtn); row2.appendChild(hangBtn); row2.appendChild(closeBtn);
   var row3 = el("div", "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0");
   row3.appendChild(roomInput); row3.appendChild(joinBtn);
 
@@ -84,8 +113,17 @@
   var subs = el("div", "flex:1;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:10px");
   subs.id = "callSubtitles";
   var remoteAudio = el("audio"); remoteAudio.autoplay = true; remoteAudio.playsInline = true; remoteAudio.id = "callRemoteAudio";
+  var videoWrap = el("div", "position:relative;display:none;margin:8px 0;border-radius:16px;overflow:hidden;background:#0b1c2c;aspect-ratio:4/3;max-height:46vh;width:100%");
+  videoWrap.id = "callVideoWrap";
+  var remoteVideo = el("video", "width:100%;height:100%;object-fit:cover;display:block");
+  remoteVideo.autoplay = true; remoteVideo.playsInline = true; remoteVideo.id = "callRemoteVideo";
+  var localVideo = el("video", "position:absolute;right:10px;bottom:10px;width:28%;max-width:130px;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);transform:scaleX(-1);background:#123");
+  localVideo.autoplay = true; localVideo.playsInline = true; localVideo.muted = true; localVideo.id = "callLocalVideo";
+  var videoHint = el("div", "position:absolute;left:10px;bottom:10px;color:#fff;font-size:13px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px 10px", "等待对方画面…");
+  videoHint.id = "callVideoHint";
+  videoWrap.appendChild(remoteVideo); videoWrap.appendChild(localVideo); videoWrap.appendChild(videoHint);
 
-  [title, notice, row1, row2, row3, status, roomInfo, subs, remoteAudio].forEach(function (n) { panel.appendChild(n); });
+  [title, notice, modeRow, row1, row2, row3, status, roomInfo, videoWrap, subs, remoteAudio].forEach(function (n) { panel.appendChild(n); });
 
   function setStatus(s) { status.textContent = s; }
   function addSub(who, original, translated) {
@@ -125,6 +163,18 @@
   }
 
   function onRemoteText(msg) {
+    if (msg && msg.type === "renegotiate" && msg.sdp && mediaCall && mediaCall.peerConnection) {
+      var pc = mediaCall.peerConnection;
+      pc.setRemoteDescription(msg.sdp).then(function () { return pc.createAnswer(); })
+        .then(function (ans) { return pc.setLocalDescription(ans); })
+        .then(function () { if (dataConn && dataConn.open) dataConn.send({ type: "renegotiate-answer", sdp: pc.localDescription }); })
+        .catch(function () {});
+      return;
+    }
+    if (msg && msg.type === "renegotiate-answer" && msg.sdp && mediaCall && mediaCall.peerConnection) {
+      mediaCall.peerConnection.setRemoteDescription(msg.sdp).catch(function () {});
+      return;
+    }
     if (!msg || msg.type !== "subtitle" || !msg.text) return;
     translate(msg.text, msg.lang || "en-US", myLang).then(function (tr) {
       addSub("对方", msg.text, tr);
@@ -166,7 +216,7 @@
 
   function friendlyError(err) {
     var t = err && err.type;
-    if (t === "peer-unavailable") return "找不到这个房间：房间号不对，或对方还没创建/已经离开。请核对房间号，或让对方点「创建房间」后把邀请链接发给你，你打开链接点「加入」。";
+    if (t === "peer-unavailable") return "找不到这个房间：房间号不对，或对方还没创建/已经离开。请核对房间号（双方要输同一个号），或让对方点「创建房间」后把邀请链接发给你。";
     if (t === "unavailable-id") return "房间号被占用，正在换一个重试…";
     if (t === "network" || t === "server-error" || t === "socket-error" || t === "socket-closed")
       return "连接服务器连不上（网络问题），请换个网络或稍后再试。";
@@ -206,7 +256,35 @@
   }
 
   function getMic() {
-    return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (callMode !== "video") return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    return navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+    }).catch(function (err) {
+      // 摄像头被拒/不存在时降级纯语音,不让通话直接失败
+      if (err && /NotAllowed|Permission|NotFound|Overconstrained/.test(err.name || "")) {
+        setStatus("摄像头没打开（未允许或无摄像头），已改语音通话");
+        return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      throw err;
+    });
+  }
+  function showLocalVideo(stream) {
+    var hasVideo = !!(stream && stream.getVideoTracks && stream.getVideoTracks().length);
+    camOn = hasVideo;
+    camBtn.textContent = hasVideo ? "关摄像头" : "开摄像头";
+    if (hasVideo || callMode === "video") {
+      videoWrap.style.display = "block";
+      localVideo.srcObject = hasVideo ? stream : null;
+      localVideo.style.display = hasVideo ? "block" : "none";
+    }
+  }
+  function hideVideo() {
+    videoWrap.style.display = "none";
+    remoteVideo.srcObject = null;
+    localVideo.srcObject = null;
+    videoHint.textContent = "等待对方画面…";
+    videoHint.style.display = "";
   }
 
   function wireData(conn) {
@@ -220,6 +298,13 @@
     call.on("stream", function (stream) {
       remoteAudio.srcObject = stream;
       remoteAudio.play().catch(function () {});
+      if (stream.getVideoTracks && stream.getVideoTracks().length) {
+        videoWrap.style.display = "block";
+        remoteVideo.srcObject = stream;
+        remoteVideo.muted = true; // 声音走 remoteAudio,避免双份回声
+        remoteVideo.play().catch(function () {});
+        videoHint.style.display = "none";
+      }
       setStatus("通话中 · 实时字幕翻译开启");
     });
     call.on("close", function () { setStatus("通话结束"); });
@@ -227,6 +312,8 @@
   function setInCallUI(on) {
     inCall = on;
     muteBtn.style.display = on ? "" : "none";
+    camBtn.style.display = on ? "" : "none";
+    if (!on) hideVideo();
     hangBtn.style.display = on ? "" : "none";
     createBtn.style.display = on ? "none" : "";
     joinBtn.style.display = on ? "none" : "";
@@ -247,6 +334,7 @@
         peer.on("call", function (call) {
           getMic().then(function (stream) {
             localStream = stream;
+            showLocalVideo(stream);
             call.answer(stream);
             wireCall(call);
             setInCallUI(true);
@@ -262,11 +350,11 @@
     setStatus("正在创建房间…");
     var room = "aitrans-" + Math.random().toString(36).slice(2, 8);
     makePeer(room).then(function (pid) {
-      inviteLink = location.origin + location.pathname + "?call=" + encodeURIComponent(pid);
+      inviteLink = location.origin + location.pathname + "?call=" + encodeURIComponent(pid) + "&mode=" + callMode;
       roomInfo.textContent = "房间号：" + pid;
       copyBtn.style.display = "";
       setStatus("房间已创建，把邀请链接发给对方，等对方加入…");
-      return getMic().then(function (stream) { localStream = stream; }).catch(function () {});
+      return getMic().then(function (stream) { localStream = stream; showLocalVideo(stream); }).catch(function () {});
     }).catch(function (err) {
       if (err && err.type === "unavailable-id") { setStatus(friendlyError(err)); createBtn.onclick(); return; }
       setStatus(err && err.type ? friendlyError(err) : "创建失败：通话组件加载或网络有问题，请换个网络稍后再试。");
@@ -290,15 +378,9 @@
     setInCallUI(false);
     setStatus(friendlyError(err));
   }
-  joinBtn.onclick = function () {
-    var room = parseRoom(roomInput.value);
-    if (!room) { setStatus("先粘贴对方的邀请链接，或输入房间号（如 aitrans-abc123）。自己通话请点「创建房间」。"); return; }
-    if (!/^aitrans-[a-z0-9]{4,}$/i.test(room)) {
-      setStatus("房间号格式不对：「" + room + "」不是有效房间号。房间号是 aitrans- 开头的一串（如 aitrans-abc123），要对方先点「创建房间」把邀请链接发给你；你自己开房请点「创建房间」。");
-      return;
-    }
+  function joinRoom(room) {
     roomInput.value = room;
-    setStatus("正在加入房间 " + room + " …");
+    setStatus("正在进入房间 " + room + " …");
     joinBtn.disabled = true;
     makePeer(null).then(function () {
       var conn = peer.connect(room, { reliable: true });
@@ -315,20 +397,85 @@
       return getMic();
     }).then(function (stream) {
       localStream = stream;
+      showLocalVideo(stream);
       if (peer && !peer.destroyed) wireCall(peer.call(room, stream));
     }).catch(function (err) {
       if (err && err.name && /NotAllowed|Permission/.test(err.name + err.message))
         setStatus("需要允许麦克风才能通话，请在浏览器设置里允许后重试。");
       else if (err && err.type) setStatus(friendlyError(err));
-      else setStatus("加入失败：通话组件加载或网络有问题，请换个网络稍后再试。");
+      else setStatus("进入失败：通话组件加载或网络有问题，请换个网络稍后再试。");
       if (!inCall && peer) { try { peer.destroy(); } catch (e) {} peer = null; }
     }).then(function () { joinBtn.disabled = false; });
-  };
+  }
+  function normalizeRoom(raw) {
+    var v = parseRoom(raw);
+    if (!v) return "";
+    if (/^aitrans-[a-z0-9]+$/i.test(v)) return v.toLowerCase();
+    var code = v.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return code ? "aitrans-" + code : "";
+  }
+  // 输入房间号直接进:先到的人自动建房等待,后到的人自动加入;双方输同一个号即可
+  function enterRoom() {
+    var room = normalizeRoom(roomInput.value);
+    if (!room) { setStatus("先输入房间号（如 12345，双方输同一个号），或点「创建房间」生成邀请链接。"); return; }
+    roomInput.value = room.replace(/^aitrans-/, "");
+    setStatus("正在进入房间 " + roomInput.value + " …");
+    joinBtn.disabled = true;
+    makePeer(room).then(function (pid) {
+      inviteLink = location.origin + location.pathname + "?call=" + encodeURIComponent(pid) + "&mode=" + callMode;
+      roomInfo.textContent = "房间号：" + roomInput.value + "（让对方也输这个号进入，或发邀请链接）";
+      copyBtn.style.display = "";
+      setStatus("已进入房间 " + roomInput.value + "，等对方输同一个房间号进来…");
+      joinBtn.disabled = false;
+      return getMic().then(function (stream) { localStream = stream; showLocalVideo(stream); }).catch(function () {});
+    }).catch(function (err) {
+      joinBtn.disabled = false;
+      if (err && err.type === "unavailable-id") {
+        // 房间已有人建好 -> 直接加入
+        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+        joinRoom(room);
+        return;
+      }
+      setStatus(err && err.type ? friendlyError(err) : "进入失败：通话组件加载或网络有问题，请换个网络稍后再试。");
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    });
+  }
+  joinBtn.onclick = enterRoom;
+  roomInput.addEventListener("keydown", function (e) { if (e.key === "Enter") enterRoom(); });
   muteBtn.onclick = function () {
     muted = !muted;
     if (localStream) localStream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
     muteBtn.textContent = muted ? "取消静音" : "静音";
     if (muted) stopRecog(); else if (inCall) startRecog();
+  };
+  camBtn.onclick = function () {
+    var tracks = localStream ? localStream.getVideoTracks() : [];
+    if (tracks.length) {
+      camOn = !camOn;
+      tracks.forEach(function (t) { t.enabled = camOn; });
+      camBtn.textContent = camOn ? "关摄像头" : "开摄像头";
+      localVideo.style.display = camOn ? "block" : "none";
+      setStatus(camOn ? "摄像头已开" : "摄像头已关（对方看不到你，语音字幕照常）");
+      return;
+    }
+    // 语音通话中途开摄像头:取视频轨加入现有连接并重新协商
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } })
+      .then(function (vs) {
+        var track = vs.getVideoTracks()[0];
+        if (!track) return;
+        if (!localStream) localStream = vs; else localStream.addTrack(track);
+        callMode = "video"; localStorage.setItem("callMode", "video"); paintMode();
+        showLocalVideo(localStream);
+        var pc = mediaCall && mediaCall.peerConnection;
+        if (pc && pc.addTrack) {
+          pc.addTrack(track, localStream);
+          return pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); }).then(function () {
+            if (dataConn && dataConn.open) dataConn.send({ type: "renegotiate", sdp: pc.localDescription });
+          });
+        }
+      })
+      .then(function () { setStatus("摄像头已开"); })
+      .catch(function () { setStatus("摄像头没打开：请允许摄像头权限后重试"); });
   };
   hangBtn.onclick = function () {
     stopRecog();
@@ -346,11 +493,13 @@
   function mount() {
     document.body.appendChild(btn);
     document.body.appendChild(panel);
-    var q = new URLSearchParams(location.search).get("call");
+    var params = new URLSearchParams(location.search);
+    var q = params.get("call");
     if (q) {
       panel.style.display = "flex";
-      roomInput.value = q;
-      setStatus("已填好房间号，选好你的语言，点「加入」开始通话");
+      roomInput.value = q.replace(/^aitrans-/, "");
+      if (params.get("mode") === "video" || params.get("mode") === "voice") setMode(params.get("mode"));
+      setStatus("已填好房间号，选好通话方式和你的语言，点「进入房间」开始" + (callMode === "video" ? "视频" : "语音") + "通话");
     }
   }
   if (document.body) mount();
