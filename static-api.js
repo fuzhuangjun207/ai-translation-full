@@ -309,8 +309,142 @@
     });
   }
 
+  /* ---- Real-time weather broadcast (Open-Meteo, free, no key) ---- */
+  var WMO = {0:["晴","clear skies"],1:["基本晴朗","mostly clear"],2:["多云","partly cloudy"],3:["阴","overcast"],45:["有雾","foggy"],48:["雾凇","rime fog"],51:["毛毛雨","light drizzle"],53:["毛毛雨","drizzle"],55:["毛毛雨较密","dense drizzle"],56:["冻毛毛雨","freezing drizzle"],57:["冻毛毛雨","freezing drizzle"],61:["小雨","light rain"],63:["中雨","moderate rain"],65:["大雨","heavy rain"],66:["冻雨","freezing rain"],67:["冻雨","freezing rain"],71:["小雪","light snow"],73:["中雪","moderate snow"],75:["大雪","heavy snow"],77:["雪粒","snow grains"],80:["阵雨","light rain showers"],81:["阵雨","rain showers"],82:["暴雨阵雨","violent rain showers"],85:["阵雪","snow showers"],86:["阵雪","snow showers"],95:["雷阵雨","thunderstorms"],96:["雷阵雨伴冰雹","thunderstorms with hail"],99:["雷阵雨伴冰雹","thunderstorms with hail"]};
+  function isWeatherIntent(text) {
+    var t = (text || "").trim();
+    if (!t) return false;
+    return /(天气|气温|下雨吗|下雪吗|weather|temperature outside|how (hot|cold) is it)/i.test(t) &&
+      /(怎么样|如何|播报|查询|查|看|今天|现在|明天|today|now|forecast|what|how|in |的天气|天气$)/i.test(t);
+  }
+  function weatherTargetLang(text, fallback) {
+    var t = text || "";
+    if (/(英文|英语|english)/i.test(t)) return "en";
+    if (/(中文|汉语|chinese)/i.test(t)) return "zh";
+    if (/(日语|日文|japanese)/i.test(t)) return "ja";
+    if (/(韩语|韩文|korean)/i.test(t)) return "ko";
+    if (/(法语|french)/i.test(t)) return "fr";
+    if (/(德语|german)/i.test(t)) return "de";
+    if (/(西班牙语|spanish)/i.test(t)) return "es";
+    return fallback || (detectLang(t) === "en" ? "en" : "zh");
+  }
+  function extractCity(text) {
+    var t = (text || "").trim();
+    var m = t.match(/weather\s+(?:in|for)\s+([A-Za-z][A-Za-z .'-]{1,30})/i);
+    if (m) return m[1].trim();
+    m = t.match(/([\u4e00-\u9fa5]{2,8}?)(?:的)?(?:今天|现在|明天)?天气/);
+    if (m) {
+      var c = m[1].replace(/^(帮我|请|查一下|查询|看看|看一下|播报|用英文|用中文|今天|现在|明天|我想知道|告诉我|问一下)+/, "")
+        .replace(/(今天|现在|明天)$/, "");
+      if (c && !/^(今天|现在|明天|怎么样|如何)$/.test(c)) return c;
+    }
+    return "";
+  }
+  function getPosition() {
+    return new Promise(function (resolve) {
+      if (!navigator.geolocation) return resolve(null);
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 8000);
+      navigator.geolocation.getCurrentPosition(
+        function (p) { if (!done) { done = true; clearTimeout(timer); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, name: "你所在位置" }); } },
+        function () { if (!done) { done = true; clearTimeout(timer); resolve(null); } },
+        { timeout: 7000, maximumAge: 600000 });
+    });
+  }
+  async function geocodeCity(name) {
+    var r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name=" + encodeURIComponent(name));
+    var j = await r.json();
+    var g = j && j.results && j.results[0];
+    if (!g) throw new Error("没找到城市「" + name + "」，请换个城市名再试。");
+    return { lat: g.latitude, lon: g.longitude, name: g.name + (g.admin1 && g.admin1 !== g.name ? "·" + g.admin1 : "") };
+  }
+  async function fetchWeather(loc) {
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat + "&longitude=" + loc.lon +
+      "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
+      "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=1";
+    var r = await fetch(url);
+    if (!r.ok) throw new Error("天气服务暂时不可用，请稍后再试。");
+    var j = await r.json(), c = j.current || {}, d = j.daily || {};
+    var code = c.weather_code;
+    return { name: loc.name, lat: loc.lat, lon: loc.lon, temp: Math.round(c.temperature_2m),
+      feels: Math.round(c.apparent_temperature), humidity: c.relative_humidity_2m,
+      wind: Math.round(c.wind_speed_10m), code: code,
+      descZh: (WMO[code] || ["未知状况"])[0], descEn: (WMO[code] || ["", "unknown conditions"])[1],
+      high: Math.round((d.temperature_2m_max || [])[0]), low: Math.round((d.temperature_2m_min || [])[0]),
+      time: c.time || "" };
+  }
+  async function weatherBroadcast(text, fallbackLang) {
+    var city = extractCity(text || "");
+    var loc = city ? await geocodeCity(city) : await getPosition();
+    var fallbackNote = "";
+    if (!loc) { loc = { lat: 39.9042, lon: 116.4074, name: "北京" }; fallbackNote = "（未获得定位，先播报北京；说出城市名可查别处）"; }
+    var w = await fetchWeather(loc);
+    var lang = weatherTargetLang(text || "", fallbackLang);
+    var zhText = w.name + "现在" + w.descZh + "，气温" + w.temp + "度，体感" + w.feels + "度，湿度百分之" + w.humidity +
+      "，风速每小时" + w.wind + "公里。今天最高" + w.high + "度，最低" + w.low + "度。" + fallbackNote;
+    var enText = "The weather in " + w.name + " is " + w.descEn + ". It is currently " + w.temp +
+      " degrees Celsius, feeling like " + w.feels + ", with humidity at " + w.humidity +
+      " percent and wind at " + w.wind + " kilometers per hour. Today's high is " + w.high +
+      " and the low is " + w.low + " degrees.";
+    var broadcast = lang === "zh" ? zhText : lang === "en" ? enText : await translateText(zhText, "zh", lang);
+    w.broadcast = broadcast; w.lang = lang; w.zhText = zhText;
+    window.__lastWeather = w;
+    showWeatherCard(w);
+    return w;
+  }
+  function showWeatherCard(w) {
+    var card = document.getElementById("weather-card");
+    if (!card) {
+      card = document.createElement("div"); card.id = "weather-card";
+      card.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:rgba(8,20,38,.96);color:#e2e8f0;border:1px solid rgba(125,211,252,.35);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:15px;line-height:1.6";
+      document.body.appendChild(card);
+    }
+    card.innerHTML = "";
+    var title = document.createElement("div");
+    title.style.cssText = "font-size:17px;font-weight:700";
+    title.textContent = "🌦 " + w.name + " · " + w.descZh + " " + w.temp + "°C";
+    var detail = document.createElement("div");
+    detail.id = "weather-detail";
+    detail.textContent = "体感 " + w.feels + "°C · 湿度 " + w.humidity + "% · 风速 " + w.wind + " km/h · 今日 " + w.low + "°C ~ " + w.high + "°C";
+    var text = document.createElement("div");
+    text.id = "weather-broadcast"; text.style.cssText = "margin-top:6px;color:#bae6fd";
+    text.textContent = w.broadcast;
+    var row = document.createElement("div"); row.style.cssText = "margin-top:10px;display:flex;gap:10px";
+    var speakBtn = document.createElement("button"); speakBtn.textContent = "🔊 播报";
+    speakBtn.style.cssText = "background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-size:15px";
+    speakBtn.onclick = function () { if (window.TTSManager) { window.TTSManager.initFromGesture(); window.TTSManager.speak(w.broadcast, w.lang); } };
+    var closeBtn = document.createElement("button"); closeBtn.textContent = "关闭";
+    closeBtn.style.cssText = "background:transparent;color:#94a3b8;border:1px solid #475569;border-radius:999px;padding:8px 18px;font-size:15px";
+    closeBtn.onclick = function () { card.remove(); };
+    row.appendChild(speakBtn); row.appendChild(closeBtn);
+    card.appendChild(title); card.appendChild(detail); card.appendChild(text); card.appendChild(row);
+    card.style.display = "block";
+  }
+  function addWeatherButton() {
+    if (document.getElementById("weather-btn") || !document.body) return;
+    var b = document.createElement("button");
+    b.id = "weather-btn"; b.textContent = "🌦 天气";
+    b.style.cssText = "position:fixed;left:14px;bottom:96px;z-index:9997;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    b.onclick = async function () {
+      b.textContent = "🌦 查询中…";
+      try {
+        var w = await weatherBroadcast("今天天气怎么样", "zh");
+        if (window.TTSManager) { window.TTSManager.initFromGesture(); window.TTSManager.speak(w.broadcast, w.lang); }
+      } catch (e) { sttToast((e && e.message) || "天气查询失败"); }
+      b.textContent = "🌦 天气";
+    };
+    document.body.appendChild(b);
+  }
+  if (document.body) addWeatherButton();
+  else document.addEventListener("DOMContentLoaded", addWeatherButton);
+  window.WeatherReport = { query: weatherBroadcast, isIntent: isWeatherIntent };
+
   var actions = {
     translate: async function (a) {
+      if (isWeatherIntent(a.text)) {
+        var w = await weatherBroadcast(a.text, a.to && a.to !== "auto" ? a.to : null);
+        return { translation: w.broadcast, sentences: [], fromLang: detectLang(a.text), toLang: w.lang };
+      }
       var lr = resolveLangs(a.text, a.from, a.to), from = lr[0], to = lr[1];
       var translation = await translateText(a.text, from, to);
       var sentences = [];
@@ -402,6 +536,13 @@
       return { message: msg };
     },
     sendMessageAuto: async function (a) {
+      if (isWeatherIntent(a.text)) {
+        var w = await weatherBroadcast(a.text, null);
+        var wmsg = { id: nextId("chat"), speaker: "them", sourceText: a.text,
+          translatedText: w.broadcast, fromLang: detectLang(a.text), toLang: w.lang, createdAt: now() };
+        var witems = load("chat", []); witems.push(wmsg); save("chat", witems);
+        return { message: wmsg, detectedLang: wmsg.fromLang };
+      }
       var my = a.myLang || "zh", their = a.theirLang || "en";
       var detected = detectLang(a.text);
       var isMe = detected === my || (detected === "zh" && (my === "zh" || my === "zh-TW"));
