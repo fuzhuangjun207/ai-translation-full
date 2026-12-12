@@ -1,4 +1,4 @@
-/* batch9 v49: lang-detect dynamic pill + unlock hint, friendly rate-limit
+/* batch9 v50: lang-detect dynamic pill + unlock hint, friendly rate-limit
    toast, dialect search/hot-pin/mode switch, more-button contrast,
    scene recommendation + shortcut cards, OCR block compare, vocab empty
    guide, prominent multi-engine entry, PWA install guide. */
@@ -119,6 +119,7 @@ function sceneRec(){
   if(h<19)return{label:"下午出行，推荐拍照识物/面对面",first:"拍照识物翻译"};
   return{label:"晚上学习，推荐生词复习与词典",first:"学习"};
 }
+function injectCardsRefresh(){var m=document.getElementById("moreMenu");var c=m&&m.querySelector(".b9-cards");if(c)c.remove();injectCards();}
 function injectCards(){
   var menu=document.getElementById("moreMenu");
   if(!menu||menu.style.display==="none"||menu.querySelector(".b9-cards"))return;
@@ -130,10 +131,13 @@ function injectCards(){
     }],
    ["📸 拍照识物","拍照识物翻译"],["🗣 方言翻译","方言翻译"],
    ["🌦 天气播报","天气"],["📞 通话翻译","通话翻译"],["🎓 学习词典","学习"]
-  ].forEach(function(c){
+  ].concat([["📲 添加到主屏幕","__pwa"]]).forEach(function(c){
     var b=document.createElement("button");b.type="button";b.textContent=c[0];
     if(c[1]===rec.first)b.style.borderColor="#38bdf8";
-    b.onclick=function(e){e.stopPropagation();if(!clickMenuItem(c[1],c[2]))toast("入口加载中，稍后再点");};
+    b.onclick=function(e){e.stopPropagation();
+      if(c[1]==="__lang"){var lb=document.getElementById("recog-lang-btn");if(lb){lb.click();setTimeout(injectCardsRefresh,300);}else toast("识别语言入口加载中");return;}
+      if(c[1]==="__pwa"){try{localStorage.removeItem("batch9.pwaDismissed")}catch(err){}showPwa();return;}
+      if(!clickMenuItem(c[1],c[2]))toast("入口加载中，稍后再点");};
     box.appendChild(b);
   });
   menu.insertBefore(box,menu.firstChild);
@@ -193,14 +197,14 @@ function enhanceVocab(){
 
 /* 8. PWA add-to-home-screen guide (dismissible, once) */
 var deferredPrompt=null;
-window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;showPwa();});
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;});
 function showPwa(){
   try{if(localStorage.getItem("batch9.pwaDismissed")==="1")return;}catch(e){}
   if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true)return;
   if(document.getElementById("b9-pwa"))return;
   var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var bar=document.createElement("div");bar.id="b9-pwa";
-  bar.style.cssText="position:fixed;left:12px;right:12px;bottom:124px;z-index:9990;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
+  bar.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:9990;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
   bar.innerHTML="📲 <b>添加到主屏幕</b>，像 App 一样打开："
     +(isIOS?"点浏览器下方「分享」→「添加到主屏幕」":(deferredPrompt?"点下方按钮安装":"点浏览器菜单「安装应用 / 添加到主屏幕」"))
     +'<div style="margin-top:8px;display:flex;gap:8px">'
@@ -211,13 +215,14 @@ function showPwa(){
   x.onclick=function(){bar.remove();try{localStorage.setItem("batch9.pwaDismissed","1")}catch(e){}};
   var go=bar.querySelector("#b9-pwa-go");
   if(go)go.onclick=function(){if(deferredPrompt)deferredPrompt.prompt();};
+  setTimeout(function(){if(bar.parentNode)bar.remove();},12000); /* auto-dismiss, does not persist */
 }
-setTimeout(showPwa,6000);
+/* v50: PWA guide only from More menu, no auto banner */
 
 new MutationObserver(function(){
   enhanceDialectSelect(document.getElementById("dLang"));
   enhanceDialectSelect(document.getElementById("dBarLang"));
   injectCards();enhanceOcr();enhanceVocab();
 }).observe(document.documentElement,{childList:true,subtree:true});
-window.__batch9={version:"49",refreshPill:refreshPill};
+window.__batch9={version:"50",refreshPill:refreshPill};
 })();

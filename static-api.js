@@ -224,11 +224,53 @@
       for (k in B) total++;
       return total ? (2 * hit) / total : 0;
     }
+    var recentFinals = [];
+    function collapseRepeat(text) {
+      /* "out out" / "hello hello" / "你好你好": whole transcript is the
+         same unit repeated 2-3 times -> return the single unit */
+      var t = (text || "").trim().replace(/\s+/g, " ");
+      var words = t.split(" ");
+      if (words.length >= 2 && words.length <= 6) {
+        for (var n = 1; n <= words.length / 2; n++) {
+          if (words.length % n) continue;
+          var unit = words.slice(0, n).join(" ").toLowerCase(), ok = true;
+          for (var i = n; i < words.length; i += n)
+            if (words.slice(i, i + n).join(" ").toLowerCase() !== unit) { ok = false; break; }
+          if (ok) return words.slice(0, n).join(" ");
+        }
+      }
+      var c = norm(t);
+      for (var k = 1; k <= c.length / 2; k++) {
+        if (c.length % k) continue;
+        var u = c.substr(0, k), rep = true;
+        for (var j = k; j < c.length; j += k) if (c.substr(j, k) !== u) { rep = false; break; }
+        if (rep && k >= 2) return u;
+      }
+      return null;
+    }
     function isEcho(text) {
       var nowMs = Date.now();
       spoken = spoken.filter(function (s) { return nowMs - s.at < 20000; });
-      for (var i = 0; i < spoken.length; i++)
-        if (similarity(text, spoken[i].text) >= 0.55) return true;
+      var unit = collapseRepeat(text);
+      var probe = unit || text;
+      for (var i = 0; i < spoken.length; i++) {
+        if (similarity(probe, spoken[i].text) >= 0.55) return true;
+        /* short echo word ("out") contained in recently spoken TTS */
+        var pn = norm(probe), sn = norm(spoken[i].text);
+        if (pn.length >= 2 && pn.length <= 12 && sn.indexOf(pn) >= 0) return true;
+      }
+      /* repeated phrase with no matching TTS is still an echo artifact
+         when it exactly repeats a short unit ("out out") */
+      if (unit && norm(unit).length <= 12) return true;
+      return false;
+    }
+    function isDuplicateFinal(text) {
+      var nowMs = Date.now(), key = norm(text);
+      if (!key) return false;
+      recentFinals = recentFinals.filter(function (f) { return nowMs - f.at < 8000; });
+      for (var i = 0; i < recentFinals.length; i++)
+        if (recentFinals[i].key === key) return true;
+      recentFinals.push({ key: key, at: nowMs });
       return false;
     }
     function noteSpoken(text) {
@@ -321,6 +363,7 @@
                   var r = ev.results[i], t = r && r[0] && r[0].transcript || "";
                   if (r && r.isFinal) {
                     if (isEcho(t)) continue;
+                    if (isDuplicateFinal(t)) continue;
                     if (blocked()) continue;
                     observeResult(t, r[0] && r[0].confidence);
                   }
@@ -360,7 +403,7 @@
       document.body.appendChild(b);
     }
     if (document.body) mountBtn(); else document.addEventListener("DOMContentLoaded", mountBtn);
-    return { isEcho: isEcho, noteSpoken: noteSpoken, mode: function () { return mode; },
+    return { isEcho: isEcho, isDuplicateFinal: isDuplicateFinal, collapseRepeat: collapseRepeat, noteSpoken: noteSpoken, mode: function () { return mode; },
       similarity: similarity, blocked: blocked, setSpeaking: setSpeaking };
   })();
   window.__echoGuard = EchoGuard;
