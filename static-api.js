@@ -383,13 +383,13 @@
       window.SpeechRecognition = Wrapped;
       window.webkitSpeechRecognition = Wrapped;
     }
-    /* Toggle button (collected into More menu by more-menu.js) */
+    /* Hidden toggle proxy: collected into More menu by more-menu.js, never shown floating */
     function label() { return "🎙 识别语言：" + (mode === "zh" ? "中文(锁定)" : mode === "en" ? "English(锁定)" : "自动"); }
     function mountBtn() {
       if (!document.body || document.getElementById("recog-lang-btn")) return;
       var b = document.createElement("button");
       b.id = "recog-lang-btn"; b.textContent = label();
-      b.style.cssText = "position:fixed;right:16px;bottom:170px;z-index:9990;background:rgba(21,31,51,.95);color:#dbeafe;border:1px solid rgba(125,211,252,.4);border-radius:999px;padding:9px 14px;font-size:14px";
+      b.style.cssText = "position:fixed;display:none!important"; /* v51: no floating lock bar; entry only in More menu */
       b.onclick = function () {
         mode = mode === "zh" ? "en" : mode === "en" ? "auto" : "zh";
         try { localStorage.setItem("recog-lang-mode", mode); } catch (e) {}

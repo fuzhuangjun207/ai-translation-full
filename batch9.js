@@ -16,7 +16,8 @@ window.__fcToast=function(delay){
   toast("免费通道有点忙，正在自动重试（约"+Math.round(delay/1000)+"秒）…不用重复点；填自己的 Key 可更稳定",4200);
 };
 /* 2. More-button contrast */
-var css="#moreBtn{background:#0284c7!important;color:#fff!important;border:1px solid #38bdf8!important;font-weight:700!important;box-shadow:0 6px 20px rgba(2,132,199,.55)!important}"
+var css="#recog-lang-btn,#b8-lockpill{display:none!important}"
+ +"#moreBtn{background:#0284c7!important;color:#fff!important;border:1px solid #38bdf8!important;font-weight:700!important;box-shadow:0 6px 20px rgba(2,132,199,.55)!important}"
  +"#moreMenu button{color:#f1f5f9!important}"
  +".b9-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-bottom:1px solid #263650}"
  +".b9-cards button{background:#16233c!important;border:1px solid #2b4a73!important;border-radius:12px;padding:12px 8px!important;font-size:14px!important;text-align:center!important;font-weight:600}"
@@ -30,7 +31,7 @@ var st=document.createElement("style");st.textContent=css;document.head.appendCh
 var detected=null,otherStreak=0;
 function mode(){try{return localStorage.getItem("recog-lang-mode")||"zh"}catch(e){return "zh"}}
 function refreshPill(){
-  var p=document.getElementById("b8-lockpill");if(!p)return;
+  var p=document.getElementById("b8-lockpill");if(p)p.remove();return;
   var m=mode();
   if(m==="auto")p.textContent="🎙 自动识别"+(detected?"·检测到"+(detected==="zh"?"中文":"英文"):"·等待说话");
   else if(m==="en")p.textContent="🔒 锁定英文"+(detected==="zh"?"·⚠检测到中文，点此切换":"·检测一致");
@@ -131,7 +132,7 @@ function injectCards(){
     }],
    ["📸 拍照识物","拍照识物翻译"],["🗣 方言翻译","方言翻译"],
    ["🌦 天气播报","天气"],["📞 通话翻译","通话翻译"],["🎓 学习词典","学习"]
-  ].concat([["📲 添加到主屏幕","__pwa"]]).forEach(function(c){
+  ].concat([["🎙 识别语言","__lang"],["📲 添加到主屏幕","__pwa"]]).forEach(function(c){
     var b=document.createElement("button");b.type="button";b.textContent=c[0];
     if(c[1]===rec.first)b.style.borderColor="#38bdf8";
     b.onclick=function(e){e.stopPropagation();

@@ -234,27 +234,7 @@ function lockLabel(){
   var m="zh";try{m=localStorage.getItem("recog-lang-mode")||"zh"}catch(e){}
   return m==="en"?"🔒 EN 锁定":m==="auto"?"🎙 自动识别":"🔒 中文锁定";
 }
-function mountPill(){
-  return; /* v50: language lock lives in More menu, no floating pill */
-  if(!document.body||document.getElementById("b8-lockpill"))return;
-  var p=document.createElement("button");
-  p.id="b8-lockpill";p.type="button";p.textContent=lockLabel();
-  p.title="点按切换识别语言锁定";
-  if(sessionStorage.getItem("b8-pill-hidden")==="1")return;
-  p.style.cssText="position:fixed;right:12px;bottom:78px;z-index:9980;background:rgba(21,31,51,.72);color:#dbeafe;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:5px 10px;font-size:11px;backdrop-filter:blur(6px);opacity:.85;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-  var x=document.createElement("button");x.type="button";x.textContent="×";x.title="隐藏识别语言条（本次打开期间）";
-  x.style.cssText="position:fixed;right:12px;bottom:108px;z-index:9981;width:20px;height:20px;line-height:18px;padding:0;border-radius:50%;background:rgba(21,31,51,.72);color:#dbeafe;border:1px solid rgba(125,211,252,.35);font-size:13px;opacity:.85";
-  x.onclick=function(){p.remove();x.remove();try{sessionStorage.setItem("b8-pill-hidden","1")}catch(e){}};
-  setTimeout(function(){x.remove();},8000); /* close affordance fades, pill stays small */
-  document.body.appendChild(x);
-  p.onclick=function(){
-    var b=document.getElementById("recog-lang-btn");
-    if(b)b.click();
-    setTimeout(function(){p.textContent=lockLabel();},60);
-  };
-  document.body.appendChild(p);
-  setInterval(function(){var t=lockLabel();if(p.textContent!==t)p.textContent=t;},1500);
-}
+function mountPill(){ /* v51: floating lock pill removed; More menu only */ var p=document.getElementById("b8-lockpill"); if(p)p.remove(); }
 if(document.body)mountPill();else document.addEventListener("DOMContentLoaded",mountPill);
 window.__batch8={logErr:logErr,version:"46",fcCache:fcCache};
 })();
