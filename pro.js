@@ -145,11 +145,12 @@
     a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
-  function openPanel() {
+  function openPanel(tab) {
+    tab = tab || "多引擎";
     panel = document.createElement("div"); panel.id = "proPanel";
     panel.innerHTML = '<button id="proClose">×</button><h2>AI 翻译 Pro</h2>' +
-      '<div class="tabs">' + ["多引擎", "面对面", "学习复习", "短句", "工具"].map(function (t, i) {
-        return '<button class="tab' + (i === 0 ? " on" : "") + '" data-t="' + t + '">' + t + "</button>";
+      '<div class="tabs">' + ["多引擎", "面对面", "学习复习", "短句", "工具"].map(function (t) {
+        return '<button class="tab' + (t === tab ? " on" : "") + '" data-t="' + t + '">' + t + "</button>";
       }).join("") + '</div><div id="proBody"></div>' +
       '<p class="muted">AI 情境优化/深度润色/会议摘要走免费 LLM 通道或自带 Key，限流时会明确提示。</p>';
     document.body.appendChild(panel);
@@ -161,8 +162,14 @@
         t.classList.add("on"); render(t.dataset.t, body); panel.scrollTop = 0; /* v67 切页回顶部,不跳屏 */
       };
     });
-    render("多引擎", body);
+    render(tab, body);
   }
+  /* v70: 快捷场景直达指定 tab,不经更多菜单、不先闪多引擎页 */
+  window.__openProTab = function (tab) {
+    if (!panel) { openPanel(tab); return; }
+    var t = panel.querySelector('.tab[data-t="' + tab + '"]');
+    if (t && !t.classList.contains("on")) t.click();
+  };
 
   function render(tab, body) {
     if (tab === "多引擎") return renderEngines(body);

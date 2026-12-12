@@ -82,10 +82,15 @@
     }, 350);
   }
 
+  function openProTab(tab) {
+    if (window.__openProTab) { window.__openProTab(tab); return; }
+    openMore("Pro 功能", tab);
+  }
+
   /* ---------- 首页三层：快捷场景 + 最近使用 ---------- */
   var SCENES = [
-    ["👥", "面对面", "双人对话", function () { openMore("Pro 功能", "面对面"); }],
-    ["🎙", "会议", "记录摘要", function () { openMore("Pro 功能", "工具"); }],
+    ["👥", "面对面", "双人对话", function () { openProTab("面对面"); }],
+    ["🎙", "会议", "记录摘要", function () { openProTab("工具"); }],
     ["🎬", "视频字幕", "双语字幕", function () { openMore("Pro 视觉", "字幕中心"); }],
     ["📄", "文档", "导入翻译", function () { clickText("拍照", true); }],
     ["📚", "学习", "词典复习", function () { openMore("学习", null); }],
