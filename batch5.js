@@ -1,0 +1,81 @@
+/* batch5 拍照识物翻译:拍柜子/耳机等物体->中文名+目标语言(可切换,外国人看中文)
+   主通道:视觉AI(自带Key优先,否则Pollinations免费视觉,图片压缩768px加速)
+   兜底:本地MobileNet分类(ImageNet英文标签->翻译),如实标注来源,不假装 */
+(function(){'use strict';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+to+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
+function compress(file,max,q){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,max/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)})}
+function settings(){try{return JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){return{}}}
+function visionLLM(dataUrl){
+ var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
+ var url=own?(s.baseURL.replace(/\/$/,'')+'/chat/completions'):'https://text.pollinations.ai/openai';
+ var model=own?s.model:'openai';
+ var prompt='识别图片中主要物体(家具/电器/日用品等)。只回复JSON,不要解释:{"zh":"中文名","en":"English name","alt":["其他可能中文名"]}。看不清就zh填"无法确定"。';
+ var body={model:model,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}]};
+ var ctl=('AbortController' in window)?new AbortController():null;
+ var timer=ctl?setTimeout(function(){ctl.abort()},30000):null;
+ return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},own?{'Authorization':'Bearer '+s.apiKey}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+  .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+  .then(function(d){var txt=((d.choices||[])[0]||{}).message&&d.choices[0].message.content||'';
+   var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('视觉AI未返回结果');
+   var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('视觉AI无法确定物体');
+   return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:own?'视觉AI(自带Key)':'视觉AI(免费通道)'}});
+}
+var mnP=null;
+function loadScript(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('模型加载失败'))};document.head.appendChild(s)})}
+function localModel(){
+ if(!mnP)mnP=loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js')
+  .then(function(){return loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js')})
+  .then(function(){return mobilenet.load({version:2,alpha:1.0})});
+ return mnP;
+}
+function localClassify(dataUrl){
+ return localModel().then(function(model){return new Promise(function(res,rej){var img=new Image();img.onload=function(){model.classify(img,3).then(res,rej)};img.onerror=rej;img.src=dataUrl})})
+ .then(function(preds){if(!preds||!preds.length)throw new Error('本地模型无结果');
+  var en=preds[0].className.split(',')[0].trim();
+  return gtx(en,'en','zh-CN').then(function(zh){return{zh:zh,en:en,alt:preds.slice(1).map(function(p){return p.className.split(',')[0]}),src:'本地模型初步识别(仅供参考)',prob:preds[0].probability}})});
+}
+window.__batch5={visionLLM:visionLLM,localClassify:localClassify,compress:compress};
+var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
+var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
+var panel=null,lastResult=null;
+function speak(text,lang){if(window.TTSManager){window.TTSManager.initFromGesture&&window.TTSManager.initFromGesture();window.TTSManager.speak(text,lang)}else if(window.speechSynthesis){var u=new SpeechSynthesisUtterance(text);u.lang=lang;speechSynthesis.speak(u)}}
+function open(){if(panel){panel.style.display='block';return}
+ panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
+ panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">📸 拍照识物翻译</h2><button id="b5close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
+ +'<p style="color:#94a3b8">拍柜子、耳机、椅子等物体,识别出中文名并翻译。给外国人看就把目标语言切成中文。</p>'
+ +'<label style="display:block;background:#0a7cff;color:#fff;text-align:center;border-radius:999px;padding:14px;font-weight:700">📷 拍照 / 选图片<input id="b5file" type="file" accept="image/*" capture="environment" style="display:none"></label>'
+ +'<div style="margin:12px 0">翻译成:<select id="b5to" style="padding:10px;border-radius:10px;background:#111c30;color:#fff">'+LANGS.map(function(l){return '<option value="'+l[0]+'">'+l[1]+'</option>'}).join('')+'</select></div>'
+ +'<div id="b5prog" style="height:10px;background:#1e293b;border-radius:99px;overflow:hidden"><div id="b5bar" style="height:100%;width:0;background:#0a7cff;transition:width .3s"></div></div>'
+ +'<div id="b5status" style="margin:10px 0;color:#7dd3fc"></div><img id="b5img" style="max-width:100%;border-radius:14px"><div id="b5out"></div>';
+ document.body.appendChild(panel);
+ function $(id){return panel.querySelector('#'+id)}
+ $('b5close').onclick=function(){panel.style.display='none'};
+ try{var saved=localStorage.getItem('b5-target-lang');if(saved)$('b5to').value=saved}catch(e){}
+ $('b5to').onchange=function(){try{localStorage.setItem('b5-target-lang',this.value)}catch(e){} if(lastResult)render(lastResult)};
+ function prog(p,t){$('b5bar').style.width=p+'%';$('b5status').textContent=t}
+ function render(r){
+  var to=$('b5to').value;
+  var p=(to==='zh-CN')?Promise.resolve(r.zh):(to==='en'&&r.en)?Promise.resolve(r.en):gtx(r.zh,'zh-CN',to).catch(function(){return r.en||r.zh});
+  return p.then(function(target){
+   $('b5out').innerHTML='<div style="text-align:center;padding:18px 0"><div style="font-size:40px;font-weight:800">'+esc(target)+'</div>'
+   +'<div style="font-size:20px;margin-top:8px">中文:'+esc(r.zh)+(r.en?'　·　English: '+esc(r.en):'')+'</div>'
+   +(r.alt&&r.alt.length?'<div style="color:#94a3b8;margin-top:6px">也可能是:'+esc(r.alt.join('、'))+'</div>':'')
+   +'<div style="color:#64748b;font-size:12px;margin-top:6px">来源:'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
+   +'<button id="b5speak" style="margin-top:14px;background:#0a7cff;color:#fff;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700">🔊 朗读</button></div>';
+   $('b5speak').onclick=function(){speak(target,to)};
+  });
+ }
+ $('b5file').onchange=function(){var f=this.files[0];if(!f)return;var t0=Date.now();lastResult=null;$('b5out').innerHTML='';
+  prog(15,'压缩图片加速中…');
+  compress(f,768,0.75).then(function(dataUrl){$('b5img').src=dataUrl;prog(40,'视觉AI识别物体中…');
+   return visionLLM(dataUrl).catch(function(e1){prog(60,'视觉AI暂不可用('+e1.message+'),本地模型识别中…(首次需下载模型)');
+    return localClassify(dataUrl)});
+  }).then(function(r){lastResult=r;prog(90,'翻译中…');return render(r).then(function(){prog(100,'完成,用时 '+((Date.now()-t0)/1000).toFixed(1)+' 秒')})})
+  .catch(function(e){prog(100,'识别失败');$('b5out').innerHTML='没识别出来:'+esc(e.message)+'。请让物体占满画面、光线充足再拍;或稍后再试(免费视觉通道可能限流)。'});
+ };
+}
+btn.onclick=open;
+function mount(){document.body.appendChild(btn)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
