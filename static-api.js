@@ -524,4 +524,69 @@
     }
     return origFetch(input, init);
   };
+  /* Unified TTS manager: compliant user-gesture initialization (no fake
+     silent-play unlock claims), queue, mutex, segmented playback,
+     diagnostics log without storing full private text. */
+  var ttsLog = load("tts-log", []);
+  function logTts(event, detail) {
+    ttsLog.push({ t: Date.now(), event: event, detail: detail || {} });
+    if (ttsLog.length > 100) ttsLog = ttsLog.slice(-100);
+    save("tts-log", ttsLog);
+  }
+  var TTS = {
+    unlocked: false, rate: 1, voice: "", queue: [], playing: false,
+    audio: null, ctx: null, listeners: {},
+    on: function (ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
+    emit: function (ev, data) { (this.listeners[ev] || []).forEach(function (f) { try { f(data); } catch (e) {} }); logTts(ev, data); },
+    initFromGesture: function () {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC && !this.ctx) this.ctx = new AC();
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+        if (!this.audio) { this.audio = new Audio(); this.audio.preload = "auto"; this.audio.referrerPolicy = "no-referrer"; }
+        this.unlocked = true;
+        this.emit("unlocked", { ctxState: this.ctx ? this.ctx.state : "none" });
+        var b = document.getElementById("tts-enable-btn"); if (b) b.remove();
+      } catch (e) { this.emit("unlock-error", { msg: String(e && e.message || e) }); }
+    },
+    speak: function (text, lang) {
+      var segs = chunks(String(text || "").trim(), 90).filter(Boolean);
+      segs.forEach(function (s) { TTS.queue.push({ text: s, lang: lang || "en" }); });
+      this.emit("queued", { segments: segs.length, len: String(text || "").length, lang: lang });
+      this.pump();
+    },
+    pump: function () {
+      if (this.playing || !this.queue.length) return;
+      var item = this.queue.shift(); this.playing = true;
+      if (!this.audio) { this.audio = new Audio(); this.audio.referrerPolicy = "no-referrer"; }
+      var self = this;
+      this.audio.onplaying = function () { self.emit("playing", { lang: item.lang, len: item.text.length }); };
+      this.audio.onended = function () { self.playing = false; self.emit("ended", {}); self.pump(); };
+      this.audio.onerror = function () { self.playing = false; self.emit("error", { code: self.audio.error && self.audio.error.code }); self.pump(); };
+      this.audio.src = ttsUrl(item.text, item.lang, Math.round(this.rate * 100));
+      var p = this.audio.play();
+      if (p) p.catch(function (e) { self.playing = false; self.emit("play-rejected", { name: e && e.name }); });
+    },
+    stop: function () { this.queue = []; this.playing = false; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
+    pause: function () { if (this.audio) this.audio.pause(); },
+    resume: function () { if (this.audio) this.audio.play(); },
+    setRate: function (r) { this.rate = Math.min(2, Math.max(0.5, r || 1)); if (this.audio) this.audio.playbackRate = this.rate; },
+    setVoice: function (v) { this.voice = v || ""; },
+    getVoices: function () { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(function (v) { return { name: v.name, lang: v.lang }; }); },
+    getStatus: function () { return { unlocked: this.unlocked, playing: this.playing, queued: this.queue.length, rate: this.rate, voice: this.voice, log: ttsLog.slice(-20) }; }
+  };
+  window.TTSManager = TTS;
+  document.addEventListener("pointerdown", function () { if (!TTS.unlocked) TTS.initFromGesture(); }, { capture: true });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) TTS.stop(); });
+  window.addEventListener("pagehide", function () { TTS.stop(); });
+  if (/iPhone|iPad/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent)) {
+    document.addEventListener("DOMContentLoaded", function () {
+      if (TTS.unlocked || document.getElementById("tts-enable-btn")) return;
+      var b = document.createElement("button");
+      b.id = "tts-enable-btn"; b.textContent = "🔊 启用朗读";
+      b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+      b.onclick = function () { TTS.initFromGesture(); TTS.speak("朗读已启用", "zh"); };
+      document.body.appendChild(b);
+    });
+  }
 })();
