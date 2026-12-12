@@ -29,7 +29,7 @@
   btn.id = "callTranslateBtn";
 
   var panel = el("div",
-    "position:fixed;inset:0;z-index:9999;background:rgba(4,8,18,.96);color:#eef2ff;display:none;" +
+    "position:fixed;inset:0;z-index:9999;background:#040812;color:#eef2ff;display:none;" +
     "flex-direction:column;padding:18px;box-sizing:border-box;font-family:-apple-system,sans-serif;overflow:auto");
   panel.id = "callTranslatePanel";
 

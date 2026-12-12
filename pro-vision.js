@@ -336,11 +336,11 @@
 
   /* ---------------- UI 骨架 ---------------- */
   var CSS = [
-    '#pv-root{position:fixed;right:16px;bottom:16px;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#e8ecf4}',
+    '#pv-root{position:fixed;inset:0;pointer-events:none;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#e8ecf4}',
     '#pv-root *{box-sizing:border-box}',
-    '#pv-fab{display:flex;align-items:center;gap:7px;border:1px solid rgba(125,211,252,.55);background:linear-gradient(135deg,#0b1220,#12304a);color:#e0f2fe;padding:11px 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45)}',
+    '#pv-fab{display:none;align-items:center;gap:7px;border:1px solid rgba(125,211,252,.55);background:linear-gradient(135deg,#0b1220,#12304a);color:#e0f2fe;padding:11px 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.45)}',
     '#pv-fab:hover{filter:brightness(1.25)}',
-    '#pv-panel{display:none;position:absolute;right:0;bottom:56px;width:min(580px,94vw);height:min(780px,88vh);flex-direction:column;background:rgba(10,15,26,.97);border:1px solid rgba(125,211,252,.35);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden}',
+    '#pv-panel{display:none;position:fixed;inset:0;width:100%;height:100dvh;flex-direction:column;background:#0a0f1a;pointer-events:auto;padding-top:env(safe-area-inset-top);border:1px solid rgba(125,211,252,.35);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden}',
     '#pv-panel.pv-open{display:flex}',
     '.pv-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(148,163,184,.25)}',
     '.pv-head b{font-size:15px;flex:1}.pv-head small{color:#94a3b8;font-weight:400}',
@@ -393,7 +393,7 @@
     '.pv-style-grid label{font-size:12.5px;color:#94a3b8;display:flex;align-items:center;gap:8px}',
     '.pv-style-grid input[type=range]{flex:1;min-width:0}',
     '.pv-style-grid input[type=color]{width:38px;height:28px;border:0;background:none;padding:0;cursor:pointer}',
-    '@media (max-width:560px){.pv-style-grid{grid-template-columns:1fr}#pv-panel{height:90vh}}'
+    '@media (max-width:560px){.pv-style-grid{grid-template-columns:1fr}#pv-panel{height:100dvh}}'
   ].join('\n');
 
   var root, el = {};
