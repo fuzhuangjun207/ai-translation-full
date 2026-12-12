@@ -63,5 +63,5 @@ function queue(){if(timer)return;timer=setTimeout(function(){timer=null;scan();}
 new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]});
 setInterval(scan,1000);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",scan);else scan();
-window.__batch10={version:"54",scan:scan};
+window.__batch10={version:"55",scan:scan};
 })();

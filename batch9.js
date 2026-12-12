@@ -16,7 +16,7 @@ window.__fcToast=function(delay){
   toast("免费通道有点忙，正在自动重试（约"+Math.round(delay/1000)+"秒）…不用重复点；填自己的 Key 可更稳定",4200);
 };
 /* 2. More-button contrast */
-var css="#recog-lang-btn,#b8-lockpill{display:none!important}"
+var css="#recog-lang-btn,#b8-lockpill,#dialectBar{display:none!important}"
  +"#moreBtn{background:#0284c7!important;color:#fff!important;border:1px solid #38bdf8!important;font-weight:700!important;box-shadow:0 6px 20px rgba(2,132,199,.55)!important}"
  +"#moreMenu button{color:#f1f5f9!important}"
  +".b9-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-bottom:1px solid #263650}"
@@ -66,7 +66,7 @@ setInterval(refreshPill,2000);
 /* 4. Dialect: search + hot pinned + mode switch */
 var HOT=["玉山话","河南话","郑州话","粤语","四川话","东北话"];
 function enhanceDialectSelect(sel){
-  if(!sel||sel.__b9)return;sel.__b9=true;
+  if(!sel||sel.__b9||sel.id!=="dLang"||!sel.closest("#dialectPanel"))return;sel.__b9=true;
   var opts=[].slice.call(sel.options);
   opts.sort(function(a,b){
     var ai=HOT.findIndex(function(h){return a.text.indexOf(h)>=0});
@@ -79,7 +79,7 @@ function enhanceDialectSelect(sel){
   });
   var search=document.createElement("input");
   search.type="search";search.placeholder="🔍 搜索方言，如：玉山 / 河南 / 粤语";
-  search.style.cssText="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0;font-size:15px";
+  search.style.cssText="clear:both;display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0;font-size:15px";
   sel.parentNode.insertBefore(search,sel);
   search.addEventListener("input",function(){
     var q=search.value.trim();
@@ -89,17 +89,17 @@ function enhanceDialectSelect(sel){
   /* mode switch: 打字 / 开麦 */
   var modeBtn=document.createElement("button");
   modeBtn.type="button";modeBtn.textContent="模式：打字（点切开麦）";
-  modeBtn.style.cssText="border-radius:999px;padding:8px 14px;font-size:13px;margin:4px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155";
+  modeBtn.style.cssText="float:right;border-radius:999px;padding:8px 14px;font-size:13px;margin:0 0 4px;background:#1e293b;color:#e2e8f0;border:1px solid #334155";
   sel.parentNode.insertBefore(modeBtn,search);
   var micMode=false;
   modeBtn.onclick=function(){
     micMode=!micMode;
     modeBtn.textContent=micMode?"模式：开麦（点切打字）":"模式：打字（点切开麦）";
     if(micMode){
-      var mic=document.getElementById("dMic")||document.getElementById("dBarMic");
+      var mic=document.getElementById("dMic");
       if(mic)mic.click();else toast("请点下方开麦按钮说方言");
     }else{
-      var inp=document.getElementById("dBarIn")||document.querySelector("textarea");
+      var inp=document.getElementById("dIn");
       if(inp)inp.focus();
     }
   };
@@ -224,7 +224,6 @@ function showPwa(){
 
 new MutationObserver(function(){
   enhanceDialectSelect(document.getElementById("dLang"));
-  enhanceDialectSelect(document.getElementById("dBarLang"));
   injectCards();enhanceOcr();enhanceVocab();
 }).observe(document.documentElement,{childList:true,subtree:true});
 window.__batch9={version:"50",refreshPill:refreshPill};

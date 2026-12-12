@@ -89,64 +89,14 @@ function open(){
 function init(){
  if(document.getElementById("dialectBtn"))return;
  var b=document.createElement("button");b.id="dialectBtn";b.textContent="🗣 方言翻译";
- b.style.cssText="position:fixed;right:14px;top:calc(120px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px";
+ b.style.cssText="position:fixed;display:none;right:14px;top:calc(120px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px";
  b.onclick=open;document.body.appendChild(b);
 }
 function voiceToMandarin(raw,key){key=key||"yushan";if(key==="yushan")return yushanVoiceToMandarin(raw);var t=String(raw||"").trim();var fix={"弄啥呢":"干什么","弄啥嘞":"干什么","弄啥哩":"干什么","做啥哩":"干什么","干啥嘞":"干什么","搞么事":"干什么","弄啥哩":"弄啥哩","中不中":"中不中","得劲儿":"得劲","小妮子":"小妮儿","孩儿们":"孩儿","玉蜀黍":"玉蜀黍","扁食":"扁食","喷空":"喷空","真嘞":"真的","假嘞":"假的"};Object.keys(fix).sort(function(a,b){return b.length-a.length}).forEach(function(k){t=t.split(k).join(fix[k])});var r=convert(t,key,"toMandarin");return{heard:raw,corrected:t,mandarin:r.text,hit:r.hit}}
 window.DialectTranslate={open:open,convert:convert,dialects:DIALECTS,yushanVoiceToMandarin:yushanVoiceToMandarin,voiceToMandarin:voiceToMandarin};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(init,600)});else setTimeout(init,600);
-})();/* 翻译页并列入口：语言选择下方方言栏 */
-(function(){
- function insertBar(){
-  var bars=document.querySelectorAll("#dialectBar");for(var bi=1;bi<bars.length;bi++)bars[bi].remove();if(bars.length)return;
-  var btns=[].slice.call(document.querySelectorAll("button")).filter(function(b){return /自动检测|中文|英语/.test(b.textContent)&&b.getAttribute("aria-haspopup")==="dialog"});
-  if(btns.length<2)return;
-  var anchor=btns[0].parentElement; if(!anchor||!anchor.parentElement)return;
-  var bar=document.createElement("div");bar.id="dialectBar";
-  bar.style.cssText="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap";
-  var seen2={},opts=Object.keys(window.DialectTranslate.dialects).filter(function(k){var n=window.DialectTranslate.dialects[k][0];if(seen2[n])return false;seen2[n]=1;return true}).map(function(k){return '<option value="'+k+'">'+window.DialectTranslate.dialects[k][0]+'</option>'}).join("");
-  bar.innerHTML='<span style="font-size:13px;color:var(--dim,#94a3b8)">方言</span><select id="dBarLang" style="flex:1;min-width:130px;padding:10px;border-radius:12px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650)">'+opts+'</select>'
-  +'<select id="dBarDir" style="padding:10px;border-radius:12px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650)"><option value="toDialect">普通话→方言</option><option value="toMandarin">方言→普通话</option><option value="dialectToEn">方言→英文</option><option value="enToDialect">英文→方言</option></select>'
-  +'<button id="dBarGo" style="background:#38bdf8;color:#082f49;border:0;border-radius:999px;padding:10px 18px;font-weight:700">方言翻译</button>'
-  +'<textarea id="dBarIn" placeholder="在这里打字，或选方言点开麦，如玉山话/郑州话" style="flex-basis:100%;box-sizing:border-box;min-height:64px;padding:12px;border-radius:14px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650);font-size:16px"></textarea>'
-  +'<button id="dBarMic" style="background:#f59e0b;color:#451a03;border:0;border-radius:999px;padding:10px 18px;font-weight:800">🎙 开麦说方言转普通话</button><span id="dBarMicStatus" style="font-size:13px;color:var(--dim,#94a3b8)"></span>'
-  +'<div id="dBarOut" style="flex-basis:100%;display:none;background:var(--surface-alt,#111c30);border:1px solid var(--border,#263650);border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.6"></div>';
-  anchor.parentElement.insertBefore(bar,anchor.nextSibling);
-  document.getElementById("dBarGo").onclick=async function(){
-   var barIn=document.getElementById("dBarIn");
-   var ta=document.querySelector('textarea[aria-label="输入要翻译的文字"]');
-   var text=(barIn&&barIn.value.trim())||(ta?ta.value.trim():""); var out=document.getElementById("dBarOut");out.style.display="block";
-   if(!text){out.textContent="请在上方方言输入框打字，或点开麦说玉山话";if(barIn)barIn.focus();return}
-   var key=document.getElementById("dBarLang").value,dir=document.getElementById("dBarDir").value;
-   if(dir==="toDialect"||dir==="toMandarin"){var r=window.DialectTranslate.convert(text,key,dir);out.textContent=r.text+"（词库命中 "+r.hit+" 处）";window.__dialectSpeak(r.text,"zh");}
-   else{out.textContent="翻译中…";try{var mid=dir==="dialectToEn"?window.DialectTranslate.convert(text,key,"toMandarin").text:text;
-    var from=dir==="dialectToEn"?"zh-CN":"en",to=dir==="dialectToEn"?"en":"zh-CN";
-    var res=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+encodeURIComponent(mid));var j=await res.json();var t=j[0].map(function(x){return x[0]}).join("");
-    var finalText=dir==="enToDialect"?window.DialectTranslate.convert(t,key,"toDialect").text:t;out.textContent=finalText;window.__dialectSpeak(finalText,dir==="dialectToEn"?"en":"zh");
-   }catch(e){out.textContent="翻译接口暂时不可用"}}
-  };
-
-  var barRec=null,barMicOn=false;
-  document.getElementById("dBarMic").onclick=function(){
-   var st=document.getElementById("dBarMicStatus"),out=document.getElementById("dBarOut");
-   if(barMicOn){barMicOn=false;window.__forceZhRecog=false;this.textContent="🎙 开麦说方言转普通话";if(barRec)try{barRec.stop()}catch(e){} st.textContent="已停止";return}
-   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-   if(!SR){st.textContent="浏览器不支持识别：微信请在浏览器打开并允许麦克风，iPhone 用 Safari";return}
-   if(window.TTSManager&&window.TTSManager.initFromGesture)window.TTSManager.initFromGesture();
-   window.__forceZhRecog=true;barRec=new SR();barRec.lang="zh-CN";barRec.interimResults=true;barRec.continuous=false;
-   barMicOn=true;this.textContent="⏹ 停止";st.textContent="正在听…请说所选方言（无专用模型，中文识别+词库纠正）";
-   var btn=this;
-   barRec.onresult=function(ev){var interim="",final="";for(var i=ev.resultIndex||0;i<ev.results.length;i++){var r=ev.results[i];if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript}
-    if(interim)st.textContent="听到："+interim+"…";
-    if(final){var selKey=document.getElementById("dBarLang").value;var v=window.DialectTranslate.voiceToMandarin(final,selKey);document.getElementById("dBarDir").value="toMandarin";
-     document.getElementById("dBarIn").value=v.corrected;out.style.display="block";
-     out.textContent="普通话："+v.mandarin+"（听到："+v.heard+"，词库命中 "+v.hit+" 处）";
-     st.textContent="已转普通话并朗读";barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说方言转普通话";
-     if(window.TTSManager)window.TTSManager.speak(v.mandarin,"zh");else{var u=new SpeechSynthesisUtterance(v.mandarin);u.lang="zh-CN";speechSynthesis.speak(u)}}};
-   barRec.onerror=function(ev){var m=ev&&ev.error;st.textContent=m==="not-allowed"?"麦克风权限被拒绝，请允许麦克风后重试":m==="no-speech"?"没听清，靠近麦克风再说一次":"识别出错（"+(m||"未知")+"），请重试";barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说方言转普通话"};
-   barRec.onend=function(){if(barMicOn){barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说方言转普通话"}};
-   try{barRec.start()}catch(e){st.textContent="开麦失败，请重试";barMicOn=false;window.__forceZhRecog=false}
-  };
- }
- setInterval(insertBar,1200);insertBar();
-})();
+})();/* v55: 方言区不再插入翻译首页（模式/搜索/输入框占屏挡核心翻译）。
+   入口只在「☰ 更多 → 🗣 方言翻译」，点开是全屏面板，模式切换在面板内。
+   清理旧版本可能残留的首页方言栏。 */
+(function(){function clean(){document.querySelectorAll("#dialectBar").forEach(function(el){el.remove()});}
+clean();setInterval(clean,1500);})();
