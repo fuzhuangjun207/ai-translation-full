@@ -1,7 +1,7 @@
-// Force-refresh SW v26: network-first for code, clear old caches.
-const CACHE="ai-translation-shell-v26";
+// Force-refresh SW v27: network-first for code, clear old caches.
+const CACHE="ai-translation-shell-v27";
 self.addEventListener("install",e=>{e.waitUntil(self.skipWaiting())});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:"window"})).then(cs=>cs.forEach(c=>c.postMessage({type:"SW_UPDATED",version:"26"}))))});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll({type:"window"})).then(cs=>cs.forEach(c=>c.postMessage({type:"SW_UPDATED",version:"27"}))))});
 self.addEventListener("fetch",e=>{
  const url=new URL(e.request.url);
  if(e.request.method!=="GET"||url.pathname.includes("/api/"))return;
