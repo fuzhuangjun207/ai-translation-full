@@ -1064,10 +1064,66 @@
       } catch (e) { this.emit("unlock-error", { msg: String(e && e.message || e) }); }
     },
     speak: function (text, lang) {
-      var segs = chunks(String(text || "").trim(), 90).filter(Boolean);
+      var clean = String(text || "").trim();
+      /* Natural voice first for Chinese (weather forecast etc.):
+         iPhone Tingting / Android Xiaoxiao system voices sound like a
+         person speaking in full sentences, unlike the robotic Baidu
+         MP3. Whole sentences (no clause chopping -> no 一字一顿),
+         forecast pace ~210 chars/min (rate 0.92), 320ms pause between
+         sentences. Falls back to Baidu audio if synth fails to start. */
+      if (clean && /^(zh|yue)/.test(lang || "") && window.speechSynthesis) {
+        this.speakNatural(clean, lang);
+        return;
+      }
+      var segs = chunks(clean, 90).filter(Boolean);
       segs.forEach(function (s) { TTS.queue.push({ text: s, lang: lang || "en" }); });
-      this.emit("queued", { segments: segs.length, len: String(text || "").length, lang: lang });
+      this.emit("queued", { segments: segs.length, len: clean.length, lang: lang });
       this.pump();
+    },
+    speakNatural: function (text, lang) {
+      var self = this;
+      var gen = (this.__synthGen = (this.__synthGen || 0) + 1);
+      try { speechSynthesis.cancel(); } catch (e) {}
+      if (this.audio) { try { this.audio.pause(); } catch (e) {} }
+      this.queue = []; this.playing = true;
+      var parts = text.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [text];
+      var sentences = [];
+      parts.forEach(function (p) {
+        p = p.trim(); if (!p) return;
+        while (p.length > 70) { var cut = Math.max(p.lastIndexOf("，", 70), p.lastIndexOf("、", 70)); if (cut < 20) cut = 70; sentences.push(p.slice(0, cut + 1)); p = p.slice(cut + 1); }
+        if (p) sentences.push(p);
+      });
+      this.emit("queued", { segments: sentences.length, len: text.length, lang: lang, engine: "system-natural" });
+      var voice = pickNaturalVoice("zh");
+      var started = false, fellBack = false;
+      var fallback = function () {
+        if (fellBack || gen !== self.__synthGen) return;
+        fellBack = true;
+        try { speechSynthesis.cancel(); } catch (e) {}
+        self.playing = false;
+        self.emit("natural-fallback", { lang: lang });
+        chunks(text, 90).filter(Boolean).forEach(function (s) { TTS.queue.push({ text: s, lang: lang }); });
+        self.pump();
+      };
+      var watchdog = setTimeout(function () { if (!started) fallback(); }, 2500);
+      var i = 0;
+      var next = function () {
+        if (gen !== self.__synthGen || fellBack) return;
+        if (i >= sentences.length) { clearTimeout(watchdog); self.playing = false; self.emit("ended", {}); return; }
+        var u = new SpeechSynthesisUtterance(sentences[i++]);
+        u.lang = "zh-CN";
+        try { if (voice && /^zh/i.test(voice.lang || "")) u.voice = voice; } catch (e) {}
+        u.rate = Math.min(1.1, Math.max(0.8, 0.92 * (self.rate || 1)));
+        u.pitch = 1;
+        u.onstart = function () { started = true; clearTimeout(watchdog); self.emit("playing", { lang: lang, engine: "system-natural" }); };
+        u.onend = function () { setTimeout(next, 320); };
+        u.onerror = function (e) {
+          if (e && (e.error === "interrupted" || e.error === "canceled")) return;
+          if (!started) fallback(); else setTimeout(next, 200);
+        };
+        try { speechSynthesis.speak(u); } catch (e) { fallback(); }
+      };
+      next();
     },
     pump: function () {
       if (this.playing || !this.queue.length) return;
@@ -1081,7 +1137,7 @@
       var p = this.audio.play();
       if (p) p.catch(function (e) { self.playing = false; self.emit("play-rejected", { name: e && e.name }); });
     },
-    stop: function () { this.queue = []; this.playing = false; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
+    stop: function () { this.__synthGen = (this.__synthGen || 0) + 1; this.queue = []; this.playing = false; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
     pause: function () { if (this.audio) this.audio.pause(); },
     resume: function () { if (this.audio) this.audio.play(); },
     setRate: function (r) { this.rate = Math.min(2, Math.max(0.5, r || 1)); if (this.audio) this.audio.playbackRate = this.rate; },
