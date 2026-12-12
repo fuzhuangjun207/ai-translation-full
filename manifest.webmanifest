@@ -28,5 +28,13 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "text": "text",
+      "title": "title"
+    }
+  }
 }
