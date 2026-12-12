@@ -878,16 +878,9 @@
       return result;
     },
     ocrTranslate: async function (a) {
-      if (!window.Tesseract) {
-        await new Promise(function (res, rej) {
-          var s = document.createElement("script");
-          s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-          s.onload = res; s.onerror = function () { rej(new Error("OCR 组件加载失败，请检查网络后重试。")); };
-          document.head.appendChild(s);
-        });
-      }
+      await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var dataUrl = "data:" + (a.mimeType || "image/jpeg") + ";base64," + a.dataBase64;
-      var out = await window.Tesseract.recognize(dataUrl, "chi_sim+eng");
+      var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
       var text = ((out && out.data && out.data.text) || "").trim();
       if (!text) return { detectedLang: "en", segments: [], fullSource: "", fullTranslation: "" };
       // v64 整段翻译:先过滤乱码行,再把碎行合并成段落整段翻译,不再逐碎行翻

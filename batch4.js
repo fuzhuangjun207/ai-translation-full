@@ -3,9 +3,9 @@
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function gtx(t,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+(to||'en')+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
 function compress(file,max,enhance){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,(max||1280)/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);var x=c.getContext('2d');if(enhance)x.filter='contrast(1.4) grayscale(1) brightness(1.1)';x.drawImage(bmp,0,0,c.width,c.height);return c})}
-function loadTess(){if(window.Tesseract)return Promise.resolve();return new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function loadTess(){return window.__ocrCdn.load()}
 var workerP=null;
-function worker(){if(!workerP)workerP=loadTess().then(function(){return Tesseract.createWorker('eng+chi_sim')});return workerP}
+function worker(){if(!workerP)workerP=loadTess().then(function(){return window.__ocrCdn.createWorker('eng+chi_sim')});return workerP}
 function ocr(canvas,onp){return worker().then(function(w){return w.recognize(canvas)}).then(function(r){return r.data})}
 window.__batch4={compress:compress,gtx:gtx};
 var btn=document.createElement('button');btn.textContent='📷 快速拍照翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';

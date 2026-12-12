@@ -27,7 +27,7 @@
   if (window.__ProVisionLoaded) return;
   window.__ProVisionLoaded = true;
 
-  var TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  var TESSERACT_CDN = 'multi-source via ocr-cdn.js (npmmirror/staticfile/bootcdn/fastly/gcore/jsdelivr)';
   var VERSION = '1.0.0';
 
   /* ---------------- 通用工具 ---------------- */
@@ -196,21 +196,10 @@
   /* ---------------- Tesseract.js 懒加载与 OCR ---------------- */
   var tessLoadPromise = null, tessWorker = null, tessWorkerLang = null;
   function loadTesseract() {
+    // v65 多源备用:国内镜像优先,逐源超时切换(ocr-cdn.js)
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
     if (tessLoadPromise) return tessLoadPromise;
-    tessLoadPromise = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = TESSERACT_CDN;
-      s.onload = function () {
-        if (window.Tesseract) resolve(window.Tesseract);
-        else reject(new Error('Tesseract.js 已加载但全局对象缺失'));
-      };
-      s.onerror = function () {
-        tessLoadPromise = null;
-        reject(new Error('Tesseract.js CDN 加载失败，请检查网络后重试'));
-      };
-      document.head.appendChild(s);
-    });
+    tessLoadPromise = window.__ocrCdn.load().catch(function (e) { tessLoadPromise = null; throw e; });
     return tessLoadPromise;
   }
   function getWorker(lang, onProgress) {
@@ -226,8 +215,8 @@
       var terminateOld = old ? Promise.resolve(old.terminate()).catch(function () {}) : Promise.resolve();
       return terminateOld.then(function () {
         /* v5: createWorker(lang, oem, options)；失败则尝试 v4 风格 */
-        return Promise.resolve(Tesseract.createWorker(lang, 1, { logger: logger })).catch(function () {
-          return Promise.resolve(Tesseract.createWorker({ logger: logger })).then(function (w) {
+        return window.__ocrCdn.createWorker(lang, logger).catch(function () {
+          return Promise.resolve(Tesseract.createWorker(window.__ocrCdn.options({ logger: logger }))).then(function (w) {
             return Promise.resolve(w.loadLanguage(lang))
               .then(function () { return w.initialize(lang); })
               .then(function () { return w; });
