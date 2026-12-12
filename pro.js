@@ -2,7 +2,7 @@
    多引擎对比 / 反向验证 / 情境多版本(规则) / 双人面对面 / 字幕导出 /
    单词间隔复习+记忆卡+测试 / 紧急与旅行短句 / 规则写作纠错 /
    SRT导入翻译 / 会议记录(浏览器识别+规则摘要) / 数据搜索导出
-   需 LLM 的功能不在此伪造，界面明确标注待接入。 */
+   LLM 功能真接入免费通道/自带Key，限流明确提示。 */
 (function () {
   "use strict";
   var PREFIX = "ai-translation-static-v1:";
@@ -40,6 +40,29 @@
     throw lastErr || new Error("翻译失败");
   }
 
+
+  /* LLM 真接入：复用 AI助手设置 proai.settings.v1，免费 Pollinations / 自带Key */
+  async function llmChat(prompt){
+    var s={}; try{s=JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){}
+    var free=!s.provider||s.provider==='free';
+    if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
+    var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));
+    if(!free&&(!s.apiKey||!s.baseURL||!s.model)) throw new Error('自带 Key 未配置完整，请在 AI助手设置补全，或切回免费通道');
+    var headers={'Content-Type':'application/json'}; if(!free)headers.Authorization='Bearer '+s.apiKey;
+    var last;
+    for(var i=0;i<3;i++){
+      try{
+        var r=await fetch(url,{method:'POST',headers:headers,body:JSON.stringify({model:free?'openai':s.model,temperature:0.7,messages:[{role:'user',content:prompt}]})});
+        var t=await r.text(); var j=null; try{j=JSON.parse(t)}catch(e){}
+        if(!r.ok){var er=new Error('HTTP '+r.status);er.status=r.status;throw er}
+        var c=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+        if(!c)throw new Error('LLM返回空内容');
+        return {text:c.trim(),channel:free?'免费通道 Pollinations（可能限流）':'自带 Key'};
+      }catch(e){last=e; if((e.status===402||e.status===429||e.status>=500)&&i<2){await new Promise(function(r){setTimeout(r,3000*(i+1))});continue} break}
+    }
+    if(last&&(last.status===402||last.status===429)) throw new Error('免费通道当前限流（HTTP '+last.status+'），请稍后再试或填写自带 Key 获得稳定通道');
+    throw last||new Error('LLM调用失败');
+  }
   /* ---------- 朗读：优先统一 TTSManager，否则百度直链/系统语音 ---------- */
   function speak(text, lang) {
     if (!text) return;
@@ -70,7 +93,7 @@
       var p2 = translated.replace(/^我要/, "我想").replace(/^给我/, "麻烦给我");
       if (p2 !== translated) out.push({ label: "更委婉（规则改写）", text: p2 });
     }
-    out.push({ label: "AI 情境优化（商务/恋爱/学术等）", text: "待接入 LLM API 后启用，当前不伪造生成。" });
+    
     return out;
   }
   /* 规则写作纠错（英文常见错误 + 中文标点） */
@@ -128,7 +151,7 @@
       '<div class="tabs">' + ["多引擎", "面对面", "学习复习", "短句", "工具"].map(function (t, i) {
         return '<button class="tab' + (i === 0 ? " on" : "") + '" data-t="' + t + '">' + t + "</button>";
       }).join("") + '</div><div id="proBody"></div>' +
-      '<p class="muted">AI 情境优化/口语陪练/会议 AI 摘要需 LLM API，待接入后启用，不做假功能。</p>';
+      '<p class="muted">AI 情境优化/深度润色/会议摘要走免费 LLM 通道或自带 Key，限流时会明确提示。</p>';
     document.body.appendChild(panel);
     panel.querySelector("#proClose").onclick = function () { panel.remove(); panel = null; };
     var body = panel.querySelector("#proBody");
@@ -174,12 +197,15 @@
         html += '<div class="card"><b>差异分析</b><div>' + (same ? "各引擎译文一致，可信度高。" : "各引擎译文有差异，建议结合反向验证选择。") + "</div></div>";
       }
       if (ok.length) {
+        html += '<div class="card"><b>AI 情境优化</b><div class="row"><select id="ctxScene"><option>商务</option><option>日常</option><option>恋爱</option><option>学术</option><option>正式</option><option>口语</option></select><button class="ghost" id="ctxGo">AI优化</button></div><div id="ctxOut" class="muted">点 AI优化，按所选情境改写译文（免费通道/自带Key）</div></div>';
         html += '<div class="card"><b>情境多版本</b>' + toneVariants(text, ok[0].text, to).map(function (v) {
           return "<div><span class='muted'>" + esc(v.label) + "</span><div class='big'>" + esc(v.text) + "</div></div>";
         }).join("") + "</div>";
         html += '<div class="row"><button class="ghost" id="prev">反向验证（译回原文语言）</button></div><div id="prevOut"></div>';
       }
       out.innerHTML = html;
+      var ctxGo=out.querySelector('#ctxGo');
+      if(ctxGo)ctxGo.onclick=async function(){var o=out.querySelector('#ctxOut');o.textContent='AI优化中…';try{var scene=out.querySelector('#ctxScene').value;var r=await llmChat('把下面译文按「'+scene+'」情境自然优化，保持原意，只输出优化后译文。原文：'+text+'\n译文：'+ok[0].text);o.innerHTML='<div class="big">'+esc(r.text)+'</div><div class="muted">通道：'+esc(r.channel)+'</div>'}catch(e){o.textContent='AI优化失败：'+e.message}};
       out.querySelectorAll("[data-speak]").forEach(function (b) { b.onclick = function () { speak(b.dataset.speak, to); }; });
       out.querySelectorAll("[data-copy]").forEach(function (b) { b.onclick = function () { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy); b.textContent = "已复制"; }; });
       var rev = out.querySelector("#prev");
@@ -306,13 +332,13 @@
     var subs = load("subtitles", []);
     body.innerHTML =
       '<div class="card"><b>字幕导出</b><p class="muted">已有字幕会话 ' + subs.length + ' 个</p>' +
-      '<div class="row"><button class="ghost" id="expTxt">导出 TXT</button><button class="ghost" id="expSrt">导出 SRT</button></div></div>' +
+      '<div class="row"><button class="ghost" id="expTxt">导出 TXT</button><button class="ghost" id="expSrt">导出 SRT</button></div><div id="subEdit"></div></div>' +
       '<div class="card"><b>SRT 字幕导入翻译</b><input type="file" id="srtFile" accept=".srt">' +
       '<div class="row"><select id="srtLang">' + langOpts("zh") + '</select><button class="ghost" id="srtGo">翻译并下载双语 SRT</button></div><div id="srtMsg" class="muted"></div></div>' +
       '<div class="card"><b>写作纠错（规则版）</b><textarea id="wrIn" rows="3" placeholder="粘贴英文/中文，检查常见拼写标点错误"></textarea>' +
       '<div class="row"><button class="ghost" id="wrGo">检查</button></div><div id="wrOut"></div>' +
-      '<p class="muted">AI 深度润色/邮件改写需 LLM API，待接入。</p></div>' +
-      '<div class="card"><b>会议记录</b><p class="muted">浏览器语音识别连续转写，规则提取要点/待办（AI 摘要待接入 LLM）。录音前请取得参会者同意。</p>' +
+      '<div class="row"><button class="ghost" id="polishGo">AI深度润色/邮件改写</button></div><div id="polishOut" class="muted">走免费通道/自带Key，限流明确提示</div></div>' +
+      '<div class="card"><b>会议记录</b><p class="muted">浏览器语音识别连续转写，结束生成 AI 摘要（免费通道/自带Key），失败时规则提取兜底并标注。录音前请取得参会者同意。</p>' +
       '<div class="row"><button class="ghost" id="meetStart">开始记录</button><button class="ghost" id="meetStop">结束并生成纪要</button></div>' +
       '<div id="meetText" class="big"></div><div id="meetOut"></div></div>' +
       '<div class="card"><b>数据搜索与导出</b><input id="dq" placeholder="搜索历史/生词/对话">' +
@@ -327,12 +353,28 @@
       var lines = allLines(); if (!lines.length) return alert("暂无字幕数据");
       download("subtitles.txt", lines.map(function (l) { return (l.sourceText || "") + "\n" + (l.translatedText || ""); }).join("\n\n"));
     };
+    function renderSubEdit(){
+      var lines=allLines(); var box=body.querySelector('#subEdit'); if(!box)return;
+      if(!lines.length){box.innerHTML='<p class="muted">暂无字幕</p>';return}
+      var missing=lines.filter(function(l){return l.startMs==null}).length;
+      box.innerHTML=(missing?'<p class="muted">⚠ '+missing+' 条字幕无真实时间戳，导出前请在下方填写开始/结束秒数，不会悄悄生成假时间。</p>':'<p class="muted">时间轴（真实时间戳，可检查调整，单位秒）</p>')+
+      lines.map(function(l,i){var st=l.startMs!=null?(l.startMs/1000):'';var en=l.endMs!=null?(l.endMs/1000):(l.startMs!=null?((l.startMs+3500)/1000):'');
+        return '<div class="row"><span style="flex:2">'+esc((l.sourceText||l.translatedText||'').slice(0,30))+'</span><input data-st="'+i+'" type="number" step="0.1" placeholder="开始秒" value="'+st+'"><input data-en="'+i+'" type="number" step="0.1" placeholder="结束秒" value="'+en+'"></div>'}).join('');
+    }
+    renderSubEdit();
     body.querySelector("#expSrt").onclick = function () {
       var lines = allLines(); if (!lines.length) return alert("暂无字幕数据");
-      download("subtitles.srt", lines.map(function (l, i) {
-        var start = l.startMs != null ? l.startMs : i * 4000;
-        return (i + 1) + "\n" + srtTime(start) + " --> " + srtTime(start + 3500) + "\n" + (l.sourceText || "") + "\n" + (l.translatedText || "");
-      }).join("\n\n"));
+      var bad=[];
+      var out=lines.map(function(l,i){
+        var stEl=body.querySelector('[data-st="'+i+'"]'), enEl=body.querySelector('[data-en="'+i+'"]');
+        var st=stEl&&stEl.value!==''?parseFloat(stEl.value)*1000:l.startMs;
+        var en=enEl&&enEl.value!==''?parseFloat(enEl.value)*1000:l.endMs;
+        if(st==null||isNaN(st)){bad.push(i+1);return null}
+        if(en==null||isNaN(en)||en<=st)en=st+3500;
+        return (i+1)+"\n"+srtTime(st)+" --> "+srtTime(en)+"\n"+(l.sourceText||"")+"\n"+(l.translatedText||"");
+      });
+      if(bad.length)return alert('第 '+bad.join(',')+' 条无时间戳，请先在时间轴填写开始秒数再导出（不生成假时间）');
+      download("subtitles.srt", out.join("\n\n"));
     };
     body.querySelector("#srtGo").onclick = async function () {
       var f = body.querySelector("#srtFile").files[0];
@@ -354,6 +396,7 @@
       download("bilingual.srt", outBlocks.join("\n\n"));
       msg.textContent = "完成，已下载双语 SRT";
     };
+    var pg=body.querySelector('#polishGo'); if(pg)pg.onclick=async function(){var o=body.querySelector('#polishOut');o.textContent='AI润色中…';try{var r=await llmChat('深度润色下面文本，纠正语法并改得自然得体，如是邮件保持邮件礼仪，只输出润色后文本：\n'+body.querySelector('#wrIn').value);o.innerHTML='<div class="big">'+esc(r.text)+'</div><div class="muted">通道：'+esc(r.channel)+'</div>'}catch(e){o.textContent='润色失败：'+e.message}};
     body.querySelector("#wrGo").onclick = function () {
       var r = ruleCheck(body.querySelector("#wrIn").value);
       body.querySelector("#wrOut").innerHTML = '<div class="big">' + esc(r.fixed) + "</div><div class='muted'>" +
@@ -369,11 +412,11 @@
         for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
         meetFull = t; body.querySelector("#meetText").textContent = t;
       };
-      rec.onerror = function () {};
-      rec.start();
+      rec.onerror = function (e) { var mt=body.querySelector('#meetText'); if(e.error==='not-allowed'||e.error==='service-not-allowed'){mt.textContent='麦克风权限被拒，请允许麦克风后重试。已识别：'+meetFull;return} mt.textContent='识别中断（'+e.error+'），正在自动恢复…已识别内容已保留。'; setTimeout(function(){try{rec.start()}catch(_){}},800); }; rec.onend=function(){ if(body.querySelector('#meetStart').dataset.on==='1'){setTimeout(function(){try{rec.start()}catch(_){}},500)} };
+      body.querySelector('#meetStart').dataset.on='1'; rec.start();
     };
     body.querySelector("#meetStop").onclick = function () {
-      if (rec) rec.stop();
+      body.querySelector('#meetStart').dataset.on='0'; if (rec) rec.stop();
       var sentences = meetFull.split(/[。！？.!?]/).map(function (s) { return s.trim(); }).filter(Boolean);
       var todos = sentences.filter(function (s) { return /需要|负责|完成|跟进|待办|下周|明天|截止/.test(s); });
       var key = sentences.slice().sort(function (a, b) { return b.length - a.length; }).slice(0, 5);
@@ -382,6 +425,8 @@
       body.querySelector("#meetOut").innerHTML = '<div class="card"><b>要点（规则提取）</b><div>' + key.map(esc).join("<br>") +
         "</div><b>待办</b><div>" + (todos.length ? todos.map(esc).join("<br>") : "未识别到待办") + "</div></div>" +
         '<div class="row"><button class="ghost" id="meetDl">下载纪要 TXT</button></div>';
+      body.querySelector('#meetOut').innerHTML += '<div class="card"><b>AI 会议摘要</b><div id="aiSum" class="muted">生成中…</div></div>';
+      if(meetFull.trim()){ llmChat('总结下面会议记录，输出：摘要、要点、待办事项。\n'+meetFull).then(function(r){var el=body.querySelector('#aiSum');if(el)el.innerHTML='<div>'+esc(r.text).replace(/\n/g,'<br>')+'</div><div class="muted">通道：'+esc(r.channel)+'</div>'}).catch(function(e){var el=body.querySelector('#aiSum');if(el)el.textContent='AI摘要失败：'+e.message+'（上方为规则提取兜底）'}); }
       var dl = body.querySelector("#meetDl");
       if (dl) dl.onclick = function () { download("meeting.txt", "全文：\n" + meetFull + "\n\n要点：\n" + key.join("\n") + "\n\n待办：\n" + todos.join("\n")); };
     };
