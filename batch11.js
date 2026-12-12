@@ -21,5 +21,5 @@ function clean(){
 clean();
 new MutationObserver(function(){clean();}).observe(document.documentElement,{childList:true,subtree:true});
 setInterval(clean,2000);
-window.__batch11={version:"55",clean:clean};
+window.__batch11={version:"56",clean:clean};
 })();
