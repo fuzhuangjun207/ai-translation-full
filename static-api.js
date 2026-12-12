@@ -20,7 +20,7 @@
     if (srcDesc && srcDesc.set) {
       Object.defineProperty(HTMLMediaElement.prototype, "src", {
         get: srcDesc.get,
-        set: function (v) { srcDesc.set.call(this, ttsMap[v] || v); },
+        set: function (v) { var m = ttsMap[v]; if (m) { try { this.referrerPolicy = "no-referrer"; } catch (e) {} } srcDesc.set.call(this, m || v); },
         configurable: true,
       });
     }
