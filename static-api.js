@@ -245,6 +245,7 @@
     }
     function blocked() { return speaking || Date.now() < guardUntil; }
     function lockedLang(proposed) {
+      if (window.__forceZhRecog) return "zh-CN"; /* 玉山话开麦强制中文识别 */
       if (mode === "zh") return "zh-CN";
       if (mode === "en") return "en-US";
       return autoLang;

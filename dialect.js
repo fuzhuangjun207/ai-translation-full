@@ -5,13 +5,22 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
 function convert(text,key,dir){
  var d=DIALECTS[key]; if(!d) return {text:text,hit:0,total:0};
  var map=d[2]; var pairs=Object.keys(map).map(function(k){return dir==="toDialect"?[k,map[k]]:[map[k],k]}).sort(function(a,b){return b[0].length-a[0].length});
- var out=text,hit=0;
- pairs.forEach(function(p){ if(p[0]&&out.indexOf(p[0])>=0){hit++; out=out.split(p[0]).join("\u0001"+p[1]+"\u0002");} });
- out=out.replace(/\u0001/g,"").replace(/\u0002/g,"");
+ var out=text,hit=0,reps=[];
+ pairs.forEach(function(p){ if(p[0]&&p[0]!==p[1]&&out.indexOf(p[0])>=0){hit++; var ph="\u0001"+reps.length+"\u0002"; reps.push(p[1]); out=out.split(p[0]).join(ph);} });
+ reps.forEach(function(r,i){out=out.split("\u0001"+i+"\u0002").join(r)});
  return {text:out,hit:hit,total:pairs.length};
 }
 async function translateAPI(text,from,to){
  try{var r=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+encodeURIComponent(text));var j=await r.json();return j[0].map(function(x){return x[0]}).join("");}catch(e){return null}
+}
+
+/* 玉山话语音：无专用方言识别模型，用中文识别近似发音文本，再经词库反向纠正为普通话 */
+var YUSHAN_ASR_FIX={"二好":"尔好","你好啊":"尔好","几多钞票":"几多钞票","几多钱":"几多钞票","多少钱":"多少钱","晓得":"晓得","不晓得":"勿晓得","勿晓得":"勿晓得","这里":"箇里","那里":"许里","什么东西":"啥物事","啥东西":"啥物事","回屋里":"归屋里","回家":"回家","小孩":"细人","鸡蛋":"鸡子","今天":"今朝","明天":"明朝","昨天":"昨日","谢谢你":"多谢尔","多谢你":"多谢尔","听不懂":"听勿懂","我不懂":"我听勿懂","等一下":"等下子","马上来":"即刻来","下雨了":"落雨","睡觉":"困觉","起床":"起身","买东西":"买物事","赚钱":"赚钞票","多少钱啊":"几多钞票"};
+function yushanVoiceToMandarin(raw){
+ var t=String(raw||"").trim();
+ Object.keys(YUSHAN_ASR_FIX).sort(function(a,b){return b.length-a.length}).forEach(function(k){t=t.split(k).join(YUSHAN_ASR_FIX[k])});
+ var r=convert(t,"yushan","toMandarin");
+ return {heard:raw,corrected:t,mandarin:r.text,hit:r.hit};
 }
 function open(){
  if(document.getElementById("dialectPanel")){document.getElementById("dialectPanel").style.display="block";return}
@@ -20,6 +29,7 @@ function open(){
  var opts=Object.keys(DIALECTS).map(function(k){return '<option value="'+k+'">'+esc(DIALECTS[k][0])+" · "+esc(DIALECTS[k][1])+"</option>"}).join("");
  p.innerHTML='<div style="max-width:640px;margin:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:24px">方言翻译</h2><button id="dClose" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
  +'<p style="color:#94a3b8;font-size:13px;line-height:1.6">覆盖各省代表方言，玉山话为重点词库。方言没有官方翻译接口，本功能用常用词短句词库规则转换，英文互译经翻译接口辅助；未被词库覆盖的词会保留原文，不冒充全句精准翻译。</p>'
++'<div style="background:#16233c;border:1px solid #2b4a73;border-radius:16px;padding:14px;margin:12px 0"><div style="font-weight:700;font-size:16px;margin-bottom:6px">🎙 说玉山话 → 转普通话</div><div style="color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:10px">点开麦后直接说玉山话，识别后自动转成普通话并朗读。玉山话没有专用识别模型，这里用中文识别听近似发音，再用玉山话词库纠正，口音重或生僻词可能不准，请以屏幕文字为准。</div><button id="dMic" style="background:#f59e0b;color:#451a03;border:0;border-radius:999px;padding:13px 24px;font-weight:800;font-size:16px">🎙 开麦说玉山话</button><div id="dMicStatus" style="color:#cbd5e1;font-size:14px;margin-top:10px;line-height:1.6">未开麦</div></div>'
  +'<label style="font-size:13px;color:#94a3b8">方言</label><select id="dLang" style="width:100%;padding:12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0 12px">'+opts+'</select>'
  +'<label style="font-size:13px;color:#94a3b8">方向</label><select id="dDir" style="width:100%;padding:12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0 12px"><option value="toDialect">普通话 → 方言</option><option value="toMandarin">方言 → 普通话</option><option value="dialectToEn">方言 → 英文</option><option value="enToDialect">英文 → 方言</option></select>'
  +'<textarea id="dIn" placeholder="输入要翻译的话，如：你好，吃饭了吗，多少钱" style="width:100%;box-sizing:border-box;min-height:110px;padding:14px;border-radius:16px;background:#111c30;color:#fff;border:1px solid #263650;font-size:17px"></textarea>'
@@ -28,12 +38,43 @@ function open(){
  +'<div id="dMeta" style="color:#94a3b8;font-size:13px;margin-top:10px;line-height:1.6"></div>'
  +'<div id="dWords" style="margin-top:16px"></div></div>';
  document.body.appendChild(p);
+
+ var micRec=null,micOn=false;
+ function micStatus(t){document.getElementById("dMicStatus").textContent=t}
+ function stopMic(){micOn=false;window.__forceZhRecog=false;var b=document.getElementById("dMic");if(b)b.textContent="🎙 开麦说玉山话";if(micRec){try{micRec.stop()}catch(e){} micRec=null}}
+ document.getElementById("dMic").onclick=function(){
+  if(micOn){stopMic();micStatus("已停止");return}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){micStatus("这个浏览器不支持语音识别。微信里请点右上角···在浏览器打开，并允许麦克风；iPhone 用 Safari。");return}
+  if(window.TTSManager&&window.TTSManager.initFromGesture)window.TTSManager.initFromGesture();
+  window.__forceZhRecog=true;
+  micRec=new SR();micRec.lang="zh-CN";micRec.interimResults=true;micRec.continuous=false;micRec.maxAlternatives=1;
+  micOn=true;this.textContent="⏹ 停止";micStatus("正在听…请说玉山话，如：尔好，今朝食饭了吗？");
+  micRec.onresult=function(ev){
+   var interim="",final="";
+   for(var i=ev.resultIndex||0;i<ev.results.length;i++){var r=ev.results[i];if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript}
+   if(interim)micStatus("听到："+interim+"…");
+   if(final){
+    var v=yushanVoiceToMandarin(final);
+    document.getElementById("dLang").value="yushan";document.getElementById("dDir").value="toMandarin";
+    document.getElementById("dIn").value=v.corrected;
+    document.getElementById("dOut").textContent=v.mandarin;
+    document.getElementById("dMeta").textContent="识别听到："+v.heard+"；词库纠正为："+v.corrected+"；普通话："+v.mandarin+"（命中 "+v.hit+" 处）。方言无专用识别模型，靠中文识别+词库纠正，可能有误。";
+    micStatus("普通话："+v.mandarin);
+    stopMic();
+    if(window.TTSManager)window.TTSManager.speak(v.mandarin,"zh");else{var u=new SpeechSynthesisUtterance(v.mandarin);u.lang="zh-CN";speechSynthesis.speak(u)}
+   }
+  };
+  micRec.onerror=function(ev){var m=ev&&ev.error;micStatus(m==="not-allowed"||m==="service-not-allowed"?"麦克风权限被拒绝，请在浏览器设置里允许麦克风后重试。":m==="no-speech"?"没听清，请靠近麦克风再说一次。":"识别出错（"+(m||"未知")+"），请重试。");stopMic()};
+  micRec.onend=function(){if(micOn){micOn=false;window.__forceZhRecog=false;var b=document.getElementById("dMic");if(b)b.textContent="🎙 开麦说玉山话"}};
+  try{micRec.start()}catch(e){micStatus("开麦失败，请重试。");stopMic()}
+ };
  function renderWords(){var k=document.getElementById("dLang").value;var d=DIALECTS[k];var words=Object.keys(d[2]).slice(0,60).map(function(w){return '<button class="dWord" data-w="'+esc(w)+'" style="background:#16233c;color:#cbd5e1;border:1px solid #263650;border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;font-size:14px">'+esc(w)+" → "+esc(d[2][w])+"</button>"}).join("");
   document.getElementById("dWords").innerHTML='<div style="color:#94a3b8;font-size:13px;margin-bottom:8px">常用词（点选填入）· 共 '+Object.keys(d[2]).length+' 条</div>'+words;
   p.querySelectorAll(".dWord").forEach(function(b){b.onclick=function(){document.getElementById("dIn").value=b.dataset.w;document.getElementById("dGo").click();};});}
  renderWords();
  document.getElementById("dLang").onchange=renderWords;
- document.getElementById("dClose").onclick=function(){p.style.display="none"};
+ document.getElementById("dClose").onclick=function(){stopMic();p.style.display="none"};
  document.getElementById("dSample").onclick=function(){document.getElementById("dIn").value="你好，今天吃饭了吗？这个多少钱？谢谢你，明天见。";document.getElementById("dGo").click();};
  document.getElementById("dSpeak").onclick=function(){var t=document.getElementById("dOut").textContent;if(window.TTSManager)window.TTSManager.speak(t,"zh");else{var u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";speechSynthesis.speak(u);}};
  document.getElementById("dGo").onclick=async function(){
@@ -51,7 +92,7 @@ function init(){
  b.style.cssText="position:fixed;right:14px;top:calc(120px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px";
  b.onclick=open;document.body.appendChild(b);
 }
-window.DialectTranslate={open:open,convert:convert,dialects:DIALECTS};
+window.DialectTranslate={open:open,convert:convert,dialects:DIALECTS,yushanVoiceToMandarin:yushanVoiceToMandarin};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(init,600)});else setTimeout(init,600);
 })();/* 翻译页并列入口：语言选择下方方言栏 */
 (function(){
@@ -66,12 +107,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   bar.innerHTML='<span style="font-size:13px;color:var(--dim,#94a3b8)">方言</span><select id="dBarLang" style="flex:1;min-width:130px;padding:10px;border-radius:12px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650)">'+opts+'</select>'
   +'<select id="dBarDir" style="padding:10px;border-radius:12px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650)"><option value="toDialect">普通话→方言</option><option value="toMandarin">方言→普通话</option><option value="dialectToEn">方言→英文</option><option value="enToDialect">英文→方言</option></select>'
   +'<button id="dBarGo" style="background:#38bdf8;color:#082f49;border:0;border-radius:999px;padding:10px 18px;font-weight:700">方言翻译</button>'
+  +'<textarea id="dBarIn" placeholder="在这里打字，或点开麦说玉山话，如：尔好，今朝食饭了吗" style="flex-basis:100%;box-sizing:border-box;min-height:64px;padding:12px;border-radius:14px;background:var(--surface-alt,#111c30);color:var(--text,#fff);border:1px solid var(--border,#263650);font-size:16px"></textarea>'
+  +'<button id="dBarMic" style="background:#f59e0b;color:#451a03;border:0;border-radius:999px;padding:10px 18px;font-weight:800">🎙 开麦说玉山话转普通话</button><span id="dBarMicStatus" style="font-size:13px;color:var(--dim,#94a3b8)"></span>'
   +'<div id="dBarOut" style="flex-basis:100%;display:none;background:var(--surface-alt,#111c30);border:1px solid var(--border,#263650);border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.6"></div>';
   anchor.parentElement.insertBefore(bar,anchor.nextSibling);
   document.getElementById("dBarGo").onclick=async function(){
-   var ta=document.querySelector('textarea[aria-label="输入要翻译的文字"]')||document.querySelector("textarea");
-   var text=ta?ta.value.trim():""; var out=document.getElementById("dBarOut");out.style.display="block";
-   if(!text){out.textContent="先在上方输入要翻译的话";return}
+   var barIn=document.getElementById("dBarIn");
+   var ta=document.querySelector('textarea[aria-label="输入要翻译的文字"]');
+   var text=(barIn&&barIn.value.trim())||(ta?ta.value.trim():""); var out=document.getElementById("dBarOut");out.style.display="block";
+   if(!text){out.textContent="请在上方方言输入框打字，或点开麦说玉山话";if(barIn)barIn.focus();return}
    var key=document.getElementById("dBarLang").value,dir=document.getElementById("dBarDir").value;
    if(dir==="toDialect"||dir==="toMandarin"){var r=window.DialectTranslate.convert(text,key,dir);out.textContent=r.text+"（词库命中 "+r.hit+" 处）";}
    else{out.textContent="翻译中…";try{var mid=dir==="dialectToEn"?window.DialectTranslate.convert(text,key,"toMandarin").text:text;
@@ -79,6 +123,29 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     var res=await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+from+"&tl="+to+"&dt=t&q="+encodeURIComponent(mid));var j=await res.json();var t=j[0].map(function(x){return x[0]}).join("");
     out.textContent=dir==="enToDialect"?window.DialectTranslate.convert(t,key,"toDialect").text:t;
    }catch(e){out.textContent="翻译接口暂时不可用"}}
+  };
+
+  var barRec=null,barMicOn=false;
+  document.getElementById("dBarMic").onclick=function(){
+   var st=document.getElementById("dBarMicStatus"),out=document.getElementById("dBarOut");
+   if(barMicOn){barMicOn=false;window.__forceZhRecog=false;this.textContent="🎙 开麦说玉山话转普通话";if(barRec)try{barRec.stop()}catch(e){} st.textContent="已停止";return}
+   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!SR){st.textContent="浏览器不支持识别：微信请在浏览器打开并允许麦克风，iPhone 用 Safari";return}
+   if(window.TTSManager&&window.TTSManager.initFromGesture)window.TTSManager.initFromGesture();
+   window.__forceZhRecog=true;barRec=new SR();barRec.lang="zh-CN";barRec.interimResults=true;barRec.continuous=false;
+   barMicOn=true;this.textContent="⏹ 停止";st.textContent="正在听…请说玉山话（无专用模型，中文识别+词库纠正）";
+   var btn=this;
+   barRec.onresult=function(ev){var interim="",final="";for(var i=ev.resultIndex||0;i<ev.results.length;i++){var r=ev.results[i];if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript}
+    if(interim)st.textContent="听到："+interim+"…";
+    if(final){var v=window.DialectTranslate.yushanVoiceToMandarin(final);
+     document.getElementById("dBarLang").value="yushan";document.getElementById("dBarDir").value="toMandarin";
+     document.getElementById("dBarIn").value=v.corrected;out.style.display="block";
+     out.textContent="普通话："+v.mandarin+"（听到："+v.heard+"，词库命中 "+v.hit+" 处）";
+     st.textContent="已转普通话并朗读";barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说玉山话转普通话";
+     if(window.TTSManager)window.TTSManager.speak(v.mandarin,"zh");else{var u=new SpeechSynthesisUtterance(v.mandarin);u.lang="zh-CN";speechSynthesis.speak(u)}}};
+   barRec.onerror=function(ev){var m=ev&&ev.error;st.textContent=m==="not-allowed"?"麦克风权限被拒绝，请允许麦克风后重试":m==="no-speech"?"没听清，靠近麦克风再说一次":"识别出错（"+(m||"未知")+"），请重试";barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说玉山话转普通话"};
+   barRec.onend=function(){if(barMicOn){barMicOn=false;window.__forceZhRecog=false;btn.textContent="🎙 开麦说玉山话转普通话"}};
+   try{barRec.start()}catch(e){st.textContent="开麦失败，请重试";barMicOn=false;window.__forceZhRecog=false}
   };
  }
  setInterval(insertBar,1200);insertBar();
