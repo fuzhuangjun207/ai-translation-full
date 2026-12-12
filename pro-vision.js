@@ -306,7 +306,7 @@
     ocrLang: saved.ocrLang || 'eng',
     targetLang: saved.targetLang || 'zh-CN',
     image: { url: null, name: '', natW: 0, natH: 0, blocks: [], showOverlay: true, busy: false },
-    camera: { stream: null, timer: null, busy: false, auto: true, intervalSec: 3, blocks: [], frameW: 0, frameH: 0 },
+    camera: { stream: null, timer: null, busy: false, auto: true, intervalSec: 3, blocks: [], frameW: 0, frameH: 0, gen: 0, pendingManual: false, fails: 0 },
     subs: [], subSelected: -1, playingAll: false,
     subStyle: Object.assign(
       { fontSize: 22, color: '#ffffff', bg: '#000000', bgOpacity: 0.65, position: 'bottom', bold: true },
@@ -509,11 +509,16 @@
     el.imageProgress = $('#pv-image-progress'); el.cameraProgress = $('#pv-camera-progress');
 
     bindEvents();
+    if (!window.__pvReleaseOnHide) { window.__pvReleaseOnHide = true;
+      document.addEventListener('visibilitychange', function(){ if(document.hidden && state.camera.stream){ stopCamera(); setStatus('camera','已切后台，摄像头已释放，回来点开启继续。'); }});
+      window.addEventListener('pagehide', function(){ if(state.camera.stream) stopCamera(); });
+    }
     applySubStyle();
     renderSubs();
   }
 
   function switchTab(tab) {
+    if (tab !== 'camera' && state.camera.stream) { stopCamera(); setStatus('camera','已切页，摄像头已释放。'); }
     state.tab = tab;
     root.querySelectorAll('.pv-tab').forEach(function (t) {
       t.classList.toggle('pv-active', t.getAttribute('data-tab') === tab);
@@ -627,6 +632,8 @@
       setProgress('image', p * 0.7);
       setStatus('image', 'OCR ' + status + ' ' + Math.round(p * 100) + '%');
     }).then(function (blocks) {
+      if (gen !== state.camera.gen) return null; /* 已停止/切页，丢弃结果 */
+      state.camera.fails = 0;
       if (!blocks.length) {
         setStatus('image', '未识别到文字。可尝试：换原文语言、提高图片清晰度，或裁剪放大文字区域。', true);
         setProgress('image', null);
@@ -639,7 +646,7 @@
         setStatus('image', '翻译中 ' + done + ' / ' + total);
       });
     }).then(function (blocks) {
-      if (!blocks) return;
+      if (!blocks || gen !== state.camera.gen) return;
       state.image.showOverlay = true;
       $('#pv-img-toggle').textContent = '隐藏译文';
       $('#pv-img-overlay').style.display = 'block';
@@ -762,6 +769,7 @@
     });
   }
   function stopCamera() {
+    state.camera.gen++; state.camera.busy=false; state.camera.pendingManual=false;
     if (state.camera.timer) { clearTimeout(state.camera.timer); state.camera.timer = null; }
     if (state.camera.stream) {
       state.camera.stream.getTracks().forEach(function (t) { t.stop(); });
@@ -781,15 +789,16 @@
     if (!state.camera.stream || !state.camera.auto) return;
     state.camera.timer = setTimeout(function () {
       captureAndTranslate().then(function () {
-        scheduleCameraTick(state.camera.intervalSec * 1000);
+        scheduleCameraTick(Math.max(state.camera.intervalSec, Math.min(15,3*state.camera.fails)) * 1000);
       });
     }, delay == null ? state.camera.intervalSec * 1000 : delay);
   }
   function captureAndTranslate() {
     var video = $('#pv-video');
     if (!state.camera.stream || !video.videoWidth) return Promise.resolve();
-    if (state.camera.busy) return Promise.resolve(); /* 上一轮未完成则跳过 */
+    if (state.camera.busy) { state.camera.pendingManual = true; setStatus('camera','上一轮识别中，已排队，完成后立即识别当前帧…'); return Promise.resolve(); }
     state.camera.busy = true;
+    var gen = state.camera.gen;
     var scale = Math.min(1, 1280 / video.videoWidth);
     var canvas = document.createElement('canvas');
     canvas.width = Math.round(video.videoWidth * scale);
@@ -802,6 +811,8 @@
     return ocrRecognize(canvas, state.ocrLang, function (status, p) {
       setProgress('camera', p * 0.7);
     }).then(function (blocks) {
+      if (gen !== state.camera.gen) return null; /* 已停止/切页，丢弃结果 */
+      state.camera.fails = 0;
       if (!blocks.length) {
         state.camera.blocks = [];
         $('#pv-cam-overlay').innerHTML = '';
@@ -814,7 +825,7 @@
         setProgress('camera', 0.7 + 0.3 * done / total);
       });
     }).then(function (blocks) {
-      if (!blocks) return;
+      if (!blocks || gen !== state.camera.gen) return;
       state.camera.blocks = blocks;
       renderBlocks($('#pv-cam-overlay'), blocks, state.camera.frameW, state.camera.frameH, false, null);
       $('#pv-cam-list').innerHTML = blocks.map(function (b) {
@@ -825,9 +836,14 @@
         (state.camera.auto ? '，' + state.camera.intervalSec + ' 秒后自动刷新。' : '。'));
       setProgress('camera', null);
     }).catch(function (e) {
+      if (gen !== state.camera.gen) return;
       setProgress('camera', null);
-      setStatus('camera', '识别失败：' + (e && e.message ? e.message : e), true);
-    }).then(function () { state.camera.busy = false; });
+      state.camera.fails++;
+      setStatus('camera', '识别失败：' + (e && e.message ? e.message : e) + (state.camera.auto ? '，' + Math.min(15,3*state.camera.fails) + ' 秒后自动重试（连续失败'+state.camera.fails+'次）' : '，可点「翻译当前帧」重试'), true);
+    }).then(function () {
+      if (gen === state.camera.gen) state.camera.busy = false;
+      if (state.camera.pendingManual && state.camera.stream) { state.camera.pendingManual=false; captureAndTranslate(); }
+    });
   }
 
   /* ---------------- 字幕中心 ---------------- */
