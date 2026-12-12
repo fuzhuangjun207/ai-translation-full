@@ -167,6 +167,7 @@ function fcFetch(input,init){
           if((r.status===402||r.status===429||r.status>=500)&&n<1){
             var ra=parseInt(r.headers.get("Retry-After")||"",10);
             var delay=isNaN(ra)?4000:Math.min(ra*1000,15000);
+            if(window.__fcToast)window.__fcToast(delay);
             return new Promise(function(res){setTimeout(res,delay)}).then(function(){return attempt(n+1)});
           }
           return r.clone().text().then(function(t){
@@ -209,8 +210,9 @@ function enhanceFace(){
   var halves=document.querySelectorAll(".faceHalf");
   if(halves.length!==2||document.querySelector(".b8-facebar"))return;
   var saved={};try{saved=JSON.parse(localStorage.getItem("batch8.faceflip")||"{}")}catch(e){}
-  if(saved.top!=null)halves[0].classList.toggle("flip",!!saved.top);
-  if(saved.bottom!=null)halves[1].classList.toggle("flip",!!saved.bottom);
+  /* default: neither half flipped; only flip if user saved that choice */
+  halves[0].classList.toggle("flip",saved.top===true);
+  halves[1].classList.toggle("flip",saved.bottom===true);
   var bar=document.createElement("div");bar.className="b8-facebar";
   bar.innerHTML='<button type="button">🔄 翻转上方</button><button type="button">🔄 翻转下方</button><button type="button">⇄ 交换语言</button>';
   halves[0].after(bar);

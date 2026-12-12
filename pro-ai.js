@@ -697,12 +697,12 @@ function (e) { box.fail(e, runBtn, goSettings);});
   // 按已下载/总字节汇总全部文件，目标值单调不回退（新文件加入使分母变大也不回退），
   // 显示值平滑追赶目标；未全部完成前封顶99%，finish()才到100%。
   function makeModelDlProgress(onShow, expectedBytes) {
-    var files = {}, shown = 0, target = 0, timer = null, finished = false;
+    var files = {}, shown = 0, target = 0, timer = null, finished = false, lastLoaded = 0, lastTotal = 0;
     function tick() {
       timer = null;
       if (shown < target) {
         shown = Math.min(target, shown + Math.max(1, Math.ceil((target - shown) / 4)));
-        onShow(shown);
+        onShow(shown, lastLoaded/1048576, lastTotal/1048576);
       }
       if (shown < target) timer = setTimeout(tick, 120);
     }
@@ -716,16 +716,17 @@ function (e) { box.fail(e, runBtn, goSettings);});
         var loaded = 0, total = 0;
         for (var k in files) { loaded += files[k].loaded; total += files[k].total; }
         if (!total) return;
-        // 分母取已知总字节与模型预计总大小的较大者，避免先下完的文件让百分比虚高后卡住
-        var denom = Math.max(total, expectedBytes || 0);
+        // 分母只用真实已知总字节（各文件 total 之和），不用预估；target 单调不回退
+        var denom = total;
         var pct = Math.min(99, Math.floor(loaded / denom * 100));
-        if (pct > target) target = pct;
+        lastLoaded = loaded; lastTotal = total;
+        if (pct > target) target = pct; else kick();
         kick();
       },
       finish: function () {
         finished = true; target = 100;
         if (timer) { clearTimeout(timer); timer = null; }
-        if (shown < 100) { shown = 100; onShow(100); }
+        if (shown < 100) { shown = 100; onShow(100, lastTotal/1048576, lastTotal/1048576); }
       }
     };
   }
@@ -869,9 +870,9 @@ function (e) { box.fail(e, runBtn, goSettings);});
 
       decodeTo16kMono(f).then(function (decoded) {
         status.textContent = '音频时长 ' + decoded.duration.toFixed(1) + ' 秒。正在加载 Whisper 模型（首次需下载）…';
-        return loadWhisper(modelSel.value, function (file, pct) {
+        return loadWhisper(modelSel.value, function (file, pct, mb, tot) {
           progressBar.style.width = Math.max(2, pct) + '%';
-          status.textContent = '下载语音模型 ' + pct + '%…';
+          status.textContent = '下载语音模型 ' + pct + '%（已下载 ' + (mb||0).toFixed(1) + ' / ' + (tot||0).toFixed(1) + ' MB）…';
         }).then(function (transcriber) {
           progressBar.style.width = '100%';
           status.textContent = '模型就绪，正在本地转写…（时长越长越久，请勿关闭页面）';
