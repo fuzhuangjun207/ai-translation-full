@@ -1,4 +1,4 @@
-/* v60: 作者署名 + 关于页
+/* v61: 作者署名 + 关于页
    入口：①「☰ 更多 → ℹ️ 关于作者」 ② 我的→设置 署名卡
          ③ ☰更多→⚙️设置中心 署名卡
    均为菜单项/页面内卡片，不悬浮、不固定、不挡屏；
@@ -6,10 +6,10 @@
 (function () {
   "use strict";
   var AUTHOR = "付付章俊";
-  var VERSION = "60";
+  var VERSION = "61";
   var SITE = "https://lumenhub.207282103.workers.dev";
   var REPO = "https://github.com/fuzhuangjun207/ai-translation-full";
-  var SIGN_TEXT = "AI 全场景智能翻译 · 作者：付付章俊 · © 2026 付付章俊 版权所有 · " + SITE;
+  var SIGN_TEXT = "AI 全场景智能翻译 · 作者：付付章俊 · 协助开发：小言 · © 2026 付付章俊 版权所有 · " + SITE;
 
   function el(tag, text, css) {
     var d = document.createElement(tag);
@@ -49,6 +49,8 @@
       "font-size:13px;opacity:.72;margin-top:6px;line-height:1.6"));
     card.appendChild(el("div", "作者署名", "font-size:13px;letter-spacing:.35em;opacity:.6;margin-top:22px"));
     card.appendChild(el("div", AUTHOR, "font-size:34px;font-weight:900;letter-spacing:.12em;margin-top:4px;line-height:1.3"));
+    card.appendChild(el("div", "协助开发：小言",
+      "font-size:15px;font-weight:700;margin-top:6px;opacity:.85"));
     card.appendChild(el("div", "© 2026 " + AUTHOR + " 版权所有",
       "font-size:14px;font-weight:700;margin-top:8px"));
     card.appendChild(el("div", "本软件由" + AUTHOR + "策划、设计并发布。未经作者许可，请勿冒充作者或将本软件署名为他人作品。",
@@ -60,6 +62,7 @@
       "border-radius:16px;padding:6px 16px;margin-top:12px;font-size:14px;line-height:1.7");
     [
       ["作者", AUTHOR],
+      ["协助开发", "小言"],
       ["版本", "v" + VERSION],
       ["官网", SITE],
       ["GitHub 账号", "fuzhuangjun207"],
@@ -116,7 +119,7 @@
     card.appendChild(el("div", "ℹ️ 关于作者", "font-weight:700;font-size:16px"));
     card.appendChild(el("div", "AI 全场景智能翻译 · 作者：" + AUTHOR,
       "font-size:15px;font-weight:700;margin-top:8px"));
-    card.appendChild(el("div", "© 2026 " + AUTHOR + " 版权所有 · 版本 v" + VERSION,
+    card.appendChild(el("div", "协助开发：小言 · © 2026 " + AUTHOR + " 版权所有 · 版本 v" + VERSION,
       "font-size:13px;opacity:.72;margin-top:4px;line-height:1.6"));
     var b = el("button", "打开关于页",
       "margin-top:10px;padding:10px 18px;border-radius:999px;border:0;background:#0284c7;" +

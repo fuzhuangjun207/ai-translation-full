@@ -2,6 +2,7 @@
 
 - 软件名称：AI 全场景智能翻译
 - 作者：付付章俊
+- 协助开发：小言
 - 版权：© 2026 付付章俊 版权所有
 - 官网：https://lumenhub.207282103.workers.dev
 - GitHub 账号：fuzhuangjun207
