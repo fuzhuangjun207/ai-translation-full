@@ -692,19 +692,53 @@ function (e) { box.fail(e, runBtn, goSettings);});
   }
 
   /* ---------------- 音频文件转写（浏览器本地 Whisper）+ 翻译 ---------------- */
+
+  // 模型多文件下载进度汇总：各文件各自 0-100% 直接显示会跳动回退（如1%->70%->2%）。
+  // 按已下载/总字节汇总全部文件，目标值单调不回退（新文件加入使分母变大也不回退），
+  // 显示值平滑追赶目标；未全部完成前封顶99%，finish()才到100%。
+  function makeModelDlProgress(onShow, expectedBytes) {
+    var files = {}, shown = 0, target = 0, timer = null, finished = false;
+    function tick() {
+      timer = null;
+      if (shown < target) {
+        shown = Math.min(target, shown + Math.max(1, Math.ceil((target - shown) / 4)));
+        onShow(shown);
+      }
+      if (shown < target) timer = setTimeout(tick, 120);
+    }
+    function kick() { if (!timer && shown < target) timer = setTimeout(tick, 30); }
+    return {
+      update: function (p) {
+        if (finished || !p || !p.file) return;
+        if (p.status === "progress" && p.total) files[p.file] = { loaded: p.loaded || 0, total: p.total };
+        else if (p.status === "done" && files[p.file]) files[p.file].loaded = files[p.file].total;
+        else return;
+        var loaded = 0, total = 0;
+        for (var k in files) { loaded += files[k].loaded; total += files[k].total; }
+        if (!total) return;
+        // 分母取已知总字节与模型预计总大小的较大者，避免先下完的文件让百分比虚高后卡住
+        var denom = Math.max(total, expectedBytes || 0);
+        var pct = Math.min(99, Math.floor(loaded / denom * 100));
+        if (pct > target) target = pct;
+        kick();
+      },
+      finish: function () {
+        finished = true; target = 100;
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (shown < 100) { shown = 100; onShow(100); }
+      }
+    };
+  }
   var whisperCache = {}; // modelId -> Promise<pipeline>
   function loadWhisper(modelId, onProgress) {
     if (whisperCache[modelId]) return whisperCache[modelId];
+    var dlProg = makeModelDlProgress(function (pct) { if (onProgress) onProgress('', pct); }, (/small/.test(modelId) ? 240 : /base/.test(modelId) ? 80 : 40) * 1024 * 1024);
     var p = import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2').then(function (tf) {
       tf.env.allowLocalModels = false;
       return tf.pipeline('automatic-speech-recognition', modelId, {
         dtype: 'q8',
-        progress_callback: function (info) {
-          if (onProgress && info && info.status === 'progress' && info.total) {
-            onProgress(info.file || '', Math.round(info.loaded / info.total * 100));
-          }
-        }
-      });
+        progress_callback: function (info) { dlProg.update(info); }
+      }).then(function (pipe) { dlProg.finish(); return pipe; });
     });
     // 失败不缓存，允许重试
     p.catch(function () { delete whisperCache[modelId]; });
@@ -837,7 +871,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
         status.textContent = '音频时长 ' + decoded.duration.toFixed(1) + ' 秒。正在加载 Whisper 模型（首次需下载）…';
         return loadWhisper(modelSel.value, function (file, pct) {
           progressBar.style.width = Math.max(2, pct) + '%';
-          status.textContent = '下载模型文件中：' + file + ' ' + pct + '%';
+          status.textContent = '下载语音模型 ' + pct + '%…';
         }).then(function (transcriber) {
           progressBar.style.width = '100%';
           status.textContent = '模型就绪，正在本地转写…（时长越长越久，请勿关闭页面）';
