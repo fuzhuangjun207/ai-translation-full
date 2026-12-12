@@ -340,13 +340,38 @@
     }
     return "";
   }
+  function saveLastCity(loc) { try { localStorage.setItem("weather-last-city", JSON.stringify({ lat: loc.lat, lon: loc.lon, name: loc.name })); } catch (e) {} }
+  function loadLastCity() { try { var j = JSON.parse(localStorage.getItem("weather-last-city") || "null"); return j && j.lat ? j : null; } catch (e) { return null; } }
+  async function reverseGeocode(lat, lon) {
+    try {
+      var r = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=zh");
+      var j = await r.json();
+      var name = j.locality || j.city || "";
+      name = name.replace(/義/g, "义").replace(/烏/g, "乌");
+      if (name) return name + (j.principalSubdivision ? "·" + j.principalSubdivision.replace(/省$/, "") : "");
+    } catch (e) {}
+    return "你所在位置";
+  }
+  async function ipLocate() {
+    try {
+      var r = await fetch("https://ipwho.is/");
+      var j = await r.json();
+      if (j && j.success && j.latitude) return { lat: j.latitude, lon: j.longitude, name: (j.city || "你所在城市") + (j.region ? "·" + j.region : ""), viaIp: true };
+    } catch (e) {}
+    try {
+      var r2 = await fetch("https://ipapi.co/json/");
+      var j2 = await r2.json();
+      if (j2 && j2.latitude) return { lat: j2.latitude, lon: j2.longitude, name: (j2.city || "你所在城市") + (j2.region ? "·" + j2.region : ""), viaIp: true };
+    } catch (e) {}
+    return null;
+  }
   function getPosition() {
     return new Promise(function (resolve) {
       if (!navigator.geolocation) return resolve(null);
       var done = false;
       var timer = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 8000);
       navigator.geolocation.getCurrentPosition(
-        function (p) { if (!done) { done = true; clearTimeout(timer); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, name: "你所在位置" }); } },
+        async function (p) { if (!done) { done = true; clearTimeout(timer); var name = await reverseGeocode(p.coords.latitude, p.coords.longitude); resolve({ lat: p.coords.latitude, lon: p.coords.longitude, name: name }); } },
         function () { if (!done) { done = true; clearTimeout(timer); resolve(null); } },
         { timeout: 7000, maximumAge: 600000 });
     });
@@ -377,7 +402,10 @@
     var city = extractCity(text || "");
     var loc = city ? await geocodeCity(city) : await getPosition();
     var fallbackNote = "";
-    if (!loc) { loc = { lat: 39.9042, lon: 116.4074, name: "北京" }; fallbackNote = "（未获得定位，先播报北京；说出城市名可查别处）"; }
+    if (!loc) { loc = await ipLocate(); if (loc) fallbackNote = "（未获得精确定位，已按网络位置估算；允许定位可更准确）"; }
+    if (!loc) { loc = loadLastCity(); if (loc) fallbackNote = "（未获得定位，播报上次城市" + loc.name + "；允许定位或说出城市名可更新）"; }
+    if (!loc) { loc = { lat: 29.31506, lon: 120.07676, name: "义乌·浙江" }; fallbackNote = "（未获得定位，先播报义乌；请允许定位，或说出城市名可查别处）"; }
+    saveLastCity(loc);
     var w = await fetchWeather(loc);
     var lang = weatherTargetLang(text || "", fallbackLang);
     var zhText = w.name + "现在" + w.descZh + "，气温" + w.temp + "度，体感" + w.feels + "度，湿度百分之" + w.humidity +
