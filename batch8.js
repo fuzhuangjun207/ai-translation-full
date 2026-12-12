@@ -210,12 +210,17 @@ function enhanceFace(){
   var halves=document.querySelectorAll(".faceHalf");
   if(halves.length!==2||document.querySelector(".b8-facebar"))return;
   var saved={};try{saved=JSON.parse(localStorage.getItem("batch8.faceflip")||"{}")}catch(e){}
-  /* default: neither half flipped; only flip if user saved that choice */
+  /* default: neither half flipped; only flip if user saved that choice.
+     v67: apply initial state WITHOUT transition, else entering face-to-face
+     animates a 180deg rotation and the screen jumps. */
+  halves.forEach(function(h){h.style.transition="none";});
   halves[0].classList.toggle("flip",saved.top===true);
   halves[1].classList.toggle("flip",saved.bottom===true);
+  void halves[0].offsetHeight;
+  halves.forEach(function(h){h.style.transition="";});
   var bar=document.createElement("div");bar.className="b8-facebar";
   bar.innerHTML='<button type="button">🔄 翻转上方</button><button type="button">🔄 翻转下方</button><button type="button">⇄ 交换语言</button>';
-  halves[0].after(bar);
+  var slot=document.getElementById("faceBarSlot"); if(slot)slot.appendChild(bar); else halves[0].after(bar);
   function persist(){try{localStorage.setItem("batch8.faceflip",JSON.stringify({top:halves[0].classList.contains("flip"),bottom:halves[1].classList.contains("flip")}))}catch(e){}}
   var btns=bar.querySelectorAll("button");
   btns[0].onclick=function(){halves[0].classList.toggle("flip");persist();};

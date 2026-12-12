@@ -158,7 +158,7 @@
     panel.querySelectorAll(".tab").forEach(function (t) {
       t.onclick = function () {
         panel.querySelectorAll(".tab").forEach(function (x) { x.classList.remove("on"); });
-        t.classList.add("on"); render(t.dataset.t, body);
+        t.classList.add("on"); render(t.dataset.t, body); panel.scrollTop = 0; /* v67 切页回顶部,不跳屏 */
       };
     });
     render("多引擎", body);
@@ -229,7 +229,7 @@
         '<textarea id="' + id + 'In" rows="2" placeholder="打字或点语音"></textarea>' +
         '<div class="row"><button class="ghost" id="' + id + 'Voice">🎤 语音</button><button class="act" id="' + id + 'Go">翻译给对方</button></div></div>';
     }
-    body.innerHTML = half("fa", "en", true) + "<hr>" + half("fb", "zh", false) + '<div id="faceHist"></div>';
+    body.innerHTML = half("fa", "en", false) + '<div id="faceBarSlot" style="min-height:44px"></div>' + half("fb", "zh", false) + '<div id="faceHist"></div>';
     function wire(me, other) {
       body.querySelector("#" + me + "Go").onclick = async function () {
         var text = body.querySelector("#" + me + "In").value.trim(); if (!text) return;
