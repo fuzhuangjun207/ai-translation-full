@@ -817,7 +817,7 @@
     if (document.getElementById("weather-btn") || !document.body) return;
     var b = document.createElement("button");
     b.id = "weather-btn"; b.textContent = "🌦 天气";
-    b.style.cssText = "position:fixed;left:14px;bottom:96px;z-index:9997;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    b.style.cssText = "display:none!important;position:fixed;left:14px;bottom:96px;z-index:9997;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
     b.onclick = async function () {
       b.textContent = "🌦 查询中…";
       try {

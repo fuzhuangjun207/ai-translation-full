@@ -23,7 +23,7 @@
   function shortLang(l) { return l.split("-")[0]; }
 
   var btn = el("button",
-    "position:fixed;right:14px;bottom:150px;z-index:9998;background:#0ea5e9;color:#fff;border:0;" +
+    "display:none!important;position:fixed;right:14px;bottom:150px;z-index:9998;background:#0ea5e9;color:#fff;border:0;" +
     "border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35)",
     "📞 通话翻译");
   btn.id = "callTranslateBtn";

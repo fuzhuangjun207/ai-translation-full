@@ -78,7 +78,7 @@ function dueList(){var st=reviewStore(),now=Date.now();
   return Object.keys(st).filter(function(w){return st[w].due<=now}).map(function(w){return{word:w,meaning:st[w].meaning,reps:st[w].reps}})}
 
 /* ---------- UI ---------- */
-var CSS='.p0btn{position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}'
+var CSS='.p0btn{display:none!important;position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}'
 +'.p0panel{position:fixed;inset:0;z-index:10001;background:#0a0f1a;color:#e2e8f0;overflow:auto;padding:18px 16px 90px}'
 +'.p0panel h2{font-size:22px;margin:4px 0 12px}.p0tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}'
 +'.p0tabs button{background:#16233c;color:#cbd5e1;border:1px solid #263650;border-radius:999px;padding:9px 14px;font-size:14px}'

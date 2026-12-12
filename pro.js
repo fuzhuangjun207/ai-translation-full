@@ -119,19 +119,19 @@
   };
 
   /* ---------- UI ---------- */
-  var css = "#proBtn{position:fixed;right:14px;bottom:96px;z-index:9998;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:15px}" +
-    "#proPanel{position:fixed;inset:0;z-index:9999;background:#0b1220;color:#eef2ff;overflow:auto;padding:16px 16px 40px;font-family:-apple-system,sans-serif}" +
+  var css = "#proBtn{display:none!important;position:fixed;right:14px;bottom:96px;z-index:9998;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:15px}" +
+    "#proPanel{position:fixed;inset:0;z-index:9999;background:var(--bg,#e8f2f8);color:var(--text,#14304a);overflow:auto;padding:16px 16px 40px;font-family:-apple-system,sans-serif}" +
     "#proPanel h2{margin:4px 0 10px;font-size:22px}#proPanel .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}" +
-    "#proPanel .tab{background:#1e293b;color:#cbd5e1;border:0;border-radius:999px;padding:8px 14px;font-size:15px}" +
-    "#proPanel .tab.on{background:#38bdf8;color:#082f49;font-weight:700}" +
-    "#proPanel textarea,#proPanel input,#proPanel select{background:#111c30;color:#fff;border:1px solid #263650;border-radius:12px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}" +
+    "#proPanel .tab{background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:8px 14px;font-size:15px}" +
+    "#proPanel .tab.on{background:var(--accent,#1f6fae);color:var(--on-accent,#fff);font-weight:700}" +
+    "#proPanel textarea,#proPanel input,#proPanel select{background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}" +
     "#proPanel .row{display:flex;gap:8px;align-items:center;margin:8px 0}#proPanel .row>*{flex:1}" +
-    "#proPanel button.act{background:#38bdf8;color:#082f49;border:0;border-radius:12px;padding:11px;font-weight:700;font-size:16px;width:100%}" +
-    "#proPanel button.ghost{background:#1e293b;color:#e2e8f0;border:0;border-radius:12px;padding:10px;font-size:15px}" +
-    "#proPanel .card{background:#131f36;border-radius:16px;padding:14px;margin:10px 0}#proPanel .card b{color:#7dd3fc}" +
-    "#proPanel .muted{color:#94a3b8;font-size:13px}#proPanel .big{font-size:20px;line-height:1.5;white-space:pre-wrap}" +
-    "#proPanel .phrase{display:flex;justify-content:space-between;gap:8px;background:#131f36;border-radius:12px;padding:12px;margin:8px 0;align-items:center}" +
-    "#proClose{float:right;background:#1e293b;color:#fff;border:0;border-radius:999px;width:36px;height:36px;font-size:18px}" +
+    "#proPanel button.act{background:var(--accent,#1f6fae);color:var(--on-accent,#fff);border:0;border-radius:12px;padding:11px;font-weight:700;font-size:16px;width:100%}" +
+    "#proPanel button.ghost{background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:12px;padding:10px;font-size:15px}" +
+    "#proPanel .card{background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:16px;padding:14px;margin:10px 0}#proPanel .card b{color:var(--accent,#1f6fae)}" +
+    "#proPanel .muted{color:var(--dim,#41617e);font-size:13px}#proPanel .big{font-size:20px;line-height:1.5;white-space:pre-wrap}" +
+    "#proPanel .phrase{display:flex;justify-content:space-between;gap:8px;background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:12px;margin:8px 0;align-items:center}" +
+    "#proClose{float:right;background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;width:36px;height:36px;font-size:18px}" +
     ".faceHalf{min-height:38vh;display:flex;flex-direction:column;gap:8px;justify-content:center}.faceHalf.flip{transform:rotate(180deg)}";
   var style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
   var btn = document.createElement("button"); btn.id = "proBtn"; btn.textContent = "Pro 功能";

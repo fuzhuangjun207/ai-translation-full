@@ -546,7 +546,7 @@
 
   /* ================= UI ================= */
   var CSS = [
-    '.pl-fab{position:fixed;right:16px;bottom:88px;z-index:2147483000;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(15,23,42,.35);cursor:pointer}',
+    '.pl-fab{display:none!important;position:fixed;right:16px;bottom:88px;z-index:2147483000;background:#2563eb;color:#fff;border:none;border-radius:999px;padding:11px 16px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(15,23,42,.35);cursor:pointer}',
     '.pl-fab:active{transform:scale(.97)}',
     '.pl-mask{position:fixed;inset:0;background:rgba(2,6,23,.55);z-index:2147483001;display:none}',
     '.pl-mask.pl-open{display:block}',
