@@ -1,4 +1,4 @@
-/* batch9 v48: lang-detect dynamic pill + unlock hint, friendly rate-limit
+/* batch9 v49: lang-detect dynamic pill + unlock hint, friendly rate-limit
    toast, dialect search/hot-pin/mode switch, more-button contrast,
    scene recommendation + shortcut cards, OCR block compare, vocab empty
    guide, prominent multi-engine entry, PWA install guide. */
@@ -176,6 +176,17 @@ function enhanceVocab(){
       guide.style.cssText="margin-top:10px;line-height:1.7;font-size:14px";
       guide.innerHTML="👉 这样添加生词：<br>1. 在翻译页输入单词翻译<br>2. 点结果旁的 ☆ 收藏<br>3. 回到这里就能复习啦";
       el.appendChild(guide);
+      var cta=document.createElement("button");cta.type="button";cta.textContent="🚀 去翻译一个词（已帮你填好示例）";
+      cta.style.cssText="margin-top:10px;border-radius:999px;padding:10px 18px;background:#0284c7;color:#fff;border:0;font-weight:700;font-size:14px";
+      cta.onclick=function(){
+        document.querySelectorAll("button").forEach(function(b){if((b.textContent||"").trim()==="翻译")b.click();});
+        setTimeout(function(){
+          var ta=document.querySelector("textarea");
+          if(ta){if(!ta.value){ta.value="hello";ta.dispatchEvent(new Event("input",{bubbles:true}));}ta.focus();}
+          toast("示例已填好，点「翻译」再点 ☆ 收藏，就会出现在生词本");
+        },350);
+      };
+      el.appendChild(cta);
     }
   });
 }
@@ -185,13 +196,13 @@ var deferredPrompt=null;
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferredPrompt=e;showPwa();});
 function showPwa(){
   try{if(localStorage.getItem("batch9.pwaDismissed")==="1")return;}catch(e){}
-  if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)return;
+  if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true)return;
   if(document.getElementById("b9-pwa"))return;
   var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var bar=document.createElement("div");bar.id="b9-pwa";
-  bar.style.cssText="position:fixed;left:12px;right:12px;bottom:78px;z-index:9970;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
+  bar.style.cssText="position:fixed;left:12px;right:12px;bottom:124px;z-index:9990;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
   bar.innerHTML="📲 <b>添加到主屏幕</b>，像 App 一样打开："
-    +(isIOS?"点浏览器下方「分享」→「添加到主屏幕」":"点下方按钮安装")
+    +(isIOS?"点浏览器下方「分享」→「添加到主屏幕」":(deferredPrompt?"点下方按钮安装":"点浏览器菜单「安装应用 / 添加到主屏幕」"))
     +'<div style="margin-top:8px;display:flex;gap:8px">'
     +(deferredPrompt?'<button id="b9-pwa-go" style="border-radius:999px;padding:8px 16px;background:#0284c7;color:#fff;border:0;font-weight:700">添加到主屏幕</button>':"")
     +'<button id="b9-pwa-x" style="border-radius:999px;padding:8px 16px">知道了</button></div>';
@@ -208,5 +219,5 @@ new MutationObserver(function(){
   enhanceDialectSelect(document.getElementById("dBarLang"));
   injectCards();enhanceOcr();enhanceVocab();
 }).observe(document.documentElement,{childList:true,subtree:true});
-window.__batch9={version:"48",refreshPill:refreshPill};
+window.__batch9={version:"49",refreshPill:refreshPill};
 })();
