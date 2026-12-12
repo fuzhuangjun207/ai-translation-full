@@ -138,6 +138,174 @@
   };
   var SILENT_MP3_B64 = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABwAAA2AAVVVVVVVVVVVVVVVVVVVxcXFxcXFxcXFxcXFxcY6Ojo6Ojo6Ojo6Ojo6Oqqqqqqqqqqqqqqqqqqqqx8fHx8fHx8fHx8fHx8fj4+Pj4+Pj4+Pj4+Pj4///////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQEIAAAAAAAAANgmVDIXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
 
+  /* ---- Echo guard + recognition language lock ----
+     Bug: user speaks Chinese, recognition flips to English and the mic
+     re-captures the TTS playback, creating an echo loop ("So you're
+     like, I'm not a teacher"). Fixes: (1) recognition language locked
+     to Chinese by default (toggle in More menu: 中文/English/自动);
+     auto mode only switches after 2 consecutive high-confidence
+     results in the new language. (2) Recognition is aborted while TTS
+     plays and start() is deferred until 900ms after playback ends.
+     (3) Final transcripts highly similar to recently spoken TTS text
+     are dropped as echo. */
+  var EchoGuard = (function () {
+    var mode = "zh";
+    try { mode = localStorage.getItem("recog-lang-mode") || "zh"; } catch (e) {}
+    if (["zh", "en", "auto"].indexOf(mode) < 0) mode = "zh";
+    var speaking = false, guardUntil = 0, spoken = [], active = [], pendingLang = null, pendingCount = 0, autoLang = "zh-CN";
+    function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, ""); }
+    function bigrams(s) { var m = {}; for (var i = 0; i < s.length - 1; i++) m[s.substr(i, 2)] = 1; return m; }
+    function similarity(a, b) {
+      a = norm(a); b = norm(b);
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      if (a.length > 4 && b.indexOf(a) >= 0) return 0.95;
+      if (b.length > 4 && a.indexOf(b) >= 0) return 0.95;
+      var A = bigrams(a), B = bigrams(b), hit = 0, total = 0, k;
+      for (k in A) { total++; if (B[k]) hit++; }
+      for (k in B) total++;
+      return total ? (2 * hit) / total : 0;
+    }
+    function isEcho(text) {
+      var nowMs = Date.now();
+      spoken = spoken.filter(function (s) { return nowMs - s.at < 20000; });
+      for (var i = 0; i < spoken.length; i++)
+        if (similarity(text, spoken[i].text) >= 0.55) return true;
+      return false;
+    }
+    function noteSpoken(text) {
+      if (text && text.trim()) spoken.push({ text: text.trim(), at: Date.now() });
+      if (spoken.length > 8) spoken.shift();
+    }
+    function setSpeaking(on) {
+      if (on) {
+        speaking = true; guardUntil = Date.now() + 60000;
+        active.slice().forEach(function (r) { try { r.__echoAbort(); } catch (e) {} });
+      } else if (speaking) {
+        speaking = false; guardUntil = Date.now() + 900;
+      }
+    }
+    function blocked() { return speaking || Date.now() < guardUntil; }
+    function lockedLang(proposed) {
+      if (mode === "zh") return "zh-CN";
+      if (mode === "en") return "en-US";
+      return autoLang;
+    }
+    function observeResult(text, confidence) {
+      if (mode !== "auto" || !text) return;
+      var lang = /[\u4e00-\u9fff]/.test(text) ? "zh-CN" : /^[a-zA-Z\s.,'?!-]+$/.test(text.trim()) ? "en-US" : null;
+      if (!lang || lang === autoLang) { pendingLang = null; pendingCount = 0; return; }
+      if (confidence != null && confidence > 0 && confidence < 0.6) return;
+      if (pendingLang === lang) pendingCount++; else { pendingLang = lang; pendingCount = 1; }
+      if (pendingCount >= 2) { autoLang = lang; pendingLang = null; pendingCount = 0; }
+    }
+    /* Track TTS playback (audio element + speechSynthesis) */
+    document.addEventListener("playing", function (e) {
+      var el = e.target;
+      if (el && el.__ttsMeta) { noteSpoken(el.__ttsMeta.text); setSpeaking(true); }
+    }, true);
+    ["ended", "pause", "error"].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (e.target && e.target.__ttsMeta) setSpeaking(false);
+      }, true);
+    });
+    try {
+      if (window.speechSynthesis) {
+        var origSpeak = speechSynthesis.speak.bind(speechSynthesis);
+        speechSynthesis.speak = function (u) {
+          noteSpoken(u && u.text); setSpeaking(true);
+          var done = function () { setSpeaking(false); };
+          if (u) { var oe = u.onend, orr = u.onerror;
+            u.onend = function (ev) { done(); if (oe) oe.call(u, ev); };
+            u.onerror = function (ev) { done(); if (orr) orr.call(u, ev); }; }
+          setTimeout(function () { if (!speechSynthesis.speaking) done(); }, 30000);
+          return origSpeak(u);
+        };
+      }
+    } catch (e) {}
+    /* Wrap SpeechRecognition */
+    var Native = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Native) {
+      var Wrapped = function () {
+        var rec = new Native();
+        var proposed = "zh-CN", cancelled = false, started = false;
+        var origStart = rec.start.bind(rec), origAbort = rec.abort.bind(rec), origStop = rec.stop.bind(rec);
+        rec.__echoAbort = function () { try { origAbort(); } catch (e) {} };
+        rec.start = function () {
+          cancelled = false;
+          var tryStart = function () {
+            if (cancelled) return;
+            if (blocked()) { setTimeout(tryStart, 300); return; }
+            /* overwrite whatever language the app proposed (it flips
+               to English after one detection) with the locked language */
+            try { rec.lang = lockedLang(proposed); } catch (e) {}
+            started = true;
+            if (active.indexOf(rec) < 0) active.push(rec);
+            origStart();
+          };
+          tryStart();
+        };
+        rec.abort = function () { cancelled = true; started = false; origAbort(); };
+        rec.stop = function () { cancelled = true; started = false; origStop(); };
+        var userOnResult = null;
+        Object.defineProperty(rec, "onresult", {
+          get: function () { return userOnResult; },
+          set: function (fn) {
+            userOnResult = fn;
+            /* install filtering handler on native side via addEventListener once */
+            if (!rec.__echoHooked) {
+              rec.__echoHooked = true;
+              rec.addEventListener("result", function (ev) {
+                if (!userOnResult) return;
+                var keep = [];
+                for (var i = ev.resultIndex || 0; i < ev.results.length; i++) {
+                  var r = ev.results[i], t = r && r[0] && r[0].transcript || "";
+                  if (r && r.isFinal) {
+                    if (isEcho(t)) continue;
+                    if (blocked()) continue;
+                    observeResult(t, r[0] && r[0].confidence);
+                  }
+                  keep.push(r);
+                }
+                if (!keep.length) return;
+                var fake = { resultIndex: 0, results: keep };
+                userOnResult(fake);
+              });
+            }
+          },
+          configurable: true,
+        });
+        return rec;
+      };
+      Wrapped.prototype = Native.prototype;
+      window.SpeechRecognition = Wrapped;
+      window.webkitSpeechRecognition = Wrapped;
+    }
+    /* Toggle button (collected into More menu by more-menu.js) */
+    function label() { return "🎙 识别语言：" + (mode === "zh" ? "中文(锁定)" : mode === "en" ? "English(锁定)" : "自动"); }
+    function mountBtn() {
+      if (!document.body || document.getElementById("recog-lang-btn")) return;
+      var b = document.createElement("button");
+      b.id = "recog-lang-btn"; b.textContent = label();
+      b.style.cssText = "position:fixed;right:16px;bottom:170px;z-index:9990;background:rgba(21,31,51,.95);color:#dbeafe;border:1px solid rgba(125,211,252,.4);border-radius:999px;padding:9px 14px;font-size:14px";
+      b.onclick = function () {
+        mode = mode === "zh" ? "en" : mode === "en" ? "auto" : "zh";
+        try { localStorage.setItem("recog-lang-mode", mode); } catch (e) {}
+        b.textContent = label();
+        if (window.ttsToast) {}
+        var t = document.createElement("div");
+        t.textContent = "识别语言已切换：" + label().replace("🎙 识别语言：", "");
+        t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px";
+        document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200);
+      };
+      document.body.appendChild(b);
+    }
+    if (document.body) mountBtn(); else document.addEventListener("DOMContentLoaded", mountBtn);
+    return { isEcho: isEcho, noteSpoken: noteSpoken, mode: function () { return mode; },
+      similarity: similarity, blocked: blocked, setSpeaking: setSpeaking };
+  })();
+  window.__echoGuard = EchoGuard;
+
   var PREFIX = "ai-translation-static-v1:";
   function load(key, fallback) {
     try { var v = localStorage.getItem(PREFIX + key); return v ? JSON.parse(v) : fallback; }
@@ -300,10 +468,14 @@
     var pipe = await getWhisper();
     var opts = { task: "transcribe", chunk_length_s: 30 };
     var hints = (hintLangs || []).filter(Boolean);
-    if (hints.length === 1 && WHISPER_LANG[hints[0]]) opts.language = WHISPER_LANG[hints[0]];
+    var rmode = window.__echoGuard ? window.__echoGuard.mode() : "zh";
+    if (rmode === "zh") opts.language = "chinese";
+    else if (rmode === "en") opts.language = "english";
+    else if (hints.length === 1 && WHISPER_LANG[hints[0]]) opts.language = WHISPER_LANG[hints[0]];
     var out = await pipe(pcm, opts);
     sttToast("");
     var text = ((out && out.text) || "").trim();
+    if (text && window.__echoGuard && window.__echoGuard.isEcho(text)) text = "";
     return { text: text, language: detectLang(text) };
   }
   /* WeChat guidance: banner + rewrite generic STT error */
@@ -624,6 +796,7 @@
       var text = (a && a.text || "").trim();
       if (!text) return { ok: false, audioBase64: "", mimeType: "", error: "empty text" };
       var meta = makeMeta(text, a.lang, a.speed); ttsQueue.push(meta);
+      if (window.__echoGuard) window.__echoGuard.noteSpoken(text);
       try { var pre = new Audio(); pre.referrerPolicy = "no-referrer"; pre.preload = "auto"; pre.src = meta.url; pre.load(); } catch (e) {}
       return { ok: true, audioBase64: SILENT_MP3_B64, mimeType: "audio/mpeg", error: "" };
     },

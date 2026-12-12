@@ -2,7 +2,7 @@
 // - /api/* : network only (translations/history are never cached here)
 // - navigations: network first, fall back to cached shell when offline
 // - static assets (JS/CSS/icons): cache first, refresh in background
-const CACHE = "ai-translation-shell-v17";
+const CACHE = "ai-translation-shell-v18";
 const SHELL = ["./", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
