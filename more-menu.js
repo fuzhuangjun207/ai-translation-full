@@ -1,6 +1,6 @@
 // Unified "更多" entry: collect ALL floating buttons (incl. inside fixed roots).
 (function(){
-  var LABELS=["天气","Pro 功能","学习","词典","通话翻译","Pro 视觉","登录","注册","AI 助手","启用朗读"];
+  var LABELS=["天气","Pro 功能","学习","词典","通话翻译","Pro 视觉","AI 助手","启用朗读"];
   function isFloating(b){
     var el=b;
     while(el && el!==document.body){ if(getComputedStyle(el).position==="fixed") return true; el=el.parentElement; }
@@ -10,7 +10,7 @@
     var btns=[];
     document.querySelectorAll("button").forEach(function(b){
       var t=(b.textContent||"").trim();
-      if(b.id!=="moreBtn" && !b.closest("#moreMenu") && isFloating(b) && LABELS.some(function(l){return t.indexOf(l)>=0;})) btns.push(b);
+      if(b.id!=="moreBtn" && b.id!=="accountBtn" && !b.closest("#moreMenu") && isFloating(b) && LABELS.some(function(l){return t.indexOf(l)>=0;})) btns.push(b);
     });
     return btns;
   }
