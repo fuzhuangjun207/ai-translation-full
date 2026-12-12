@@ -890,13 +890,59 @@
       var out = await window.Tesseract.recognize(dataUrl, "chi_sim+eng");
       var text = ((out && out.data && out.data.text) || "").trim();
       if (!text) return { detectedLang: "en", segments: [], fullSource: "", fullTranslation: "" };
-      var from = detectLang(text), to = a.to || "zh";
-      var lines = text.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      // v64 整段翻译:先过滤乱码行,再把碎行合并成段落整段翻译,不再逐碎行翻
+      var COMMON = { SALE:1, MENU:1, EXIT:1, OPEN:1, CLOSED:1, WELCOME:1, HELLO:1, THANKS:1, FREE:1, WIFI:1, PUSH:1, PULL:1, STOP:1 };
+      function isGarbage(raw) {
+        var s = String(raw || "").trim(); if (!s) return true;
+        var compact = s.replace(/\s+/g, "");
+        var cjk = (compact.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
+        var letters = (compact.match(/[A-Za-z]/g) || []).length;
+        var digits = (compact.match(/[0-9]/g) || []).length;
+        var meaningful = cjk + letters + digits;
+        if (!meaningful || meaningful / compact.length < 0.5) return true;
+        if (cjk >= 2) return false;
+        if (compact.length <= 2) return true;
+        if (!cjk && !digits) {
+          var tokens = s.split(/[^A-Za-z]+/).filter(Boolean);
+          var known = tokens.some(function (t) { return COMMON[t.toUpperCase()]; });
+          var vowels = (compact.match(/[aeiouAEIOU]/g) || []).length;
+          if (!known && !/[a-z]/.test(compact) && tokens.length <= 2 &&
+              vowels / Math.max(letters, 1) < 0.4) return true;
+          if (!known && !/[a-z]/.test(compact) && /[^A-Za-z\s]/.test(s)) return true;
+        }
+        return false;
+      }
+      function cleanLine(s) {
+        // 去掉中文之间的空格(OCR常把每个汉字拆开),保留英文词间空格
+        return s.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "$1")
+                .replace(/\s+([，。！？；：、,.!?;:])/g, "$1").trim();
+      }
+      var rawLines = text.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      // 有逐行置信度时,极低置信且无中文实词的行直接丢
+      var confLines = (out.data && out.data.lines) || [];
+      var lines = rawLines.filter(function (ln, idx) {
+        if (isGarbage(ln)) return false;
+        var cl = confLines[idx];
+        if (cl && typeof cl.confidence === "number" && cl.confidence < 25 &&
+            (ln.match(/[\u3400-\u9fff]/g) || []).length < 2) return false;
+        return true;
+      }).map(cleanLine);
+      if (!lines.length) lines = rawLines.map(cleanLine);
+      // 碎行合并成段:没句末标点就接续,段长够了或遇句号才断段
+      var paras = [], cur = "";
+      lines.forEach(function (ln) {
+        if (!cur) { cur = ln; return; }
+        cur += (/[\u3400-\u9fff]$/.test(cur) || /^[\u3400-\u9fff]/.test(ln) ? "" : " ") + ln;
+        if (/[。！？.!?]$/.test(ln) || cur.length >= 140) { paras.push(cur); cur = ""; }
+      });
+      if (cur) paras.push(cur);
+      var fullSource = paras.join("\n\n");
+      var from = detectLang(fullSource), to = a.to || "zh";
       var segments = [];
-      for (var i = 0; i < lines.length; i++)
-        segments.push({ source: lines[i], translation: from === to ? lines[i] : await translateText(lines[i], from, to) });
-      return { detectedLang: from, segments: segments, fullSource: text,
-        fullTranslation: segments.map(function (s) { return s.translation; }).join("\n") };
+      for (var i = 0; i < paras.length; i++)
+        segments.push({ source: paras[i], translation: from === to ? paras[i] : await translateText(paras[i], from, to) });
+      return { detectedLang: from, segments: segments, fullSource: fullSource,
+        fullTranslation: segments.map(function (s) { return s.translation; }).join("\n\n") };
     },
     saveTranslation: async function (a) {
       var items = load("history", []);
