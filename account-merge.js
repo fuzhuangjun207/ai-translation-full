@@ -10,7 +10,7 @@
     var nodes = document.querySelectorAll("div,section,article");
     for (var i = 0; i < nodes.length; i++) {
       var t = nodes[i].textContent || "";
-      if (t.indexOf("访客用户") >= 0 && t.indexOf("会员中心") >= 0 && nodes[i].children.length <= 6) {
+      if (t.indexOf("访客用户") >= 0 && t.indexOf("会员中心") >= 0 && nodes[i].children.length <= 6 && !nodes[i].querySelector("nav")) {
         // 取包含头像图标与文案的最小卡片容器
         var card = nodes[i];
         while (card.parentElement && (card.parentElement.textContent || "").indexOf("翻译次数") < 0 && card.offsetHeight < 90) card = card.parentElement;
@@ -44,7 +44,11 @@
     card.setAttribute("role", "button");
     card.title = "登录 / 个人主页";
     card.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("button") && /会员中心/.test(e.target.textContent || "")) return;
+      // 切页/底部导航点击不误弹登录：只响应卡片内部、非按钮非导航的直接点击
+      var t = e.target;
+      if (!card.contains(t)) return;
+      if (t.closest && t.closest("button,nav,[role='tab'],[role='navigation'],a")) return;
+      if (card.querySelector("nav")) return;
       openAccount();
     });
     update(card);
