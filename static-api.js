@@ -1,6 +1,39 @@
 /* Static GitHub Pages edition: browser-local implementation of /api/actions.
    Translation: MyMemory free API, Google gtx fallback. Data: localStorage. */
 (function () {
+  /* --- Real-audio TTS: Google translate_tts direct MP3 ---
+     App expects {ok,audioBase64} and plays a blob: URL. Google TTS has
+     no CORS header so fetch() cannot read it, but an <audio> element can
+     play it cross-origin. synthesizeSpeech returns a tiny silent MP3 as
+     placeholder and queues the real TTS URL; createObjectURL maps the
+     resulting blob: URL to the TTS URL, and the media src setter swaps
+     it in at play time. Queue order matches parallel segment synthesis. */
+  var ttsQueue = [], ttsMap = {};
+  var origCreateObjectURL = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = function (blob) {
+    var u = origCreateObjectURL(blob);
+    if (ttsQueue.length && blob && /audio/.test(blob.type || "")) ttsMap[u] = ttsQueue.shift();
+    return u;
+  };
+  try {
+    var srcDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+    if (srcDesc && srcDesc.set) {
+      Object.defineProperty(HTMLMediaElement.prototype, "src", {
+        get: srcDesc.get,
+        set: function (v) { srcDesc.set.call(this, ttsMap[v] || v); },
+        configurable: true,
+      });
+    }
+  } catch (e) {}
+  var TTS_LANG = { zh: "zh-CN", yue: "yue", tl: "fil", he: "iw", jw: "jw", "zh-TW": "zh-TW" };
+  function ttsUrl(text, lang, speed) {
+    var tl = TTS_LANG[lang] || lang || "en";
+    var sp = Math.min(1, Math.max(0.24, (speed || 100) / 100));
+    return "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=" +
+      encodeURIComponent(tl) + "&ttsspeed=" + sp + "&q=" + encodeURIComponent(text.slice(0, 200));
+  }
+  var SILENT_MP3_B64 = "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABwAAA2AAVVVVVVVVVVVVVVVVVVVxcXFxcXFxcXFxcXFxcY6Ojo6Ojo6Ojo6Ojo6Oqqqqqqqqqqqqqqqqqqqqx8fHx8fHx8fHx8fHx8fj4+Pj4+Pj4+Pj4+Pj4///////////////////AAAAAExhdmM2Mi4yOAAAAAAAAAAAAAAAACQEIAAAAAAAAANgmVDIXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+
   var PREFIX = "ai-translation-static-v1:";
   function load(key, fallback) {
     try { var v = localStorage.getItem(PREFIX + key); return v ? JSON.parse(v) : fallback; }
@@ -317,8 +350,11 @@
         return { ok: false, text: "", language: "", error: sttErrorMsg(e) };
       }
     },
-    synthesizeSpeech: async function () {
-      return { ok: false, audioBase64: "", mimeType: "", error: "静态版使用浏览器朗读" };
+    synthesizeSpeech: async function (a) {
+      var text = (a && a.text || "").trim();
+      if (!text) return { ok: false, audioBase64: "", mimeType: "", error: "empty text" };
+      ttsQueue.push(ttsUrl(text, a.lang, a.speed));
+      return { ok: true, audioBase64: SILENT_MP3_B64, mimeType: "audio/mpeg", error: "" };
     },
     clearMessages: async function () { save("chat", []); return { ok: true }; },
     listVocab: async function () { return { items: load("vocab", []) }; },
