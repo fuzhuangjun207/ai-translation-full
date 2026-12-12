@@ -2,7 +2,9 @@
 html[data-appearance] body{transition:background-color .25s ease,color .25s ease}
 html[data-appearance] #moreBtn{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
 html[data-appearance] #moreMenu{background:var(--surface)!important;border-color:var(--border)!important}
-html[data-appearance] #moreMenu button{color:var(--text)!important}
+html[data-appearance] #moreMenu>button{color:var(--text)!important}
+#moreMenu .b9-cards button,#moreMenu button[data-fs]{color:#fff!important}
+#moreMenu .b9-rec{color:var(--dim,#7dd3fc)!important}
 html[data-appearance] #accountBtn{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
 
 /* 雪山白：冷白/雾白 + 浅灰蓝阴影 */

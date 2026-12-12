@@ -2,29 +2,29 @@
 (function(){
   var KEY="appearance-theme";
   var THEMES=[
-    ["","默认","#0a0e14","#93c7ee","#eef3f8"],
+    ["glacier","默认浅蓝白","#e8f2f8","#1f6fae","#a8d2ec"],
     ["snow","雪山白","#eef2f6","#2e6ea6","#c9d8e6"],
     ["deepblue","深空蓝","#04122e","#0a7cff","#54c2ff"],
     ["deepblack","深空黑","#06080c","#93c7ee","#202a38"],
-    ["glacier","冰川蓝","#e8f2f8","#1f6fae","#a8d2ec"],
-    ["warm","暖阳橙","#f7efe7","#b45a24","#f0c9a3"],
+        ["warm","暖阳橙","#f7efe7","#b45a24","#f0c9a3"],
     ["sakura","樱花粉","#f8eef2","#b04a72","#f2c4d6"],
     ["forest","森林绿","#0a140f","#7fd6a8","#21392c"]
   ];
   function apply(v){
+    v=v||"glacier";
     if(v)document.documentElement.setAttribute("data-appearance",v);
     else document.documentElement.removeAttribute("data-appearance");
     try{localStorage.setItem(KEY,v||"");}catch(e){}
     var meta=document.querySelector('meta[name="theme-color"]');
-    var t=THEMES.filter(function(x){return x[0]===(v||"");})[0];
+    var t=THEMES.filter(function(x){return x[0]===v;})[0];
     if(meta&&t)meta.setAttribute("content",t[2]);
     document.querySelectorAll(".theme-swatch").forEach(function(b){
-      b.setAttribute("aria-pressed",String(b.dataset.theme===(v||"")));
+      b.setAttribute("aria-pressed",String(b.dataset.theme===v));
     });
   }
   window.AppearanceTheme={apply:apply,list:THEMES};
   function picker(){
-    var cur="";try{cur=localStorage.getItem(KEY)||"";}catch(e){}
+    var cur="glacier";try{cur=localStorage.getItem(KEY)||"glacier";}catch(e){}
     var wrap=document.createElement("div");wrap.className="theme-picker";wrap.id="themePicker";
     wrap.innerHTML="<h4>外观主题</h4><p>选一套配色，立即生效并记住。</p>";
     var grid=document.createElement("div");grid.className="theme-grid";
@@ -59,8 +59,8 @@
       }
     }
   }
-  var cur="";try{cur=localStorage.getItem(KEY)||"";}catch(e){}
-  if(cur)apply(cur);
+  var cur="glacier";try{if(!localStorage.getItem("appearance-default-v53")){localStorage.setItem(KEY,"glacier");localStorage.setItem("appearance-default-v53","1");}cur=localStorage.getItem(KEY)||"glacier";}catch(e){}
+  apply(cur);
   new MutationObserver(function(){inject();}).observe(document.documentElement,{childList:true,subtree:true});
   if(document.readyState!=="loading")inject();
   else document.addEventListener("DOMContentLoaded",inject);
