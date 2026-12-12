@@ -3,7 +3,7 @@
   var LABELS=["天气","Pro 功能","学习","词典","通话翻译","Pro 视觉","AI 助手","启用朗读","方言翻译","AI智能中心","设置中心","记忆与质量","数据与术语","高级工具","快速拍照翻译","拍照识物翻译","创新实验室","创新二期","识别语言"];
   function isFloating(b){
     var el=b;
-    while(el && el!==document.body){ if(getComputedStyle(el).position==="fixed") return true; el=el.parentElement; }
+    while(el && el!==document.body){ var pos=getComputedStyle(el).position; if(pos==="fixed"||(pos==="absolute"&&el.dataset&&el.dataset.b10)) return true; el=el.parentElement; }
     return false;
   }
   function collect(){
@@ -17,9 +17,9 @@
   function init(){
     if(document.getElementById("moreBtn"))return;
     var btn=document.createElement("button");btn.id="moreBtn";btn.textContent="☰ 更多";
-    btn.style.cssText="position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9998;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35)";
+    btn.style.cssText="position:absolute;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9998;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35)";
     var menu=document.createElement("div");menu.id="moreMenu";
-    menu.style.cssText="position:fixed;right:14px;top:calc(108px + env(safe-area-inset-top));z-index:9999;background:#111c30;border:1px solid #263650;border-radius:16px;padding:8px;display:none;min-width:190px;max-height:calc(100dvh - 130px);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.45)";
+    menu.style.cssText="position:absolute;right:14px;top:calc(108px + env(safe-area-inset-top));z-index:9999;background:#111c30;border:1px solid #263650;border-radius:16px;padding:8px;display:none;min-width:190px;max-height:calc(100dvh - 130px);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.45)";
     document.body.appendChild(btn);document.body.appendChild(menu);
     function refresh(){
       var btns=collect();menu.innerHTML="";
