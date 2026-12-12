@@ -1,6 +1,64 @@
 /* Static GitHub Pages edition: browser-local implementation of /api/actions.
    Translation: MyMemory free API, Google gtx fallback. Data: localStorage. */
 (function () {
+
+  /* --- Simplified Chinese only (user requirement: 全部简体) ---
+     Sources of traditional characters: Whisper/browser recognition,
+     MyMemory/Google returning zh-TW variants, reverse-geocode city
+     names, and the selectable zh-TW language. Convert at the output
+     layer with OpenCC (opencc-t2cn.js, loaded before this file);
+     Chinese target language is pinned to zh-CN. Strings containing
+     Japanese kana are left untouched so Japanese text is not altered. */
+  var __t2s = null;
+  try { if (window.OpenCC) __t2s = window.OpenCC.Converter({ from: "tw", to: "cn" }); } catch (e) {}
+  function toSimplified(s) {
+    if (typeof s !== "string" || !s) return s;
+    if (!/[\u4e00-\u9fff]/.test(s)) return s;
+    if (/[\u3040-\u30ff]/.test(s)) return s; /* Japanese: leave as-is */
+    if (__t2s) { try { return __t2s(s); } catch (e) {} }
+    return s;
+  }
+  window.toSimplified = toSimplified;
+  function simpDeep(v, key) {
+    if (typeof v === "string") {
+      if (/^(audioBase64|dataBase64|id|url|sourceUrl|createdAt|updatedAt)$/.test(key || "")) return v;
+      if (/^(zh-TW|cht)$/.test(v)) return "zh-CN";
+      return toSimplified(v);
+    }
+    if (Array.isArray(v)) return v.map(function (x) { return simpDeep(x, key); });
+    if (v && typeof v === "object") {
+      var o = {}; for (var k in v) o[k] = simpDeep(v[k], k); return o;
+    }
+    return v;
+  }
+  /* Interface text from other modules (pro/call/weather cards) that
+     bypass /api/actions: convert displayed text nodes to simplified. */
+  (function () {
+    var busy = false;
+    function convNode(n) {
+      if (n.nodeType === 3) {
+        var v = n.nodeValue;
+        if (v && /[\u4e00-\u9fff]/.test(v)) { var c = toSimplified(v); if (c !== v) n.nodeValue = c; }
+      } else if (n.nodeType === 1 && !/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(n.tagName)) {
+        ["placeholder", "title", "aria-label"].forEach(function (at) {
+          var v = n.getAttribute && n.getAttribute(at);
+          if (v && /[\u4e00-\u9fff]/.test(v)) n.setAttribute(at, toSimplified(v));
+        });
+        for (var i = 0; i < n.childNodes.length; i++) convNode(n.childNodes[i]);
+      }
+    }
+    function start() {
+      if (!document.body || busy) return; busy = true;
+      convNode(document.body); document.title = toSimplified(document.title);
+      new MutationObserver(function (muts) {
+        muts.forEach(function (m) {
+          if (m.type === "characterData") convNode(m.target);
+          else m.addedNodes.forEach(convNode);
+        });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  })();
   /* --- Real-audio TTS: Baidu gettts direct MP3 (Google fallback) ---
      App expects {ok,audioBase64} and plays a blob: URL. Google TTS has
      no CORS header so fetch() cannot read it, but an <audio> element can
@@ -25,7 +83,7 @@
       });
     }
   } catch (e) {}
-  var TTS_LANG = { zh: "zh-CN", yue: "yue", tl: "fil", he: "iw", jw: "jw", "zh-TW": "zh-TW" };
+  var TTS_LANG = { zh: "zh-CN", yue: "yue", tl: "fil", he: "iw", jw: "jw", "zh-TW": "zh-CN" };
   /* Baidu TTS is reachable on China networks (Google is not).
      Verified 200 audio/mpeg for lan=zh/en/jp/kor; other lan values
      return 403, so unsupported languages fall back to Google. */
@@ -315,7 +373,7 @@
   function nextId(key) { var n = load("seq:" + key, 0) + 1; save("seq:" + key, n); return n; }
   function now() { return new Date().toISOString(); }
 
-  var MM = { zh: "zh-CN", "zh-TW": "zh-TW", yue: "zh-CN", tl: "tl", haw: "haw" };
+  var MM = { zh: "zh-CN", "zh-TW": "zh-CN", cht: "zh-CN", yue: "zh-CN", tl: "tl", haw: "haw" };
   function mmLang(l) { return MM[l] || l; }
   function detectLang(text) {
     var t = text || "";
@@ -360,20 +418,22 @@
     return t;
   }
   async function translateText(text, from, to) {
-    if (from === to) return text;
+    if (to === "zh-TW" || to === "cht") to = "zh";
+    if (from === to) return to === "zh" ? toSimplified(text) : text;
     // Glossary fixed terms first (whole-text match)
     var g = load("glossary", []).find(function (x) { return x.sourceTerm === text.trim(); });
-    if (g) return g.targetTerm;
+    if (g) return to === "zh" ? toSimplified(g.targetTerm) : g.targetTerm;
     var parts = chunks(text, 450), out = [];
     for (var i = 0; i < parts.length; i++) {
       try { out.push(await viaMyMemory(parts[i], from, to)); }
       catch (e) { out.push(await viaGoogle(parts[i], from, to)); }
     }
-    return out.join("");
+    var joined = out.join("");
+    return to === "zh" || to === "yue" ? toSimplified(joined) : joined;
   }
   function resolveLangs(text, from, to) {
     var f = !from || from === "auto" ? detectLang(text) : from;
-    var t = !to || to === "auto" ? (f === "zh" ? "en" : "zh") : to;
+    var t = !to || to === "auto" ? (f === "zh" ? "en" : "zh") : (to === "zh-TW" || to === "cht" ? "zh" : to);
     return [f, t];
   }
 
@@ -474,7 +534,7 @@
     else if (hints.length === 1 && WHISPER_LANG[hints[0]]) opts.language = WHISPER_LANG[hints[0]];
     var out = await pipe(pcm, opts);
     sttToast("");
-    var text = ((out && out.text) || "").trim();
+    var text = toSimplified(((out && out.text) || "").trim());
     if (text && window.__echoGuard && window.__echoGuard.isEcho(text)) text = "";
     return { text: text, language: detectLang(text) };
   }
@@ -948,7 +1008,7 @@
         var body = JSON.parse((init && init.body) || "{}");
         var fn = actions[body.action];
         if (!fn) throw new Error("未知操作: " + body.action);
-        var result = await fn(body.args || {});
+        var result = simpDeep(await fn(body.args || {}));
         return new Response(JSON.stringify({ result: result }), { status: 200, headers: { "Content-Type": "application/json" } });
       } catch (e) {
         return new Response(JSON.stringify({ error: (e && e.message) || "请求失败" }),
