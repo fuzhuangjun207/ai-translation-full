@@ -1,4 +1,4 @@
-/* v62: 作者署名 + 关于页
+/* v63: 作者署名 + 关于页
    入口：①「☰ 更多 → ℹ️ 关于作者」 ② 我的→设置 署名卡
          ③ ☰更多→⚙️设置中心 署名卡
    均为菜单项/页面内卡片，不悬浮、不固定、不挡屏；
@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var AUTHOR = "MR FU";
-  var VERSION = "62";
+  var VERSION = "63";
   var SITE = "https://lumenhub.207282103.workers.dev";
   var REPO = "https://github.com/fuzhuangjun207/ai-translation-full";
   var SIGN_TEXT = "AI 全场景智能翻译 · 作者：MR FU · 协助开发：小言 · © 2026 MR FU 版权所有 · " + SITE;
@@ -40,10 +40,14 @@
       "background:var(--surface,#fff);border:1px solid var(--border,#dbe7f3);" +
       "border-radius:20px;padding:22px 18px;margin-top:16px;text-align:center;" +
       "box-shadow:0 8px 28px rgba(22,50,74,.10)");
-    card.appendChild(el("div", "文A",
-      "width:72px;height:72px;margin:0 auto 12px;border-radius:50%;" +
-      "background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;" +
-      "display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800"));
+    var avatar = document.createElement("img");
+    avatar.src = "./author-avatar.jpg?v=" + VERSION;
+    avatar.alt = "MR FU 作者头像";
+    avatar.style.cssText =
+      "width:88px;height:88px;margin:0 auto 12px;border-radius:50%;display:block;" +
+      "object-fit:cover;object-position:center 35%;border:3px solid var(--border,#dbe7f3);" +
+      "box-shadow:0 8px 24px rgba(22,50,74,.18)";
+    card.appendChild(avatar);
     card.appendChild(el("div", "AI 全场景智能翻译", "font-size:21px;font-weight:800;line-height:1.35"));
     card.appendChild(el("div", "113 种语言互译 · 语音对话 · 拍照识物 · 方言翻译",
       "font-size:13px;opacity:.72;margin-top:6px;line-height:1.6"));
