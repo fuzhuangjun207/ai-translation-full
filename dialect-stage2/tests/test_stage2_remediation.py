@@ -465,13 +465,14 @@ for p in (backup_path, restored_path):
     os.remove(p)
 
 # --- 质量检查器: 条数 vs 点数 + 范围标记 ---
-# fix11: q1/q2 补齐来源链追溯字段成为真实口径记录 (测试构造,
+# fix11/fix12: q1/q2 补齐四条来源链追溯字段成为真实口径记录 (测试构造,
 # 非真实覆盖), 原条数/点数/冲突检出断言强度不变.
 _real_prov = {"admin_code": "361123", "class_id": "CLS-Q",
               "source_id": "SRC-Q", "source_authorization_id": "AUTH-Q",
               "source_license": "Test-Constructed-License-1.0",
               "source_rights_status": "confirmed",
-              "auth_scope_text": "allowed"}
+              "auth_scope_text": "allowed",
+              "point_source_id": "SRC-POINT-Q", "point_source_license": "Test-Constructed-License-1.0", "point_source_proof": "test-constructed-point-proof", "point_source_rights_status": "confirmed", "point_source_authorization_id": "AUTH-POINT-Q", "point_authorization_status": "granted", "point_auth_scope_text": "allowed", "admin_source_id": "SRC-ADMIN-Q", "admin_source_license": "Test-Constructed-License-1.0", "admin_source_proof": "test-constructed-admin-proof", "admin_source_rights_status": "confirmed", "admin_source_authorization_id": "AUTH-ADMIN-Q", "admin_authorization_status": "granted", "admin_auth_scope_text": "allowed", "class_source_id": "SRC-CLASS-Q", "class_source_license": "Test-Constructed-License-1.0", "class_source_proof": "test-constructed-class-proof", "class_source_rights_status": "confirmed", "class_source_authorization_id": "AUTH-CLASS-Q", "class_authorization_status": "granted", "class_auth_scope_text": "allowed"}
 fixture = [
     dict(_real_prov, record_id="q1", point_id="P1", mandarin_text="甲",
          dialect_text="测试甲", authenticity_grade="B",

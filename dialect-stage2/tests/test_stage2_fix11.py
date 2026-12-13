@@ -378,10 +378,11 @@ def add_record(db, kind):
             crev="pending", sp=None, cons=None, doc=None,
             auth="AUTH-UNK", rights="unknown", origin="public_dataset"),
     }[kind]
-    db.execute("INSERT INTO admin_division(code,name,level,data_version)"
-               " VALUES(?,?,?,?)",
+    # fix12: 区划来源链完整登记 (与语料同源时亦须显式 source_id).
+    db.execute("INSERT INTO admin_division(code,name,level,data_version,"
+               "source_id) VALUES(?,?,?,?,?)",
                (spec["admin"], spec["pname"] + "区划", "county",
-                spec["ver"]))
+                spec["ver"], spec["src"]))
     db.execute("INSERT INTO dialect_classification"
                "(class_id,level,name,source_id,credibility,review_status)"
                " VALUES(?,?,?,?,?,?)",
@@ -574,7 +575,8 @@ real_json = {"record_id": "j-real", "point_id": "JP-R",
              "source_id": "SRC-JR", "source_authorization_id": "AUTH-JR",
              "source_license": "Test-Constructed-License-1.0",
              "source_rights_status": "confirmed",
-             "auth_scope_text": "allowed", "corpus_origin": "public_dataset"}
+             "auth_scope_text": "allowed", "corpus_origin": "public_dataset",
+             "point_source_id": "SRC-POINT-JR", "point_source_license": "Test-Constructed-License-1.0", "point_source_proof": "test-constructed-point-proof", "point_source_rights_status": "confirmed", "point_source_authorization_id": "AUTH-POINT-JR", "point_authorization_status": "granted", "point_auth_scope_text": "allowed", "admin_source_id": "SRC-ADMIN-JR", "admin_source_license": "Test-Constructed-License-1.0", "admin_source_proof": "test-constructed-admin-proof", "admin_source_rights_status": "confirmed", "admin_source_authorization_id": "AUTH-ADMIN-JR", "admin_authorization_status": "granted", "admin_auth_scope_text": "allowed", "class_source_id": "SRC-CLASS-JR", "class_source_license": "Test-Constructed-License-1.0", "class_source_proof": "test-constructed-class-proof", "class_source_rights_status": "confirmed", "class_source_authorization_id": "AUTH-CLASS-JR", "class_authorization_status": "granted", "class_auth_scope_text": "allowed"}
 synth_json = dict(real_json, record_id="j-synth", point_id="JP-S",
                   mandarin_text="乙", dialect_text="表达乙",
                   source_id="SRC-JS", source_authorization_id="AUTH-JS",
