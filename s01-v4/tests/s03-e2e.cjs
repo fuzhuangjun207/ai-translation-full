@@ -144,7 +144,9 @@ async function goMineMain(pg) {
   await ta.fill('   '); await pg.waitForTimeout(1500);
   const reqWs = translateReqs; await pg.waitForTimeout(1000);
   ok(translateReqs === reqWs, 'empty: 纯空格不持续发请求', 'reqs=' + translateReqs);
-  if (await hasText(pg, '你好')) bug('纯空格输入后旧译文仍残留', '输入="   " 时页面仍显示上一条译文「你好」');
+  const wsCard = await pg.evaluate(() => { const c = document.querySelector('section[aria-label="译文"]'); return c ? c.innerText : ''; });
+  ok(!wsCard.includes('你好') && wsCard.includes('译文会显示在这里'), 'empty: 纯空格译文卡已清空(历史项不算残留)', wsCard.slice(0,60));
+  for (const v of [' ', '  \t ', '']) { await ta.fill(v); await pg.waitForTimeout(600); const c2 = await pg.evaluate(() => { const c=document.querySelector('section[aria-label="译文"]'); return c?c.innerText:''; }); ok(!c2.includes('你好'), 'empty: 变体['+JSON.stringify(v)+']无旧译文'); }
   await ta.fill(''); await pg.waitForTimeout(1200);
   ok(await hasText(pg, '0 字') && await hasText(pg, '译文会显示在这里'), 'empty: 清空后回到占位提示');
   const reqClr = translateReqs; await pg.waitForTimeout(1000);

@@ -1,14 +1,10 @@
 {
-  "pass": 54,
+  "pass": 58,
   "fail": 0,
   "bugs": [
     {
       "name": "首页加载即有 console/外网请求错误",
       "detail": "7 console error, 14 外网失败; 例: HTTP504 https://cdn.npmmirror.com/packages/tesseract.js/5.1.1/files/dist/tesseract.min.js"
-    },
-    {
-      "name": "纯空格输入后旧译文仍残留",
-      "detail": "输入=\"   \" 时页面仍显示上一条译文「你好」"
     },
     {
       "name": "body scrollWidth 超出移动视口",
@@ -105,6 +101,26 @@
       "name": "empty: 纯空格不持续发请求",
       "status": "PASS",
       "detail": "reqs=1"
+    },
+    {
+      "name": "empty: 纯空格译文卡已清空(历史项不算残留)",
+      "status": "PASS",
+      "detail": "译文\n\n译文会显示在这里\n切换语气或场景，还能对比多个译文版本"
+    },
+    {
+      "name": "empty: 变体[\" \"]无旧译文",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 变体[\"  \\t \"]无旧译文",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 变体[\"\"]无旧译文",
+      "status": "PASS",
+      "detail": ""
     },
     {
       "name": "empty: 清空后回到占位提示",
@@ -287,7 +303,7 @@
       "detail": ""
     }
   ],
-  "origin": "http://127.0.0.1:45425/",
+  "origin": "http://127.0.0.1:34757/",
   "root": "/tmp/s03wt/s01-v4/source",
-  "at": "2026-12-13T17:57:13.692Z"
+  "at": "2026-12-13T18:00:28.862Z"
 }
