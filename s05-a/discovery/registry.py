@@ -52,6 +52,36 @@ S05-A.1 remediation:
    annotation/training/commercial/redistribution); NC/SA/ND/custom/
    third-party-voice conditions require acknowledged manual review,
    and a license never proves uploader authority over speakers.
+
+S05-A.2 remediation:
+6. Creator identity: unknown / claimed (self-declared display name,
+   NOT independently verified) / confirmed (only with a real,
+   approved identity-evidence record bound to this resource and an
+   independent identity review).  A bare identity_basis string never
+   confirms identity, and claimed is never counted as a confirmed
+   independent source: claimed+claimed and claimed+confirmed cannot
+   be judged confirmed_distinct from display names.  Identity
+   revocation (or identity-evidence revocation) recomputes
+   independent-source statistics and downgrades dependent
+   cross-validation conclusions.
+7. Speech comparisons bind evidence per side: resource A must have
+   its own approved evidence of the matching type and resource B
+   likewise (transcript comparison needs transcript evidence,
+   initial/final/tone comparison needs phonetic-annotation evidence,
+   audio-feature comparison needs a real lawful audio-feature source
+   with extractor version).  Synthetic-fixture evidence can never
+   support real speech verification; missing either side rejects the
+   real comparison / speech_verified.  Each side's evidence id,
+   SHA256, resource id, source link, content version and the
+   comparison method version are snapshotted.  Evidence withdrawal
+   invalidates dependent comparisons and downgrades conclusions.
+8. Reviewer identity limitation: reviewer/submitted_by are plain
+   strings for isolated testing only.  This is NOT production-grade
+   trusted identity authentication and must not be presented as
+   such; see REVIEWER_IDENTITY_LIMITATION / 09_S05A2_REMEDIATION.md
+   for the production requirements (authenticated accounts, role
+   permissions, independent review, operation logs, account
+   revocation, permission audit).  No real account system is built.
 """
 import hashlib, json, pathlib, sqlite3, time, uuid
 from .channels import load_channels
@@ -75,6 +105,41 @@ SPEAKER_D_SCOPES = ("personal_info_processing","ai_training",
  "redistribution")
 VOICE_PURPOSE_SCOPES = ("voice_cloning","synthetic_voice_timbre",
  "external_voice_generation")
+# S05-A.2 identity states: claimed = self-declared, unverified.
+CREATOR_IDENTITY_STATUSES = ("unknown", "claimed", "confirmed")
+IDENTITY_EVIDENCE_KINDS = ("creator_identity", "identity_verification",
+ "official_account_verification", "institution_identity",
+ "creator_identity_verification")
+# Speech-comparison evidence kinds required per comparison type.
+SPEECH_EVIDENCE_KINDS = {
+ "transcript": ("speech_transcript", "transcript", "transcription",
+                "speech_transcription"),
+ "lexical": ("lexical_annotation", "lexical_correspondence",
+             "vocabulary_annotation"),
+ "phonetic_annotation": ("phonetic_annotation",
+                         "initial_final_tone_annotation",
+                         "speech_annotation"),
+ "audio_feature": ("audio_feature", "audio_features",
+                   "acoustic_feature"),
+}
+REVIEWER_IDENTITY_LIMITATION = {
+ "scope": "isolated_test_only",
+ "production_grade_trusted_identity": False,
+ "limitation": ("reviewer/submitted_by are plain strings; string "
+   "equality self-review checks are spoofable and are NOT real "
+   "identity authentication; must not be presented as "
+   "production-grade trusted identity"),
+ "production_requirements": [
+   "authenticated accounts (OIDC/SSO, MFA, verified identity proofing)",
+   "role-based permissions with least privilege per review type",
+   "independent review enforced by authenticated account id and "
+   "separation of duties, not display-name strings",
+   "immutable operation logs binding account, action, evidence and time",
+   "account revocation and session/token revocation taking effect "
+   "immediately on pending and past approvals (re-review)",
+   "periodic permission audit and reviewer-authority re-certification",
+ ],
+}
 # Evidence kinds that may support an authorization, per grantor type.
 def _evidence_grantor_type(kind, declared=None):
     if declared:
@@ -117,7 +182,10 @@ CREATE TABLE IF NOT EXISTS resources(
  dedup_fingerprint TEXT, file_sha256 TEXT, legal_acquisition_basis TEXT,
  access_method TEXT, submitted_by TEXT, created_at TEXT, updated_at TEXT,
  creator_identity_status TEXT DEFAULT 'unknown', original_source_ref TEXT,
- repost_of_resource_id TEXT, identity_basis TEXT);
+ repost_of_resource_id TEXT, identity_basis TEXT,
+ identity_evidence_id TEXT, identity_reviewer TEXT,
+ identity_reviewed_at TEXT, identity_revoked_at TEXT,
+ identity_revocation_reason TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_res_norm_url ON resources(normalized_url);
 CREATE TABLE IF NOT EXISTS resource_speakers(
  id TEXT PRIMARY KEY, resource_id TEXT, speaker_label TEXT,
@@ -133,7 +201,10 @@ CREATE TABLE IF NOT EXISTS evidence_files(
  size_bytes INTEGER, storage_ref TEXT, submitted_by TEXT,
  verification_method TEXT, review_status TEXT, reviewer TEXT,
  created_at TEXT, reviewed_at TEXT, review_note TEXT,
- grantor_type TEXT, grantor_label TEXT, covered_scopes TEXT);
+ grantor_type TEXT, grantor_label TEXT, covered_scopes TEXT,
+ source_url TEXT, content_version TEXT,
+ data_origin TEXT DEFAULT 'production_candidate',
+ extractor_version TEXT);
 CREATE TABLE IF NOT EXISTS reviews(
  id TEXT PRIMARY KEY, resource_id TEXT, review_type TEXT, reviewer TEXT,
  decision TEXT, note TEXT, created_at TEXT);
@@ -176,7 +247,13 @@ CREATE TABLE IF NOT EXISTS speech_comparisons(
  original_source_b TEXT, independence_basis TEXT, evidence_ids TEXT,
  result TEXT, similarity REAL, confidence REAL, method TEXT,
  evidence_source TEXT, data_origin TEXT, submitted_by TEXT,
- created_at TEXT);
+ created_at TEXT, evidence_a_ids TEXT, evidence_b_ids TEXT,
+ evidence_binding TEXT, method_version TEXT,
+ status TEXT DEFAULT 'pending_review', invalidated_at TEXT,
+ invalidation_reason TEXT);
+CREATE TABLE IF NOT EXISTS identity_reviews(
+ id TEXT PRIMARY KEY, resource_id TEXT, evidence_id TEXT,
+ reviewer TEXT, decision TEXT, note TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS audit_log(
  seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, actor TEXT, action TEXT,
  resource_id TEXT, detail TEXT, prev_hash TEXT, entry_hash TEXT);
@@ -220,10 +297,20 @@ class Registry:
                            "TEXT DEFAULT 'unknown'"),
                           ("original_source_ref", "TEXT"),
                           ("repost_of_resource_id", "TEXT"),
-                          ("identity_basis", "TEXT")],
+                          ("identity_basis", "TEXT"),
+                          ("identity_evidence_id", "TEXT"),
+                          ("identity_reviewer", "TEXT"),
+                          ("identity_reviewed_at", "TEXT"),
+                          ("identity_revoked_at", "TEXT"),
+                          ("identity_revocation_reason", "TEXT")],
             "evidence_files": [("grantor_type", "TEXT"),
                                ("grantor_label", "TEXT"),
-                               ("covered_scopes", "TEXT")],
+                               ("covered_scopes", "TEXT"),
+                               ("source_url", "TEXT"),
+                               ("content_version", "TEXT"),
+                               ("data_origin",
+                                "TEXT DEFAULT 'production_candidate'"),
+                               ("extractor_version", "TEXT")],
             "license_checks": [("permissions_json", "TEXT"),
                                ("manual_review_required",
                                 "INTEGER DEFAULT 0"),
@@ -238,6 +325,14 @@ class Registry:
                                   ("confidence", "REAL"),
                                   ("evidence_sources", "TEXT"),
                                   ("source_analysis", "TEXT")],
+            "speech_comparisons": [("evidence_a_ids", "TEXT"),
+                                   ("evidence_b_ids", "TEXT"),
+                                   ("evidence_binding", "TEXT"),
+                                   ("method_version", "TEXT"),
+                                   ("status",
+                                    "TEXT DEFAULT 'pending_review'"),
+                                   ("invalidated_at", "TEXT"),
+                                   ("invalidation_reason", "TEXT")],
         }
         for table, cols in wanted.items():
             existing = {r[1] for r in self.conn.execute(
@@ -324,7 +419,8 @@ class Registry:
             file_bytes=None, legal_acquisition_basis=None,
             submitted_by="registrar", on_duplicate="reject",
             creator_identity_status=None, original_source_ref=None,
-            repost_of_resource_id=None, identity_basis=""):
+            repost_of_resource_id=None, identity_basis="",
+            identity_evidence_id=None):
         check_access_method(access_method)
         if channel_id not in {c["id"] for c in load_channels()}:
             raise ValueError(f"unknown_channel:{channel_id}")
@@ -335,12 +431,21 @@ class Registry:
             # independently confirmed; no name means unknown identity.
             creator_identity_status = ("claimed"
                 if creator_name and creator_name != UNKNOWN else "unknown")
-        if creator_identity_status not in ("unknown","claimed","confirmed"):
+        if creator_identity_status not in CREATOR_IDENTITY_STATUSES:
             raise ValueError(
                 f"invalid_creator_identity_status:{creator_identity_status}")
-        if creator_identity_status == "confirmed" and not identity_basis:
-            raise ValueError(
-                "confirmed_identity_requires_identity_basis_evidence_note")
+        if creator_identity_status == "confirmed" or identity_evidence_id:
+            # S05-A.2: confirmed identity requires a real, approved
+            # identity-evidence record belonging to THIS resource plus
+            # independent identity review (confirm_creator_identity).
+            # It can never be self-declared at registration, and a bare
+            # identity_basis string is not verification.  A known
+            # display name alone is only "claimed" (待核验).
+            raise GateError([
+                "confirmed_identity_cannot_be_self_declared_"
+                "identity_basis_string_alone_is_not_verification_"
+                "use_confirm_creator_identity_with_approved_"
+                "identity_evidence_record"])
         normalized = normalize_url(url)
         fsha = None
         if file_bytes is not None:
@@ -377,8 +482,10 @@ class Registry:
             "dedup_fingerprint,file_sha256,legal_acquisition_basis,"
             "access_method,submitted_by,created_at,updated_at,"
             "creator_identity_status,original_source_ref,"
-            "repost_of_resource_id,identity_basis) VALUES ("
-            + ",".join("?"*44) + ")",
+            "repost_of_resource_id,identity_basis,identity_evidence_id,"
+            "identity_reviewer,identity_reviewed_at,identity_revoked_at,"
+            "identity_revocation_reason) VALUES ("
+            + ",".join("?"*49) + ")",
             (rid, url, normalized, url_fingerprint(normalized), title,
              title_fingerprint(title), channel_id, creator_name, creator_region,
              published_at, now, content_type, candidate_province, candidate_city,
@@ -390,7 +497,8 @@ class Registry:
              dedup_fingerprint(normalized, title, creator_name), fsha,
              legal_acquisition_basis, access_method, submitted_by, now, now,
              creator_identity_status, original_source_ref,
-             repost_of_resource_id, identity_basis))
+             repost_of_resource_id, identity_basis, None, None, None,
+             None, None))
         self.conn.commit()
         self._audit(submitted_by, "resource_registered", rid,
                     {"channel_id": channel_id, "gate_state": "A",
@@ -496,8 +604,16 @@ class Registry:
     def submit_evidence(self, rid, kind, submitted_by, data=None,
                         claimed_sha256=None, storage_ref=None,
                         trusted_store_root=None, grantor_type=None,
-                        grantor_label=None, covered_scopes=None):
-        self.get_resource(rid)
+                        grantor_label=None, covered_scopes=None,
+                        source_url=None, content_version=None,
+                        data_origin="production_candidate",
+                        extractor_version=None):
+        res = self.get_resource(rid)
+        if data_origin not in ("production_candidate",
+                               "synthetic_fixture"):
+            raise ValueError(f"invalid_data_origin:{data_origin}")
+        if res["data_origin"] == "synthetic_fixture":
+            data_origin = "synthetic_fixture"
         # S05-A.1: authorization evidence must declare whose rights it
         # covers and which scopes; undeclared/unrelated evidence can
         # never support an authorization (see _validate_evidence_binding).
@@ -534,11 +650,14 @@ class Registry:
             "INSERT INTO evidence_files(id,resource_id,kind,sha256,size_bytes,"
             "storage_ref,submitted_by,verification_method,review_status,"
             "reviewer,created_at,reviewed_at,review_note,grantor_type,"
-            "grantor_label,covered_scopes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "grantor_label,covered_scopes,source_url,content_version,"
+            "data_origin,extractor_version) VALUES ("
+            + ",".join("?"*20) + ")",
             (eid, rid, kind, sha, size, storage_ref, submitted_by, method,
              status, None, _now(), None, "", ev_grantor_type, grantor_label,
              json.dumps(sorted(covered_scopes))
-             if covered_scopes is not None else None))
+             if covered_scopes is not None else None,
+             source_url, content_version, data_origin, extractor_version))
         self.conn.commit()
         self._audit(submitted_by, "evidence_submitted", rid,
                     {"evidence_id": eid, "method": method, "status": status})
@@ -547,7 +666,11 @@ class Registry:
                 "grantor_type": ev_grantor_type,
                 "grantor_label": grantor_label,
                 "covered_scopes": (sorted(covered_scopes)
-                                   if covered_scopes is not None else None)}
+                                   if covered_scopes is not None else None),
+                "source_url": source_url,
+                "content_version": content_version,
+                "data_origin": data_origin,
+                "extractor_version": extractor_version}
 
     def review_evidence(self, evidence_id, reviewer, decision, note=""):
         row = self.conn.execute("SELECT * FROM evidence_files WHERE id=?",
@@ -555,7 +678,7 @@ class Registry:
         if row is None:
             raise ValueError(f"evidence_not_found:{evidence_id}")
         row = dict(row)
-        if decision not in ("approved","rejected"):
+        if decision not in ("approved","rejected","revoked"):
             raise ValueError(f"invalid_decision:{decision}")
         if reviewer == row["submitted_by"]:
             self._audit(reviewer, "evidence_self_review_rejected",
@@ -572,12 +695,178 @@ class Registry:
         self.conn.commit()
         self._audit(reviewer, "evidence_reviewed", row["resource_id"],
                     {"evidence_id": evidence_id, "decision": decision})
+        if decision in ("rejected", "revoked"):
+            # S05-A.2: withdrawn/invalidated evidence downgrades every
+            # dependent conclusion (identity, speech comparison,
+            # cross-validation, authorization gate).
+            self._on_evidence_invalidated(
+                evidence_id, reviewer,
+                note or f"evidence_{decision}")
         return decision
+
+    def revoke_evidence(self, evidence_id, actor, reason=""):
+        """Withdraw/invalidate evidence and cascade downgrades."""
+        return self.review_evidence(evidence_id, actor, "revoked",
+                                    reason or "evidence_revoked")
+
+    def get_evidence(self, evidence_id):
+        row = self.conn.execute(
+            "SELECT * FROM evidence_files WHERE id=?",
+            (evidence_id,)).fetchone()
+        if row is None:
+            raise ValueError(f"evidence_not_found:{evidence_id}")
+        return dict(row)
 
     def _approved_evidence_ids(self, rid):
         return {r[0] for r in self.conn.execute(
             "SELECT id FROM evidence_files WHERE resource_id=? "
             "AND review_status='approved'", (rid,))}
+
+    # ---------- creator identity (S05-A.2) ----------
+    def _identity_evidence_valid(self, res):
+        """True only with a real approved identity-evidence record
+        bound to this resource.  A bare identity_basis string, a
+        missing/other-resource/unapproved/wrong-kind/synthetic
+        evidence record, or a revoked identity never counts."""
+        eid = res.get("identity_evidence_id")
+        if not eid or res.get("identity_revoked_at"):
+            return False
+        row = self.conn.execute(
+            "SELECT * FROM evidence_files WHERE id=?", (eid,)).fetchone()
+        if row is None:
+            return False
+        ev = dict(row)
+        if ev["resource_id"] != res["id"]:
+            return False
+        if ev["kind"] not in IDENTITY_EVIDENCE_KINDS:
+            return False
+        if ev["review_status"] != "approved":
+            return False
+        if ev["verification_method"] == "hash_only_claim":
+            return False
+        if res.get("data_origin") == "production_candidate" and \
+                (ev.get("data_origin") == "synthetic_fixture"):
+            return False
+        reviewer = res.get("identity_reviewer")
+        if not reviewer or reviewer in (ev["submitted_by"],
+                                        res.get("submitted_by"),
+                                        res.get("creator_name")):
+            return False
+        if not ev.get("reviewer") or ev["reviewer"] in (
+                ev["submitted_by"], res.get("creator_name")):
+            return False
+        return True
+
+    def effective_identity_status(self, res):
+        """confirmed only with valid bound identity evidence;
+        otherwise a known display name is claimed (待核验) and no
+        name is unknown.  Legacy rows claiming confirmed with only
+        a string basis are downgraded to claimed here."""
+        if res.get("creator_identity_status") == "confirmed" and \
+                self._identity_evidence_valid(res):
+            return "confirmed"
+        name = (res.get("creator_name") or UNKNOWN).strip()
+        if name and name.lower() != UNKNOWN:
+            return "claimed"
+        return "unknown"
+
+    def confirm_creator_identity(self, rid, evidence_id, reviewer,
+                                 basis=""):
+        """Confirm creator identity from a real evidence record.
+        identity_basis is a note only; the evidence record is the
+        verification.  Reviewer must be independent of the evidence
+        submitter, the resource submitter and the creator."""
+        res = self.get_resource(rid)
+        reasons = []
+        row = self.conn.execute(
+            "SELECT * FROM evidence_files WHERE id=?",
+            (evidence_id,)).fetchone() if evidence_id else None
+        if row is None:
+            reasons.append(
+                f"identity_evidence_not_found:{evidence_id}_"
+                "identity_basis_string_alone_is_not_verification")
+            ev = {}
+        else:
+            ev = dict(row)
+            if ev["resource_id"] != rid:
+                reasons.append("identity_evidence_belongs_to_other_resource")
+            if ev["kind"] not in IDENTITY_EVIDENCE_KINDS:
+                reasons.append("identity_evidence_kind_mismatch:"
+                               + str(ev["kind"]))
+            if ev["review_status"] != "approved":
+                reasons.append("identity_evidence_not_independently_approved:"
+                               + str(ev["review_status"]))
+            if ev["verification_method"] == "hash_only_claim":
+                reasons.append("identity_evidence_hash_only_cannot_confirm")
+            if res["data_origin"] == "production_candidate" and \
+                    ev.get("data_origin") == "synthetic_fixture":
+                reasons.append(
+                    "synthetic_fixture_identity_evidence_cannot_confirm_real")
+            if not ev.get("reviewer") or ev["reviewer"] in (
+                    ev["submitted_by"], res["creator_name"]):
+                reasons.append("identity_evidence_reviewer_not_independent")
+        if not reviewer or reviewer in (ev.get("submitted_by"),
+                                        res["submitted_by"],
+                                        res["creator_name"]):
+            reasons.append("identity_reviewer_not_independent_"
+                           "self_review_forbidden")
+        if not res["creator_name"] or res["creator_name"] == UNKNOWN:
+            reasons.append("cannot_confirm_unknown_creator_name")
+        if reasons:
+            self._audit(reviewer, "creator_identity_confirm_rejected", rid,
+                        {"evidence_id": evidence_id, "reasons": reasons})
+            raise GateError(reasons)
+        self.conn.execute(
+            "UPDATE resources SET creator_identity_status='confirmed',"
+            "identity_evidence_id=?,identity_reviewer=?,"
+            "identity_reviewed_at=?,identity_revoked_at=NULL,"
+            "identity_revocation_reason=NULL,identity_basis=?,"
+            "updated_at=? WHERE id=?",
+            (evidence_id, reviewer, _now(),
+             basis or res.get("identity_basis") or "", _now(), rid))
+        self.conn.execute(
+            "INSERT INTO identity_reviews VALUES (?,?,?,?,?,?,?)",
+            (_id("idr"), rid, evidence_id, reviewer, "confirmed",
+             basis, _now()))
+        self.conn.commit()
+        self._audit(reviewer, "creator_identity_confirmed", rid,
+                    {"evidence_id": evidence_id,
+                     "evidence_sha256": ev.get("sha256")})
+        self._refresh_cross_validations_for_resource(rid, reviewer)
+        return {"resource_id": rid, "creator_identity_status": "confirmed",
+                "identity_evidence_id": evidence_id,
+                "identity_reviewer": reviewer}
+
+    def revoke_creator_identity(self, rid, actor, reason="",
+                                downgrade_to=None):
+        """Revoke identity confirmation; statistics and dependent
+        cross-validation conclusions are recomputed/downgraded."""
+        res = self.get_resource(rid)
+        if downgrade_to is None:
+            downgrade_to = ("claimed" if res["creator_name"]
+                            and res["creator_name"] != UNKNOWN
+                            else "unknown")
+        if downgrade_to not in ("claimed", "unknown"):
+            raise ValueError(f"invalid_identity_downgrade:{downgrade_to}")
+        self.conn.execute(
+            "UPDATE resources SET creator_identity_status=?,"
+            "identity_revoked_at=?,identity_revocation_reason=?,"
+            "updated_at=? WHERE id=?",
+            (downgrade_to, _now(), reason or "identity_review_revoked",
+             _now(), rid))
+        self.conn.execute(
+            "INSERT INTO identity_reviews VALUES (?,?,?,?,?,?,?)",
+            (_id("idr"), rid, res.get("identity_evidence_id"), actor,
+             "revoked", reason, _now()))
+        self.conn.commit()
+        self._audit(actor, "creator_identity_revoked", rid,
+                    {"downgrade_to": downgrade_to, "reason": reason})
+        refreshed = self._refresh_cross_validations_for_resource(rid, actor)
+        return {"resource_id": rid,
+                "creator_identity_status": downgrade_to,
+                "effective_identity_status": self.effective_identity_status(
+                    self.get_resource(rid)),
+                "refreshed_cross_validations": refreshed}
 
     # ---------- authorization ----------
     def _validate_evidence_binding(self, rid, grantor_type, grantor_label,
@@ -1280,7 +1569,13 @@ class Registry:
         return list(groups.values())
 
     def _pair_relationship(self, a, b):
-        """Classify one pair into exactly one S05-A.1 category."""
+        """Classify one pair into exactly one category.
+
+        S05-A.2: confirmed_distinct requires BOTH sides to have
+        effectively confirmed identity (valid bound identity
+        evidence).  claimed+claimed, claimed+confirmed and
+        unknown+claimed are unknown_identity (待核验) -- display
+        names alone never confirm distinctness."""
         if a.get("repost_of_resource_id") == b["id"] or \
                 b.get("repost_of_resource_id") == a["id"]:
             return "confirmed_same"
@@ -1303,27 +1598,30 @@ class Registry:
         creator_a = (a["creator_name"] or UNKNOWN).strip().lower()
         creator_b = (b["creator_name"] or UNKNOWN).strip().lower()
         if creator_a != UNKNOWN and creator_a == creator_b:
-            # Same creator name across platforms: one creator, never
-            # automatically two independent sources.  (Same display
-            # name may even be different people -- either way it is
-            # not confirmed distinct.)
+            # Same display name across platforms: one claimed/confirmed
+            # creator at most, never automatically two sources.
             return "same_creator"
-        if creator_a == UNKNOWN or creator_b == UNKNOWN or \
-                a.get("creator_identity_status") == "unknown" or \
-                b.get("creator_identity_status") == "unknown":
+        eff_a = self.effective_identity_status(a)
+        eff_b = self.effective_identity_status(b)
+        if eff_a != "confirmed" or eff_b != "confirmed":
+            return "unknown_identity"
+        if a.get("identity_evidence_id") and \
+                a["identity_evidence_id"] == b.get("identity_evidence_id"):
+            # Same identity evidence cannot prove two distinct people.
             return "unknown_identity"
         return "confirmed_distinct"
 
     def independent_source_analysis(self, resources):
-        """S05-A.1 independent-source statistics.
+        """Independent-source statistics (S05-A.2 claimed fix).
 
-        Categories: confirmed_distinct / confirmed_same /
-        unknown_identity / possible_repost / same_creator /
-        same_speaker.  Only groups with a known creator identity
-        count toward confirmed_independent_source_count; unknown
-        identity never counts as a confirmed independent source;
-        reposts of one original across platforms count once; the
-        same creator/speaker across platforms counts once."""
+        Only groups containing an effectively confirmed identity
+        (creator_identity_status=confirmed WITH valid bound identity
+        evidence) count toward confirmed_independent_source_count.
+        claimed groups are pending verification
+        (claimed_identity_group_count) and unknown groups stay
+        unknown; neither counts as confirmed.  Reposts of one
+        original across platforms count once; same creator/speaker
+        across platforms counts once."""
         resources = list(resources)
         by_id = {r["id"]: r for r in resources}
         pair_counts = {k: 0 for k in (
@@ -1334,39 +1632,82 @@ class Registry:
             for j in range(i + 1, len(resources)):
                 rel = self._pair_relationship(resources[i], resources[j])
                 pair_counts[rel] += 1
-                pairs.append({"resource_a": resources[i]["id"],
-                              "resource_b": resources[j]["id"],
-                              "relationship": rel})
+                pairs.append({
+                    "resource_a": resources[i]["id"],
+                    "resource_b": resources[j]["id"],
+                    "relationship": rel,
+                    "identity_status_a": self.effective_identity_status(
+                        resources[i]),
+                    "identity_status_b": self.effective_identity_status(
+                        resources[j])})
         groups = self._groups(resources, independent=True)
-        confirmed_groups, unknown_groups = 0, 0
+        confirmed_groups = claimed_groups = unknown_groups = 0
         group_detail = []
         for g in groups:
             members = [by_id[x] for x in g]
-            known_identity = any(
-                m["creator_name"] != UNKNOWN and
-                m.get("creator_identity_status") != "unknown"
-                for m in members)
-            if known_identity:
+            eff = [self.effective_identity_status(m) for m in members]
+            if "confirmed" in eff:
                 confirmed_groups += 1
                 classification = "confirmed_original_source"
+                group_identity = "confirmed"
+            elif "claimed" in eff:
+                claimed_groups += 1
+                classification = "claimed_identity_pending_verification_not_counted"
+                group_identity = "claimed"
             else:
                 unknown_groups += 1
                 classification = "unknown_identity_not_counted"
+                group_identity = "unknown"
             group_detail.append({"resource_ids": g,
-                                 "classification": classification})
+                                 "classification": classification,
+                                 "identity_status": group_identity})
+        pending = claimed_groups + unknown_groups
         return {
             "resource_count": len(resources),
             "group_count": len(groups),
             "confirmed_independent_source_count": confirmed_groups,
+            "claimed_identity_group_count": claimed_groups,
             "unknown_identity_group_count": unknown_groups,
+            "pending_identity_verification_group_count": pending,
+            "unconfirmed_identity_group_count": pending,
             "pair_relationship_counts": pair_counts,
             "pairs": pairs,
             "groups": group_detail,
-            "note": ("unknown identity is not a confirmed independent "
+            "note": ("only effectively confirmed identity (valid bound "
+                     "identity evidence) counts as a confirmed "
+                     "independent source; claimed is self-declared "
+                     "and pending verification, never confirmed; "
+                     "unknown identity is not a confirmed independent "
                      "source; reposts count as one original source; "
                      "same creator/speaker across platforms is not "
                      "automatically two independent sources"),
         }
+
+    @staticmethod
+    def _independence_label(analysis):
+        indep_count = analysis["confirmed_independent_source_count"]
+        pair_rels = {p["relationship"] for p in analysis["pairs"]}
+        if pair_rels & {"confirmed_same", "possible_repost"}:
+            return "repost_or_same_content_not_independent"
+        if "same_creator" in pair_rels and indep_count < 2:
+            return "same_creator_multi_platform_not_independent"
+        if "same_speaker" in pair_rels and indep_count < 2:
+            return "same_speaker_not_independent"
+        if indep_count >= 2:
+            return "independent_sources"
+        if analysis.get("claimed_identity_group_count"):
+            return ("claimed_identity_pending_verification_"
+                    "not_confirmed_independent")
+        return "unknown_identity_not_confirmed_independent"
+
+    @staticmethod
+    def _analysis_summary(analysis):
+        return {k: analysis[k] for k in (
+            "confirmed_independent_source_count",
+            "claimed_identity_group_count",
+            "unknown_identity_group_count",
+            "pending_identity_verification_group_count",
+            "pair_relationship_counts", "group_count")}
 
     def create_cross_validation(self, resource_ids, subject_type,
                                 subject_label, submitted_by, basis="",
@@ -1386,17 +1727,7 @@ class Registry:
         resources = [self.get_resource(r) for r in resource_ids]
         analysis = self.independent_source_analysis(resources)
         indep_count = analysis["confirmed_independent_source_count"]
-        pair_rels = {p["relationship"] for p in analysis["pairs"]}
-        if pair_rels & {"confirmed_same", "possible_repost"}:
-            independence = "repost_or_same_content_not_independent"
-        elif "same_creator" in pair_rels and indep_count < 2:
-            independence = "same_creator_multi_platform_not_independent"
-        elif "same_speaker" in pair_rels and indep_count < 2:
-            independence = "same_speaker_not_independent"
-        elif indep_count >= 2:
-            independence = "independent_sources"
-        else:
-            independence = "unknown_identity_not_confirmed_independent"
+        independence = self._independence_label(analysis)
         def known(field):
             return sorted({r[field] for r in resources
                            if r[field] != UNKNOWN})
@@ -1444,11 +1775,8 @@ class Registry:
              json.dumps(metadata_consistency, ensure_ascii=False),
              json.dumps(speech_consistency, ensure_ascii=False),
              "unverified", None, json.dumps([]),
-             json.dumps({k: analysis[k] for k in (
-                 "confirmed_independent_source_count",
-                 "unknown_identity_group_count",
-                 "pair_relationship_counts", "group_count")},
-                 ensure_ascii=False)))
+             json.dumps(self._analysis_summary(analysis),
+                        ensure_ascii=False)))
         item_by_resource = {it.get("resource_id"): it
                             for it in (items or [])}
         for r in resources:
@@ -1460,8 +1788,9 @@ class Registry:
                  it.get("original_source_ref")
                  or r.get("original_source_ref"),
                  it.get("independence_basis", ""),
-                 it.get("identity_status")
-                 or r.get("creator_identity_status") or "unknown",
+                 # Effective status only: a caller-supplied
+                 # "confirmed" item label cannot upgrade claimed.
+                 self.effective_identity_status(r),
                  1 if it.get("is_original") else 0,
                  it.get("repost_of_resource_id")
                  or r.get("repost_of_resource_id"), _now()))
@@ -1510,24 +1839,133 @@ class Registry:
             d = dict(r)
             d["result"] = json.loads(d["result"]) if d["result"] else {}
             d["evidence_ids"] = json.loads(d["evidence_ids"] or "[]")
+            for field in ("evidence_a_ids", "evidence_b_ids"):
+                d[field] = json.loads(d.get(field) or "[]")
+            d["evidence_binding"] = json.loads(
+                d["evidence_binding"]) if d.get("evidence_binding") else {}
             out.append(d)
         return out
+
+    def _validate_speech_evidence_side(self, side, resource, evidence_ids,
+                                       comparison_type):
+        """Validate ONE side's evidence.  Returns (reasons, snapshot).
+        Evidence must exist, belong to THIS side's resource, be
+        independently approved, match the comparison type, not be a
+        synthetic fixture, and (audio_feature) carry a real extractor
+        version.  The other side's evidence can never substitute."""
+        reasons, snapshot = [], []
+        if not evidence_ids:
+            return ([f"speech_comparison_evidence_missing_for_resource_"
+                     f"{side}:{resource['id']}_both_sides_required"], [])
+        allowed = SPEECH_EVIDENCE_KINDS[comparison_type]
+        for eid in evidence_ids:
+            row = self.conn.execute(
+                "SELECT * FROM evidence_files WHERE id=?",
+                (eid,)).fetchone()
+            if row is None:
+                reasons.append(
+                    f"speech_comparison_evidence_not_found_resource_"
+                    f"{side}:{eid}")
+                continue
+            ev = dict(row)
+            if ev["resource_id"] != resource["id"]:
+                reasons.append(
+                    f"speech_comparison_evidence_belongs_to_other_"
+                    f"resource_{side}:{eid}:evidence_resource="
+                    f"{ev['resource_id']}_expected={resource['id']}_"
+                    "other_side_evidence_cannot_substitute")
+                continue
+            if ev["review_status"] != "approved":
+                reasons.append(
+                    f"speech_comparison_evidence_not_approved_resource_"
+                    f"{side}:{eid}:{ev['review_status']}")
+            if ev["verification_method"] == "hash_only_claim":
+                reasons.append(
+                    f"speech_comparison_evidence_hash_only_resource_"
+                    f"{side}:{eid}")
+            if ev["kind"] not in allowed:
+                reasons.append(
+                    f"speech_comparison_evidence_type_mismatch_resource_"
+                    f"{side}:{eid}:kind={ev['kind']}_required_one_of="
+                    + ",".join(allowed))
+            if ev.get("data_origin") == "synthetic_fixture" or \
+                    "synthetic_fixture" in str(ev["kind"]):
+                reasons.append(
+                    f"synthetic_fixture_evidence_cannot_support_real_"
+                    f"speech_verification_resource_{side}:{eid}")
+            if comparison_type == "audio_feature" and \
+                    not ev.get("extractor_version"):
+                reasons.append(
+                    f"audio_feature_extractor_version_missing_resource_"
+                    f"{side}:{eid}_real_lawful_audio_feature_source_"
+                    "and_extractor_version_required")
+            snapshot.append({
+                "evidence_id": eid, "sha256": ev["sha256"],
+                "resource_id": ev["resource_id"], "kind": ev["kind"],
+                "source_url": ev.get("source_url")
+                    or resource["original_url"],
+                "content_version": ev.get("content_version")
+                    or ev["sha256"],
+                "data_origin": ev.get("data_origin")
+                    or "production_candidate",
+                "extractor_version": ev.get("extractor_version")})
+        return reasons, snapshot
+
+    def _validate_speech_comparison_binding(self, comp):
+        """Re-validate a stored comparison's per-side binding against
+        current evidence state (withdrawal/rejection invalidates)."""
+        if comp.get("status") == "invalidated":
+            return [f"speech_comparison_invalidated:{comp['id']}"]
+        if comp["data_origin"] != "production_candidate":
+            return ["speech_comparison_synthetic_fixture_not_real"]
+        try:
+            res_a = self.get_resource(comp["resource_a_id"])
+            res_b = self.get_resource(comp["resource_b_id"])
+        except ValueError:
+            return ["speech_comparison_resource_missing"]
+        if res_a["data_origin"] != "production_candidate" or \
+                res_b["data_origin"] != "production_candidate":
+            return ["speech_comparison_resource_synthetic_fixture_not_real"]
+        a_ids = comp.get("evidence_a_ids") or []
+        b_ids = comp.get("evidence_b_ids") or []
+        if not a_ids and not b_ids and comp.get("evidence_ids"):
+            # Legacy rows: split the flat list by owning resource;
+            # a one-sided legacy binding still fails below.
+            for eid in comp["evidence_ids"]:
+                row = self.conn.execute(
+                    "SELECT resource_id FROM evidence_files WHERE id=?",
+                    (eid,)).fetchone()
+                if row and row[0] == comp["resource_a_id"]:
+                    a_ids.append(eid)
+                elif row and row[0] == comp["resource_b_id"]:
+                    b_ids.append(eid)
+                else:
+                    return [f"speech_comparison_evidence_belongs_to_"
+                            f"other_resource:{eid}"]
+        reasons_a, _ = self._validate_speech_evidence_side(
+            "a", res_a, a_ids, comp["comparison_type"])
+        reasons_b, _ = self._validate_speech_evidence_side(
+            "b", res_b, b_ids, comp["comparison_type"])
+        return reasons_a + reasons_b
 
     def add_speech_comparison(self, cid, comparison_type, resource_a_id,
                               resource_b_id, submitted_by, left=None,
                               right=None, evidence_ids=None,
+                              evidence_a_ids=None, evidence_b_ids=None,
                               original_source_a=None,
                               original_source_b=None,
                               independence_basis="",
                               evidence_source="",
                               data_origin="production_candidate"):
-        """Bind one speech-level comparison to two specific resources
-        in this cross-validation, their original sources, the
-        independence basis, and approved evidence.  The automatic
-        judgement (similarity/confidence/method version) is stored
-        with its evidence source; it never confirms anything alone.
-        Hand-constructed test audio/text must use
-        data_origin='synthetic_fixture' and never counts as real."""
+        """Bind one speech comparison to resource_a AND resource_b,
+        each with its OWN approved evidence of the matching type
+        (S05-A.2).  A real (production_candidate) comparison missing
+        either side, using the other side's / a third resource's
+        evidence, with mismatched type, synthetic-fixture evidence,
+        or audio features without extractor version is REJECTED.
+        Both sides valid -> stored pending_review.  Hand-constructed
+        test audio/text must use data_origin='synthetic_fixture',
+        is labelled, and never counts as real / speech_verified."""
         if comparison_type not in SPEECH_COMPARISON_TYPES:
             raise ValueError(
                 f"unknown_speech_comparison_type:{comparison_type}")
@@ -1547,32 +1985,99 @@ class Registry:
         if res_a["data_origin"] == "synthetic_fixture" or \
                 res_b["data_origin"] == "synthetic_fixture":
             data_origin = "synthetic_fixture"
+        a_ids = list(evidence_a_ids or [])
+        b_ids = list(evidence_b_ids or [])
+        legacy_reasons = []
+        for eid in list(evidence_ids or []):
+            row = self.conn.execute(
+                "SELECT resource_id FROM evidence_files WHERE id=?",
+                (eid,)).fetchone()
+            if row is None:
+                legacy_reasons.append(
+                    f"speech_comparison_evidence_not_found:{eid}")
+            elif row[0] == resource_a_id:
+                if eid not in a_ids:
+                    a_ids.append(eid)
+            elif row[0] == resource_b_id:
+                if eid not in b_ids:
+                    b_ids.append(eid)
+            else:
+                legacy_reasons.append(
+                    f"speech_comparison_evidence_belongs_to_other_"
+                    f"resource:{eid}:evidence_resource={row[0]}")
         result = run_speech_comparison(comparison_type, left, right)
-        evidence_ids = list(evidence_ids or [])
+        binding = {"comparison_type": comparison_type,
+                   "comparison_method_version": result.get("method"),
+                   "resource_a": {"resource_id": resource_a_id,
+                                  "evidence": []},
+                   "resource_b": {"resource_id": resource_b_id,
+                                  "evidence": []}}
+        if data_origin == "production_candidate":
+            reasons_a, snap_a = self._validate_speech_evidence_side(
+                "a", res_a, a_ids, comparison_type)
+            reasons_b, snap_b = self._validate_speech_evidence_side(
+                "b", res_b, b_ids, comparison_type)
+            reasons = legacy_reasons + reasons_a + reasons_b
+            if set(a_ids) & set(b_ids):
+                reasons.append(
+                    "speech_comparison_same_evidence_for_both_sides_"
+                    "rejected")
+            if reasons:
+                self._audit(submitted_by,
+                            "speech_comparison_rejected_evidence_binding",
+                            None, {"cross_validation_id": cid,
+                                   "comparison_type": comparison_type,
+                                   "resource_a_id": resource_a_id,
+                                   "resource_b_id": resource_b_id,
+                                   "reasons": reasons})
+                raise GateError(reasons)
+            binding["resource_a"]["evidence"] = snap_a
+            binding["resource_b"]["evidence"] = snap_b
+        else:
+            # Fixture comparisons: snapshot whatever was supplied,
+            # labelled synthetic; never real evidence.
+            for side, res, ids in (("resource_a", res_a, a_ids),
+                                   ("resource_b", res_b, b_ids)):
+                _, snap = self._validate_speech_evidence_side(
+                    side[-1], res, ids, comparison_type) if ids else ([], [])
+                binding[side]["evidence"] = snap
+        all_ids = a_ids + [e for e in b_ids if e not in a_ids]
         sid = _id("spc")
         self.conn.execute(
-            "INSERT INTO speech_comparisons VALUES "
-            "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO speech_comparisons(id,cross_validation_id,"
+            "comparison_type,resource_a_id,resource_b_id,"
+            "original_source_a,original_source_b,independence_basis,"
+            "evidence_ids,result,similarity,confidence,method,"
+            "evidence_source,data_origin,submitted_by,created_at,"
+            "evidence_a_ids,evidence_b_ids,evidence_binding,"
+            "method_version,status) VALUES ("
+            + ",".join("?"*22) + ")",
             (sid, cid, comparison_type, resource_a_id, resource_b_id,
              original_source_a or res_a.get("original_source_ref"),
              original_source_b or res_b.get("original_source_ref"),
-             independence_basis, json.dumps(evidence_ids),
+             independence_basis, json.dumps(all_ids),
              json.dumps(result, ensure_ascii=False),
              result.get("similarity"), result.get("confidence"),
              result.get("method"), evidence_source, data_origin,
-             submitted_by, _now()))
+             submitted_by, _now(), json.dumps(a_ids), json.dumps(b_ids),
+             json.dumps(binding, ensure_ascii=False),
+             result.get("method"), "pending_review"))
         self.conn.commit()
         self._refresh_speech_consistency(cid)
         self._audit(submitted_by, "speech_comparison_added", None,
                     {"cross_validation_id": cid, "comparison_id": sid,
                      "comparison_type": comparison_type,
                      "confidence": result.get("confidence"),
-                     "data_origin": data_origin})
+                     "data_origin": data_origin,
+                     "evidence_a_ids": a_ids, "evidence_b_ids": b_ids})
         return {"id": sid, "comparison_type": comparison_type,
                 "resource_a_id": resource_a_id,
                 "resource_b_id": resource_b_id, "result": result,
                 "confidence": result.get("confidence"),
-                "evidence_ids": evidence_ids,
+                "evidence_ids": all_ids, "evidence_a_ids": a_ids,
+                "evidence_b_ids": b_ids, "evidence_binding": binding,
+                "method_version": result.get("method"),
+                "status": "pending_review",
                 "evidence_source": evidence_source,
                 "data_origin": data_origin}
 
@@ -1580,7 +2085,8 @@ class Registry:
         comps = self.speech_comparisons(cid)
         real = [c for c in comps
                 if c["data_origin"] == "production_candidate"
-                and c["result"].get("status") == "compared"]
+                and c["result"].get("status") == "compared"
+                and not self._validate_speech_comparison_binding(c)]
         fixture = [c for c in comps
                    if c["data_origin"] == "synthetic_fixture"]
         if real:
@@ -1598,6 +2104,12 @@ class Registry:
                        "resource_b_id": c["resource_b_id"],
                        "confidence": c["confidence"],
                        "method": c["method"],
+                       "method_version": c.get("method_version")
+                           or c["method"],
+                       "evidence_a_ids": c.get("evidence_a_ids") or [],
+                       "evidence_b_ids": c.get("evidence_b_ids") or [],
+                       "evidence_binding": c.get("evidence_binding") or {},
+                       "status": c.get("status") or "pending_review",
                        "evidence_source": c["evidence_source"],
                        "data_origin": c["data_origin"]}
                       for c in comps]}
@@ -1608,21 +2120,23 @@ class Registry:
         return speech
 
     def _speech_verified_blockers(self, xv):
-        """Reasons speech_verified cannot be concluded.  Requires:
-        >=2 confirmed independent original sources, no metadata
-        conflicts, at least one real (non-fixture) speech comparison
-        between resources from distinct original sources with an
-        independence basis, approved evidence bound to the compared
-        resources, and a minimum automatic-judgement confidence.
-        Human review is enforced by the caller."""
+        """Reasons speech_verified cannot be concluded, recomputed
+        from CURRENT identity/evidence state.  Requires >=2
+        effectively confirmed independent original sources, no
+        conflicts, and at least one real comparison whose BOTH
+        sides currently have valid approved matching evidence,
+        distinct original sources, independence basis and
+        confidence >= 0.6.  One-sided evidence never qualifies."""
         reasons = []
         if xv["conflicts"]:
             reasons.append("unresolved_conflicts_keep_unknown_pending_review:"
                            + ";".join(xv["conflicts"]))
-        if xv["independent_source_count"] < 2:
-            reasons.append("fewer_than_2_confirmed_independent_original_sources")
-        resources = {r["id"]: r for r in
-                     (self.get_resource(x) for x in xv["resource_ids"])}
+        resources = [self.get_resource(x) for x in xv["resource_ids"]]
+        analysis = self.independent_source_analysis(resources)
+        if analysis["confirmed_independent_source_count"] < 2:
+            reasons.append(
+                "fewer_than_2_confirmed_independent_original_sources_"
+                "claimed_or_unknown_identity_not_counted")
         items = {it["resource_id"]: it for it in xv["items"]}
         qualifying = []
         for c in xv["speech_comparisons"]:
@@ -1645,27 +2159,151 @@ class Registry:
                     "independence_basis")
             if not basis or basis == UNKNOWN:
                 continue
-            if resources[c["resource_a_id"]]["data_origin"] != \
-                    "production_candidate" or \
-                    resources[c["resource_b_id"]]["data_origin"] != \
-                    "production_candidate":
-                continue
-            ev_ok = False
-            for eid in c["evidence_ids"]:
-                row = self.conn.execute(
-                    "SELECT resource_id,review_status FROM evidence_files "
-                    "WHERE id=?", (eid,)).fetchone()
-                if row and row[1] == "approved" and row[0] in (
-                        c["resource_a_id"], c["resource_b_id"]):
-                    ev_ok = True
-            if not ev_ok:
+            if self._validate_speech_comparison_binding(c):
                 continue
             qualifying.append(c)
         if not qualifying:
             reasons.append(
-                "no_qualifying_real_speech_evidence_only_"
-                "metadata_consistent_possible")
+                "no_qualifying_real_speech_evidence_both_sides_"
+                "required_only_metadata_consistent_possible")
         return reasons, qualifying
+
+    def _refresh_cross_validation(self, cid, actor="system"):
+        """Recompute source analysis + speech consistency from current
+        state; downgrade a confirmed conclusion that no longer holds
+        (identity/evidence revocation) to unknown/pending_review."""
+        row = self.conn.execute(
+            "SELECT * FROM cross_validations WHERE id=?",
+            (cid,)).fetchone()
+        if row is None:
+            return None
+        xv = self.get_cross_validation(cid)
+        resources = [self.get_resource(x) for x in xv["resource_ids"]]
+        analysis = self.independent_source_analysis(resources)
+        indep = analysis["confirmed_independent_source_count"]
+        independence = self._independence_label(analysis)
+        conclusion = xv["conclusion"]
+        status = xv["status"]
+        level = xv["verification_level"]
+        confidence = xv["confidence"]
+        downgraded = False
+        if conclusion == "speech_verified":
+            blockers, _ = self._speech_verified_blockers(xv)
+            if blockers:
+                conclusion, status, level, confidence = \
+                    UNKNOWN, "pending_review", "unverified", None
+                downgraded = True
+        elif conclusion == "metadata_consistent":
+            if indep < 2 or xv["conflicts"]:
+                conclusion, status, level, confidence = \
+                    UNKNOWN, "pending_review", "unverified", None
+                downgraded = True
+        self.conn.execute(
+            "UPDATE cross_validations SET independence=?,"
+            "independent_source_count=?,source_analysis=?,conclusion=?,"
+            "status=?,verification_level=?,confidence=? WHERE id=?",
+            (independence, indep,
+             json.dumps(self._analysis_summary(analysis),
+                        ensure_ascii=False),
+             conclusion, status, level, confidence, cid))
+        self.conn.commit()
+        self._refresh_speech_consistency(cid)
+        if downgraded:
+            self._audit(actor, "cross_validation_conclusion_downgraded",
+                        None, {"cross_validation_id": cid,
+                               "independent_source_count": indep,
+                               "independence": independence})
+        return {"id": cid, "independence": independence,
+                "independent_source_count": indep,
+                "conclusion": conclusion, "status": status,
+                "verification_level": level, "downgraded": downgraded,
+                "source_analysis": analysis}
+
+    def _refresh_cross_validations_for_resource(self, rid, actor="system"):
+        out = []
+        for row in self.conn.execute(
+                "SELECT id,resource_ids FROM cross_validations"):
+            try:
+                ids = json.loads(row[1] or "[]")
+            except Exception:
+                ids = []
+            if rid in ids:
+                out.append(self._refresh_cross_validation(row[0], actor))
+        return out
+
+    def _on_evidence_invalidated(self, evidence_id, actor, reason):
+        """Cascade: identity evidence -> identity downgrade; speech
+        evidence -> comparison invalidation; authorization evidence
+        -> gate downgrade; then refresh dependent cross-validations."""
+        ev_row = self.conn.execute(
+            "SELECT * FROM evidence_files WHERE id=?",
+            (evidence_id,)).fetchone()
+        if ev_row is None:
+            return
+        ev = dict(ev_row)
+        rid = ev["resource_id"]
+        # Identity dependent on this evidence.
+        res = self.get_resource(rid)
+        if res.get("identity_evidence_id") == evidence_id and \
+                res.get("creator_identity_status") == "confirmed":
+            downgrade = ("claimed" if res["creator_name"]
+                         and res["creator_name"] != UNKNOWN else "unknown")
+            self.conn.execute(
+                "UPDATE resources SET creator_identity_status=?,"
+                "identity_revoked_at=?,identity_revocation_reason=?,"
+                "updated_at=? WHERE id=?",
+                (downgrade, _now(), reason, _now(), rid))
+            self.conn.execute(
+                "INSERT INTO identity_reviews VALUES (?,?,?,?,?,?,?)",
+                (_id("idr"), rid, evidence_id, actor, "revoked",
+                 reason, _now()))
+            self.conn.commit()
+            self._audit(actor, "creator_identity_downgraded_evidence_"
+                        "invalidated", rid,
+                        {"evidence_id": evidence_id,
+                         "downgrade_to": downgrade, "reason": reason})
+        # Speech comparisons using this evidence on either side.
+        affected_xvals = set()
+        for comp in self.conn.execute(
+                "SELECT * FROM speech_comparisons").fetchall():
+            comp = dict(comp)
+            ids = set()
+            for field in ("evidence_ids", "evidence_a_ids",
+                          "evidence_b_ids"):
+                try:
+                    ids |= set(json.loads(comp.get(field) or "[]"))
+                except Exception:
+                    pass
+            if evidence_id in ids and \
+                    comp.get("status") != "invalidated":
+                self.conn.execute(
+                    "UPDATE speech_comparisons SET status='invalidated',"
+                    "invalidated_at=?,invalidation_reason=? WHERE id=?",
+                    (_now(), reason, comp["id"]))
+                affected_xvals.add(comp["cross_validation_id"])
+                self._audit(actor, "speech_comparison_invalidated_"
+                            "evidence_withdrawn", None,
+                            {"comparison_id": comp["id"],
+                             "evidence_id": evidence_id,
+                             "reason": reason})
+        self.conn.commit()
+        # Authorization bound to this evidence: gate downgrade to A.
+        if self.conn.execute(
+                "SELECT COUNT(*) FROM authorizations WHERE evidence_id=?",
+                (evidence_id,)).fetchone()[0]:
+            self.conn.execute(
+                "UPDATE resources SET gate_state='A',"
+                "authorization_status='withdrawn',"
+                "verification_status='unverified',updated_at=? "
+                "WHERE id=? AND gate_state!='A'", (_now(), rid))
+            self.conn.commit()
+            self._audit(actor, "gate_downgraded_evidence_invalidated",
+                        rid, {"evidence_id": evidence_id,
+                              "reason": reason})
+        for cid in affected_xvals:
+            self._refresh_cross_validation(cid, actor)
+        self._refresh_cross_validations_for_resource(rid, actor)
+
 
     def review_cross_validation(self, cid, reviewer, decision, basis=""):
         row = self.conn.execute(
@@ -1675,6 +2313,12 @@ class Registry:
         row = dict(row)
         if reviewer == row["submitted_by"]:
             raise GateError(["self_review_forbidden_independent_reviewer_required"])
+        # Recompute from current identity/evidence state: a stale
+        # stored count (e.g. identity since revoked) never confirms.
+        self._refresh_cross_validation(cid, reviewer)
+        row = dict(self.conn.execute(
+            "SELECT * FROM cross_validations WHERE id=?",
+            (cid,)).fetchone())
         xv = self.get_cross_validation(cid)
         conflicts = xv["conflicts"]
         confidence = None
@@ -1691,7 +2335,8 @@ class Registry:
             if row["independent_source_count"] < 2:
                 raise GateError(["repost_or_same_creator_cannot_confirm_as_"
                                  "multi_source_corroboration_"
-                                 "unknown_identity_not_counted"])
+                                 "unknown_identity_not_counted_"
+                                 "claimed_identity_not_confirmed"])
             blockers, qualifying = self._speech_verified_blockers(xv)
             if not blockers:
                 conclusion = "speech_verified"
@@ -1701,6 +2346,11 @@ class Registry:
                     {"comparison_id": c["id"], "type": c["comparison_type"],
                      "method": c["method"], "confidence": c["confidence"],
                      "evidence_ids": c["evidence_ids"],
+                     "evidence_a_ids": c.get("evidence_a_ids") or [],
+                     "evidence_b_ids": c.get("evidence_b_ids") or [],
+                     "evidence_binding": c.get("evidence_binding") or {},
+                     "method_version": c.get("method_version")
+                         or c["method"],
                      "evidence_source": c["evidence_source"]}
                     for c in qualifying]
             else:
@@ -1724,6 +2374,10 @@ class Registry:
                 {"comparison_id": c["id"], "type": c["comparison_type"],
                  "method": c["method"], "confidence": c["confidence"],
                  "evidence_ids": c["evidence_ids"],
+                 "evidence_a_ids": c.get("evidence_a_ids") or [],
+                 "evidence_b_ids": c.get("evidence_b_ids") or [],
+                 "evidence_binding": c.get("evidence_binding") or {},
+                 "method_version": c.get("method_version") or c["method"],
                  "evidence_source": c["evidence_source"]}
                 for c in qualifying]
         elif decision == "conflict_unresolved":
@@ -1774,11 +2428,7 @@ class Registry:
                 entry.pop("_resources"))
             entry["independent_sources"] = \
                 analysis["confirmed_independent_source_count"]
-            entry["source_analysis"] = {
-                k: analysis[k] for k in (
-                    "confirmed_independent_source_count",
-                    "unknown_identity_group_count",
-                    "pair_relationship_counts", "group_count")}
+            entry["source_analysis"] = self._analysis_summary(analysis)
         jx = [r for r in resources if r["candidate_province"] == "江西省"]
         jx_analysis = self.independent_source_analysis(jx)
         return {"by_candidate_dialect_point": points,
@@ -1787,11 +2437,8 @@ class Registry:
                     "candidate_links": len(jx),
                     "independent_sources":
                         jx_analysis["confirmed_independent_source_count"],
-                    "source_analysis": {
-                        k: jx_analysis[k] for k in (
-                            "confirmed_independent_source_count",
-                            "unknown_identity_group_count",
-                            "pair_relationship_counts", "group_count")},
+                    "source_analysis": self._analysis_summary(
+                        jx_analysis),
                     "authorized": sum(1 for r in jx if r["gate_state"] in "BCD"),
                     "verified": sum(1 for r in jx if r["gate_state"] in "CD"
                                     and r["authenticity_status"]=="verified_real"),
@@ -1852,12 +2499,10 @@ class Registry:
                 self._production_resources()
             )["confirmed_independent_source_count"],
             "independent_source_analysis": {
-                k: self.independent_source_analysis(
-                    self._production_resources())[k]
-                for k in ("confirmed_independent_source_count",
-                          "unknown_identity_group_count",
-                          "pair_relationship_counts", "group_count",
-                          "resource_count")},
+                **self._analysis_summary(self.independent_source_analysis(
+                    self._production_resources())),
+                "resource_count": len(self._production_resources())},
+            "reviewer_identity_limitation": REVIEWER_IDENTITY_LIMITATION,
             "dialect_point_stats": self.dialect_point_stats(),
             "synthetic_fixture_resources_excluded": count(
                 "SELECT COUNT(*) FROM resources "

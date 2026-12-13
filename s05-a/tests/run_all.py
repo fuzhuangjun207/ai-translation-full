@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S05-A / S05-A.1 test runner (V2.4 binding mechanism): strict git-HEAD SHA binding + consistent
+"""S05-A / S05-A.1 / S05-A.2 test runner (V2.4 binding mechanism): strict git-HEAD SHA binding + consistent
 final-report persistence.
 
 V2.4 fixes (V2.3 mechanisms retained):
@@ -47,6 +47,8 @@ SUITES = [
      "test_results_v24_regression.json"),
     ("s05a1_remediation", "test_s05a1_remediation.py",
      "test_results_s05a1_remediation.json"),
+    ("s05a2_remediation", "test_s05a2_remediation.py",
+     "test_results_s05a2_remediation.json"),
 ]
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 

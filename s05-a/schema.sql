@@ -29,7 +29,10 @@ CREATE TABLE IF NOT EXISTS resources(
  dedup_fingerprint TEXT, file_sha256 TEXT, legal_acquisition_basis TEXT,
  access_method TEXT, submitted_by TEXT, created_at TEXT, updated_at TEXT,
  creator_identity_status TEXT DEFAULT 'unknown', original_source_ref TEXT,
- repost_of_resource_id TEXT, identity_basis TEXT);
+ repost_of_resource_id TEXT, identity_basis TEXT,
+ identity_evidence_id TEXT, identity_reviewer TEXT,
+ identity_reviewed_at TEXT, identity_revoked_at TEXT,
+ identity_revocation_reason TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_res_norm_url ON resources(normalized_url);
 CREATE TABLE IF NOT EXISTS resource_speakers(
  id TEXT PRIMARY KEY, resource_id TEXT, speaker_label TEXT,
@@ -45,7 +48,10 @@ CREATE TABLE IF NOT EXISTS evidence_files(
  size_bytes INTEGER, storage_ref TEXT, submitted_by TEXT,
  verification_method TEXT, review_status TEXT, reviewer TEXT,
  created_at TEXT, reviewed_at TEXT, review_note TEXT,
- grantor_type TEXT, grantor_label TEXT, covered_scopes TEXT);
+ grantor_type TEXT, grantor_label TEXT, covered_scopes TEXT,
+ source_url TEXT, content_version TEXT,
+ data_origin TEXT DEFAULT 'production_candidate',
+ extractor_version TEXT);
 CREATE TABLE IF NOT EXISTS reviews(
  id TEXT PRIMARY KEY, resource_id TEXT, review_type TEXT, reviewer TEXT,
  decision TEXT, note TEXT, created_at TEXT);
@@ -88,7 +94,13 @@ CREATE TABLE IF NOT EXISTS speech_comparisons(
  original_source_b TEXT, independence_basis TEXT, evidence_ids TEXT,
  result TEXT, similarity REAL, confidence REAL, method TEXT,
  evidence_source TEXT, data_origin TEXT, submitted_by TEXT,
- created_at TEXT);
+ created_at TEXT, evidence_a_ids TEXT, evidence_b_ids TEXT,
+ evidence_binding TEXT, method_version TEXT,
+ status TEXT DEFAULT 'pending_review', invalidated_at TEXT,
+ invalidation_reason TEXT);
+CREATE TABLE IF NOT EXISTS identity_reviews(
+ id TEXT PRIMARY KEY, resource_id TEXT, evidence_id TEXT,
+ reviewer TEXT, decision TEXT, note TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS audit_log(
  seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, actor TEXT, action TEXT,
  resource_id TEXT, detail TEXT, prev_hash TEXT, entry_hash TEXT);

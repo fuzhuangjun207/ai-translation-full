@@ -56,11 +56,14 @@ def main():
         xv = reg.create_cross_validation([ids["repost_a"], ids["repost_b"]],
             "content", "南昌方言故事", "registrar", "fixture")
         assert xv["independence"] == "repost_or_same_content_not_independent"
-        assert xv["independent_source_count"] == 1
+        # S05-A.2: claimed creators are pending verification, so the
+        # single repost group is 0 *confirmed* independent sources.
+        assert xv["independent_source_count"] == 0
+        assert xv["source_analysis"]["claimed_identity_group_count"] == 1
         expect_raises(lambda: reg.review_cross_validation(
             xv["id"], "reviewer1", "confirm_consistent"),
             "cannot_confirm_as_multi_source")
-        return "repost across platforms = 1 independent source"
+        return "repost claimed = 1 group, 0 confirmed sources"
     check("04_cross_platform_repost_one_independent_source", t04)
 
     def t05():
@@ -72,6 +75,17 @@ def main():
             channel_id="universities_research", title="吉安语音调查乙",
             creator_name="某大学", candidate_province="江西省",
             candidate_dialect_point="吉安候选点")
+        # S05-A.2: claimed display names alone are not confirmed
+        # independent sources; confirm both identities with bound
+        # identity-evidence records first.
+        xv_claimed = reg.create_cross_validation([a["id"], b["id"]],
+            "dialect_point", "吉安候选点", "registrar")
+        assert xv_claimed["independent_source_count"] == 0
+        for rid in (a["id"], b["id"]):
+            ev = reg.submit_evidence(rid, "creator_identity",
+                "registrar", data=f"identity-{rid}".encode())
+            reg.review_evidence(ev["id"], "reviewer1", "approved")
+            reg.confirm_creator_identity(rid, ev["id"], "reviewer2")
         xv = reg.create_cross_validation([a["id"], b["id"]],
             "dialect_point", "吉安候选点", "registrar")
         assert xv["independence"] == "independent_sources"

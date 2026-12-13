@@ -298,11 +298,13 @@ def main():
                                           "registrar")
         assert xv["source_analysis"]["pair_relationship_counts"][
             "same_creator"] == 1
-        assert xv["independent_source_count"] == 1, xv
+        # S05-A.2: claimed same-name = 1 claimed group, 0 confirmed.
+        assert xv["independent_source_count"] == 0, xv
+        assert xv["source_analysis"]["claimed_identity_group_count"] == 1
         expect_raises(lambda: reg2.review_cross_validation(
             xv["id"], "reviewer1", "confirm_consistent"),
             "cannot_confirm_as_multi_source")
-        return "same-name creator cross-platform = 1 source, not 2"
+        return "same-name claimed creator = 1 claimed group, 0 confirmed"
     check("12_same_name_creator_not_two_sources", t12)
 
     def t13():
@@ -319,8 +321,9 @@ def main():
                                           "registrar")
         assert xv["source_analysis"]["pair_relationship_counts"][
             "same_speaker"] == 1
-        assert xv["independent_source_count"] == 1, xv
-        return "same speaker cross-platform = 1 source"
+        # S05-A.2: claimed creators -> 0 confirmed sources.
+        assert xv["independent_source_count"] == 0, xv
+        return "same speaker claimed = 1 group, 0 confirmed"
     check("13_same_speaker_not_two_sources", t13)
 
     def t14():
@@ -333,10 +336,12 @@ def main():
                 original_source_ref="original-source-1"))
         xv = reg2.create_cross_validation(ids, "content", "同一搬运视频",
                                           "registrar")
-        assert xv["independent_source_count"] == 1, xv
+        # S05-A.2: claimed reposters -> 1 group, 0 confirmed.
+        assert xv["independent_source_count"] == 0, xv
+        assert xv["source_analysis"]["group_count"] == 1
         counts = xv["source_analysis"]["pair_relationship_counts"]
         assert counts["confirmed_same"] == 3, counts
-        # Distinct known creators, distinct titles = confirmed distinct.
+        # Distinct claimed creators are NOT confirmed distinct.
         c = prod_resource(reg2, "独立作品甲", creator="独立甲",
                           channel="local_broadcast_tv")
         d = prod_resource(reg2, "独立作品乙", creator="独立乙",
@@ -344,27 +349,47 @@ def main():
         xv2 = reg2.create_cross_validation([c, d], "dialect_point", "点",
                                            "registrar")
         assert xv2["source_analysis"]["pair_relationship_counts"][
+            "unknown_identity"] == 1
+        assert xv2["independent_source_count"] == 0
+        # After bound identity-evidence confirmation: distinct = 2.
+        for rid in (c, d):
+            ev = reg2.submit_evidence(rid, "creator_identity",
+                "registrar", data=f"identity-{rid}".encode())
+            reg2.review_evidence(ev["id"], "reviewer1", "approved")
+            reg2.confirm_creator_identity(rid, ev["id"], "reviewer2")
+        xv3 = reg2.create_cross_validation([c, d], "dialect_point", "点",
+                                           "registrar")
+        assert xv3["source_analysis"]["pair_relationship_counts"][
             "confirmed_distinct"] == 1
-        assert xv2["independent_source_count"] == 2
-        return "repost multi-platform = 1 original; distinct = 2"
+        assert xv3["independent_source_count"] == 2
+        return "repost claimed=0 confirmed; claimed distinct!=confirmed"
     check("14_repost_one_original_and_confirmed_distinct", t14)
 
     # ---- 3. metadata vs speech cross-validation ----
     def two_sources(reg2, origin_a="origin-a", origin_b="origin-b"):
+        # S05-A.2: register claimed, then confirm identity with a
+        # real bound identity-evidence record (string basis alone
+        # no longer confirms).
         a = prod_resource(reg2, uniq("来源甲"), creator="来源甲台",
                           channel="local_broadcast_tv",
                           candidate_province="江西省",
                           candidate_dialect_point="吉安候选点",
                           original_source_ref=origin_a,
-                          creator_identity_status="confirmed",
-                          identity_basis="fixture identity basis")
+                          identity_basis="fixture identity basis note")
         b = prod_resource(reg2, uniq("来源乙"), creator="来源乙大学",
                           channel="universities_research",
                           candidate_province="江西省",
                           candidate_dialect_point="吉安候选点",
                           original_source_ref=origin_b,
-                          creator_identity_status="confirmed",
-                          identity_basis="fixture identity basis")
+                          identity_basis="fixture identity basis note")
+        for rid in (a, b):
+            ev = reg2.submit_evidence(rid, "creator_identity",
+                "registrar", data=f"identity-{rid}".encode(),
+                source_url="https://example.org/identity-fixture",
+                content_version="fixture-v1")
+            reg2.review_evidence(ev["id"], "reviewer1", "approved")
+            reg2.confirm_creator_identity(rid, ev["id"], "reviewer2",
+                                          "fixture identity basis")
         return a, b
 
     def t15():
@@ -447,14 +472,23 @@ def main():
                     "independence_basis": "separate broadcaster archive"},
                    {"resource_id": b, "original_source_ref": "origin-b",
                     "independence_basis": "separate university survey"}])
-        ev = reg2.submit_evidence(a, "speech_transcript", "registrar",
-                                  data=b"fixture transcript bytes")
-        reg2.review_evidence(ev["id"], "reviewer1", "approved")
+        # S05-A.2: BOTH sides need their own approved transcript
+        # evidence; A-side evidence alone no longer qualifies.
+        ev_a = reg2.submit_evidence(a, "speech_transcript", "registrar",
+                                  data=b"fixture transcript bytes A",
+                                  source_url="https://example.org/a",
+                                  content_version="v1")
+        reg2.review_evidence(ev_a["id"], "reviewer1", "approved")
+        ev_b = reg2.submit_evidence(b, "speech_transcript", "registrar",
+                                  data=b"fixture transcript bytes B",
+                                  source_url="https://example.org/b",
+                                  content_version="v1")
+        reg2.review_evidence(ev_b["id"], "reviewer1", "approved")
         comp = reg2.add_speech_comparison(
             xv["id"], "transcript", a, b, "registrar",
             left="吉安方言转写示例文本内容一致",
             right="吉安方言转写示例文本内容一致",
-            evidence_ids=[ev["id"]],
+            evidence_a_ids=[ev_a["id"]], evidence_b_ids=[ev_b["id"]],
             original_source_a="origin-a", original_source_b="origin-b",
             independence_basis="separate archives, separate speakers",
             evidence_source="approved transcript evidence")
@@ -475,12 +509,25 @@ def main():
         a, b = two_sources(reg2)
         xv = reg2.create_cross_validation([a, b], "dialect_point",
                                           "吉安候选点", "registrar")
-        # Low similarity + no approved evidence + no independence
-        # basis: cannot speech-verify.
+        # S05-A.2: no per-side evidence -> comparison rejected.
+        expect_raises(lambda: reg2.add_speech_comparison(
+            xv["id"], "transcript", a, b, "registrar",
+            left="完全不同的甲文本内容", right="毫无关系的乙文字",
+            evidence_source="unapproved claim"),
+            "speech_comparison_evidence_missing_for_resource_a")
+        # Low similarity + no independence basis (both-side evidence
+        # present): still cannot speech-verify.
+        ev_ids = {}
+        for rid in (a, b):
+            ev = reg2.submit_evidence(rid, "speech_transcript",
+                "registrar", data=f"transcript-{rid}".encode())
+            reg2.review_evidence(ev["id"], "reviewer1", "approved")
+            ev_ids[rid] = ev["id"]
         reg2.add_speech_comparison(
             xv["id"], "transcript", a, b, "registrar",
             left="完全不同的甲文本内容", right="毫无关系的乙文字",
-            evidence_source="unapproved claim")
+            evidence_a_ids=[ev_ids[a]], evidence_b_ids=[ev_ids[b]],
+            evidence_source="approved but low similarity")
         expect_raises(lambda: reg2.review_cross_validation(
             xv["id"], "reviewer1", "confirm_speech_verified"),
             "only_metadata_consistent_possible")

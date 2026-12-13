@@ -18,3 +18,5 @@
 
 ## S05-A.1 整改（语音交叉验证 / 独立来源分类）
 详见 `08_S05A1_REMEDIATION.md`：元数据一致（metadata_consistent）与语音一致（speech_verified）严格区分，无真实语音对照（转写/词汇/声母韵母声调/版本化音频特征接口）+独立审核不得确认真实方言一致；独立来源分类 confirmed_distinct/confirmed_same/unknown_identity/possible_repost/same_creator/same_speaker，未知身份不计确认独立来源，搬运多平台计一原始来源，同创作者跨平台不自动计二。
+
+S05-A.2 修订（见 `09_S05A2_REMEDIATION.md`）：`claimed`（仅自声明）不计已确认独立来源，`claimed+claimed` / `claimed+confirmed` / `unknown+claimed` 不得判 `confirmed_distinct`；只有绑定真实身份核验证据的 `confirmed` 才计已确认，身份撤销后统计与结论降级。语音比对须 A/B 双方各自已批准匹配证据，缺一侧拒绝 `speech_verified`，证据撤回后结论降级。
