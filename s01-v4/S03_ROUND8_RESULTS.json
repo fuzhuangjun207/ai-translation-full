@@ -1,0 +1,163 @@
+{
+  "baseline": "dab7d34",
+  "branch": "s03-final-fix",
+  "browser": [
+    {
+      "name": "chromium history-before",
+      "status": "PASS",
+      "detail": "history=null"
+    },
+    {
+      "name": "chromium mock-translate",
+      "status": "PASS",
+      "detail": "Mock google/mymemory"
+    },
+    {
+      "name": "chromium history-saved-poll",
+      "status": "PASS",
+      "detail": "savedAfterMs=3949 hist=[{\"id\":1,\"sourceText\":\"hello world\",\"translatedText\":\"你好世界\",\"fromLang\":\"en\",\"toLang\":\"zh\",\"kind\":\"text\",\"favorite\":false,\"createdAt\":\"2026-12-13T18:58:54.457Z\"}"
+    },
+    {
+      "name": "chromium history-after-reload",
+      "status": "PASS",
+      "detail": "[{\"id\":1,\"sourceText\":\"hello world\",\"translatedText\":\"你好世界\",\"fromLang\":\"en\",\"toLang\":\"zh\",\"kind\":\"text\",\"favorite\":false,\"createdAt\":\"2026-12-13T18:58:54.457Z\"}"
+    },
+    {
+      "name": "chromium history-page",
+      "status": "PASS",
+      "detail": "共 1 条 hello=true"
+    },
+    {
+      "name": "chromium history-backfill",
+      "status": "PASS",
+      "detail": "clicked=hello world\n\n你好世界 textarea=\"hello world\" hasTrans=true"
+    },
+    {
+      "name": "chromium album-inputs",
+      "status": "PASS",
+      "detail": "[{\"i\":0,\"accept\":\"image/*\",\"visible\":false},{\"i\":1,\"accept\":\"image/*\",\"visible\":false},{\"i\":2,\"accept\":\"image/*\",\"visible\":false},{\"i\":3,\"accept\":\".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json\",\"visible\":false},{\"i\":4,\"accept\":\"image/*\",\"visible\":false},{\"i\":5,\"accept\":\".srt,.vtt,.txt\",\"visible\":false}]"
+    },
+    {
+      "name": "chromium album-preview1",
+      "status": "PASS",
+      "detail": "before=[] after=[{\"src\":\"blob:http://127.0.0.1:45367/2732d014-116\",\"nw\":1000,\"nh\":1300,\"w\":441}] text=拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ 对准文字后拍照 📄 文字翻译 📸 识物翻译 拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  识别失败，请检查网络后重试。  重试 翻译 对话 拍照 我的 v83 · dev"
+    },
+    {
+      "name": "chromium album-cancel-clear",
+      "status": "PENDING",
+      "detail": "blobAfterCancel=[{\"src\":\"blob:http://127.0.0.1:45367/2732d014-116\",\"nw\":1000,\"nh\":1300,\"w\":441}] (setInputFiles([]) only clears input, page preview state may persist by design)"
+    },
+    {
+      "name": "chromium album-reselect",
+      "status": "PASS",
+      "detail": "after2=[{\"src\":\"blob:http://127.0.0.1:45367/b3dc8f51-7ac\",\"nw\":1000,\"nh\":1300,\"w\":441}] text=拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ 对准文字后拍照 📄 文字翻译 📸 识物翻译 拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  识别失败，请检查网络后重试。  重试 翻译 对话 拍照 我的 v83 · dev"
+    },
+    {
+      "name": "chromium album-invalid-type",
+      "status": "PASS",
+      "detail": "拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ 对准文字后拍照 📄 文字翻译 📸 识物翻译 拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  图片读取失败，请换一张试试  重试 翻译 对话 拍照 我的 v83 · dev未盖章 ☰ 更多"
+    },
+    {
+      "name": "chromium album-oversize",
+      "status": "PASS",
+      "detail": "拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ 对准文字后拍照 📄 文字翻译 📸 识物翻译 拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  图片读取失败，请换一张试试  重试 翻译 对话 拍照 我的 v83 · dev未盖章 ☰ 更多"
+    },
+    {
+      "name": "chromium pageerrors",
+      "status": "PASS",
+      "detail": "none"
+    },
+    {
+      "name": "webkit history-before",
+      "status": "PASS",
+      "detail": "history=null"
+    },
+    {
+      "name": "webkit mock-translate",
+      "status": "PASS",
+      "detail": "Mock google/mymemory"
+    },
+    {
+      "name": "webkit history-saved-poll",
+      "status": "PASS",
+      "detail": "savedAfterMs=3797 hist=[{\"id\":1,\"sourceText\":\"hello world\",\"translatedText\":\"你好世界\",\"fromLang\":\"en\",\"toLang\":\"zh\",\"kind\":\"text\",\"favorite\":false,\"createdAt\":\"2026-12-13T18:59:27.285Z\"}"
+    },
+    {
+      "name": "webkit history-after-reload",
+      "status": "PASS",
+      "detail": "[{\"id\":1,\"sourceText\":\"hello world\",\"translatedText\":\"你好世界\",\"fromLang\":\"en\",\"toLang\":\"zh\",\"kind\":\"text\",\"favorite\":false,\"createdAt\":\"2026-12-13T18:59:27.285Z\"}"
+    },
+    {
+      "name": "webkit history-page",
+      "status": "PASS",
+      "detail": "共 1 条 hello=true"
+    },
+    {
+      "name": "webkit history-backfill",
+      "status": "PASS",
+      "detail": "clicked=hello world\n\n你好世界 textarea=\"hello world\" hasTrans=true"
+    },
+    {
+      "name": "webkit album-inputs",
+      "status": "PASS",
+      "detail": "[{\"i\":0,\"accept\":\"image/*\",\"visible\":false},{\"i\":1,\"accept\":\"image/*\",\"visible\":false},{\"i\":2,\"accept\":\"image/*\",\"visible\":false},{\"i\":3,\"accept\":\".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json\",\"visible\":false},{\"i\":4,\"accept\":\"image/*\",\"visible\":false},{\"i\":5,\"accept\":\".srt,.vtt,.txt\",\"visible\":false}]"
+    },
+    {
+      "name": "webkit album-preview1",
+      "status": "PASS",
+      "detail": "before=[] after=[{\"src\":\"blob:http://127.0.0.1:45367/1e1f52cb-72b\",\"nw\":1000,\"nh\":1300,\"w\":453}] text=拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ OCR 识别中 📄 文字翻译 📸 识物翻译  正在识别图片中的全部文字并翻译…  拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜 翻译 对话 拍照 我的 v83 · dev未"
+    },
+    {
+      "name": "webkit album-cancel-clear",
+      "status": "PENDING",
+      "detail": "blobAfterCancel=[{\"src\":\"blob:http://127.0.0.1:45367/1e1f52cb-72b\",\"nw\":1000,\"nh\":1300,\"w\":453}] (setInputFiles([]) only clears input, page preview state may persist by design)"
+    },
+    {
+      "name": "webkit album-reselect",
+      "status": "PASS",
+      "detail": "after2=[{\"src\":\"blob:http://127.0.0.1:45367/92ff9a41-bde\",\"nw\":1000,\"nh\":1300,\"w\":453}] text=拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ OCR 识别中 📄 文字翻译 📸 识物翻译  正在识别图片中的全部文字并翻译…  拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜 翻译 对话 拍照 我的 v83 · dev未"
+    },
+    {
+      "name": "webkit album-invalid-type",
+      "status": "PASS",
+      "detail": "拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ OCR 识别中 📄 文字翻译 📸 识物翻译  正在识别图片中的全部文字并翻译…  拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  图片读取失败，请换一张试试  重试 翻译 对话 拍照 我的 v83 · dev未盖章☰ 更多"
+    },
+    {
+      "name": "webkit album-oversize",
+      "status": "PASS",
+      "detail": "拍照翻译  菜单、路牌、文件、截图 · 识别后逐段对照翻译  译为 中文▾ OCR 识别中 📄 文字翻译 📸 识物翻译  正在识别图片中的全部文字并翻译…  拍照翻译 打开相机 从相册导入 截图、照片 文档导入 TXT/MD/CSV 光线充足 文字占满画面 避免反光倾斜  图片读取失败，请换一张试试  重试 翻译 对话 拍照 我的 v83 · dev未盖章☰ 更多"
+    },
+    {
+      "name": "webkit pageerrors",
+      "status": "PASS",
+      "detail": "none"
+    }
+  ],
+  "counts": {
+    "PASS": 24,
+    "PENDING": 2
+  },
+  "dialect": {
+    "yushan": {
+      "entries": 90,
+      "diff": 64,
+      "same": 26,
+      "toExact": 90,
+      "backExact": 89
+    },
+    "henan": {
+      "entries": 118,
+      "diff": 74,
+      "same": 44,
+      "toExact": 118,
+      "backExact": 112,
+      "regions": 19,
+      "uniqueLexicons": 11
+    }
+  },
+  "pending": [
+    "album-cancel-system",
+    "iphone-real-device",
+    "henan-local-authenticity"
+  ]
+}
