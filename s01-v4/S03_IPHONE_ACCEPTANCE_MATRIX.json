@@ -1,0 +1,175 @@
+{
+  "baseline": {
+    "branch": "s03-final-fix",
+    "commit": "dab7d34a3cec0fe51dba75dd2ea2d0df993b8f2f",
+    "version": "v83",
+    "badge": "v83 · dab7d34"
+  },
+  "test_site": {
+    "url": "https://fuzhuangjun207.github.io/s03-iphone-test/",
+    "repo": "fuzhuangjun207/s03-iphone-test",
+    "repo_commit": "91d5fc5942e250b6df6221e3f389a8e579acbd17",
+    "home_http": 200,
+    "sw_version": "83"
+  },
+  "isolation": {
+    "gh_pages": "853ef7499a53b64f6c7134401d36a51ae410230e",
+    "production_version": "v76",
+    "deploy_candidate_v79": "7a9cf84b968229401a32782a6037f293607b25bf",
+    "note": "独立仓库/网址/浏览器存储;正式站未部署未修改"
+  },
+  "preconditions": [
+    "确认徽标v83·dab7d34再开始",
+    "记录机型/iOS/网络",
+    "截图不得露Key/口令",
+    "不重复Session/Encrypted与Gemini三图六次API",
+    "真实API项需自带免费Key否则如实标注通道"
+  ],
+  "items": [
+    {
+      "id": 1,
+      "name": "首页、导航和页面切换",
+      "steps": "冷打开停留10秒;依次点翻译/对话/拍照/我的再回翻译;更多打开关闭",
+      "expected": "首页正常无白屏/无限刷新;四页切换流畅;不能横滑不切边",
+      "observe": "徽标v83·dab7d34;标签铺满",
+      "failure_record": "截图含徽标+卡点+网络",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 2,
+      "name": "主题切换与刷新持久化",
+      "steps": "我的→设置→外观主题切深空黑;看AI助手面板;刷新;切回glacier刷新",
+      "expected": "全站同步深色无白底白字;刷新保持;切回恢复",
+      "observe": "切换立即生效;已打开面板同步",
+      "failure_record": "主页+AI面板截图+系统模式",
+      "needs_network": false,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 3,
+      "name": "普通文字翻译",
+      "steps": "自动检测→中文输入英文句;中文译英文;清空",
+      "expected": "简体译文自然;反向正确;清空旧译文消失",
+      "observe": "速度;简体",
+      "failure_record": "原文+译文截图+等待秒数",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 4,
+      "name": "语言选择与交换",
+      "steps": "目标选日语翻译;点交换;刷新;英文→中文再交换",
+      "expected": "日语正确;自动检测交换有结果/提示;刷新保留;互换更新",
+      "observe": "刷新前后语言栏",
+      "failure_record": "交换前后+刷新后截图",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 5,
+      "name": "翻译历史保存、刷新和恢复",
+      "steps": "翻译两句;我的→翻译历史;刷新重进;点一条回填",
+      "expected": "两条自动保存不重复;刷新仍在;可回填",
+      "observe": "条数内容对应",
+      "failure_record": "历史页+两句截图",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 6,
+      "name": "拍照识物完整链路",
+      "steps": "拍照→识物翻译拍无文字实物目标中文;同物再测",
+      "expected": "整体中文名称;无乱码/明显误判;两次一致;失败明确报错",
+      "observe": "通道/模型/耗时;授权弹窗时机",
+      "failure_record": "原图+结果+通道+耗时+网络",
+      "needs_network": true,
+      "needs_real_api": true,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 7,
+      "name": "拍照文字识别与翻译完整链路",
+      "steps": "拍照→文字翻译上传英文海报含底部小字目标中文",
+      "expected": "原文完整顺序对;逐段译文;无乱码重复凭空;失败可重试",
+      "observe": "耗时漏字通道",
+      "failure_record": "原图+结果圈漏错",
+      "needs_network": true,
+      "needs_real_api": true,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 8,
+      "name": "相册选图和图片预览",
+      "steps": "相册选图看预览;取消重选;拒绝权限再试(可选)",
+      "expected": "预览清晰不变形;可取消重选;拒绝有提示",
+      "observe": "预览一致按钮可点",
+      "failure_record": "预览截图+步骤",
+      "needs_network": false,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 9,
+      "name": "语音输入与语音播放",
+      "steps": "语音输入说中文;译文朗读;拒绝麦克风再试",
+      "expected": "识别简体并翻译;朗读有声自然;拒绝有提示",
+      "observe": "准确度语速",
+      "failure_record": "录屏或说了什么/识别成什么",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 10,
+      "name": "Key保存、刷新、解锁和粘贴",
+      "steps": "AI助手设置确认默认仅当前会话;粘贴Key保存测试连接;刷新;首页粘贴翻译",
+      "expected": "连接成功;同标签刷新可用;系统粘贴确认后填入自动翻译",
+      "observe": "通道显示;截图勿露Key",
+      "failure_record": "错误提示截图遮Key",
+      "needs_network": true,
+      "needs_real_api": true,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 11,
+      "name": "PWA添加主屏幕、刷新和缓存",
+      "steps": "分享→添加到主屏幕打开;刷新两次;杀后台重开;飞行模式重开再恢复",
+      "expected": "主屏正常v83;不白屏不无限刷新;离线开壳明确报错;恢复正常",
+      "observe": "图标名称离线文案",
+      "failure_record": "主屏页+离线页截图",
+      "needs_network": true,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    },
+    {
+      "id": 12,
+      "name": "方言入口、地区选择和现有词库转换",
+      "steps": "更多→方言选玉山/河南输入普通话;搜石家装/长区/张家村",
+      "expected": "命中转换未覆盖保留原文标注规则词库;容错命中;村级missing不编造",
+      "observe": "如实标注缺失;区划≠方言数据",
+      "failure_record": "输入+结果+所选方言截图",
+      "needs_network": false,
+      "needs_real_api": false,
+      "status": "PENDING",
+      "evidence": null
+    }
+  ],
+  "record_format": "编号/PASS·FAIL·未测/网络/截图或录屏/一句话结果;未测PENDING;Chromium/Mock不替代真机"
+}
