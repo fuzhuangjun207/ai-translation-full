@@ -29,7 +29,7 @@
 
   var PRESETS = {
     free:     { label: '免费通道（Pollinations，无需 Key）', baseURL: FREE_ENDPOINT, model: FREE_MODEL },
-    gemini:   { label: 'Google Gemini（OpenAI 兼容端点）', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash' },
+    gemini:   { label: 'Google Gemini（原生端点，AQ 新 Key 适用）', baseURL: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash-lite' },
     openai:   { label: 'OpenAI', baseURL: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
     deepseek: { label: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
     qwen:     { label: '通义千问（阿里云百炼兼容模式）', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
@@ -105,6 +105,40 @@
    * chat(messages) -> Promise<{text, channelLabel}>
    * 无可用通道时直接抛错（引导去设置），不生成任何假结果。
    */
+
+  /* Gemini AQ 新版授权 Key：OpenAI 兼容端点 Bearer 鉴权会被拒(400 Please pass a valid API key)，
+     必须走原生 generateContent + x-goog-api-key 头。旧 AIza Key 同样适用原生端点。 */
+  function isGemini(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'');}
+  function geminiNativeChat(s,messages,temperature){
+    var parts=[];
+    messages.forEach(function(m){var c=m.content;
+      if(typeof c==='string')parts.push({text:(m.role==='system'?'[系统] ':'')+c});
+      else if(Array.isArray(c))c.forEach(function(x){
+        if(x.type==='text')parts.push({text:x.text});
+        else if(x.type==='image_url'){var u=(x.image_url&&x.image_url.url)||'';var mm=u.match(/^data:([^;]+);base64,(.*)$/);if(mm)parts.push({inline_data:{mime_type:mm[1],data:mm[2]}});}
+      });});
+    var model=String(s.model||'gemini-2.5-flash-lite').trim();
+    function call(mdl){
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},
+        body:JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{temperature:temperature}})
+      }).then(function(resp){return resp.text().then(function(text){
+        var data=null;try{data=JSON.parse(text)}catch(e){}
+        if(!resp.ok){var msg=(data&&data.error&&data.error.message)||text.slice(0,300);var err=new Error('HTTP '+resp.status+'：'+msg);err.status=resp.status;throw err;}
+        var cand=data&&data.candidates&&data.candidates[0];
+        var out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(function(x){return x.text||''}).join(''):'';
+        if(!out.trim())throw new Error('Gemini 返回了空内容。原始响应片段：'+text.slice(0,200));
+        return out.trim();
+      });});
+    }
+    return call(model).catch(function(err){
+      // 新项目 gemini-2.5-flash 可能不可用：模型类错误时自动降级 flash-lite 重试一次
+      if(model!=='gemini-2.5-flash-lite'&&(err.status===404||/not found|not available|not supported/i.test(err.message)))
+        return call('gemini-2.5-flash-lite');
+      throw err;
+    });
+  }
+
   function chat(messages, opts) {
     opts = opts || {};
     var s = loadSettings();
@@ -130,11 +164,11 @@
       return attempt(0).then(function (text) { return { text: text, channelLabel: ch.label }; });
     }
 
-    var base = s.baseURL.replace(/\/+$/, '');
-    var url = /\/chat\/completions$/.test(base) ? base : base + '/chat/completions';
-    return chatOnce(url,
-      { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.apiKey },
-      { messages: messages, model: s.model, temperature: temperature })
+    var byokCall = isGemini(s) ? geminiNativeChat(s, messages, temperature)
+      : chatOnce((function(){var base=s.baseURL.replace(/\/+$/,'');return /\/chat\/completions$/.test(base)?base:base+'/chat/completions';})(),
+        { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(s.apiKey||'').trim() },
+        { messages: messages, model: s.model, temperature: temperature });
+    return byokCall
       .then(function (text) { return { text: text, channelLabel: ch.label }; })
       .catch(function (err) {
         if (err.status === 401 || err.status === 403) {

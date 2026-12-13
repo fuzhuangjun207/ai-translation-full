@@ -25,10 +25,11 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
       setTimeout(()=>{const b=c.querySelector(ch==='no'?'#s02no':ch==='once'?'#s02once':'#s02session');b.onclick&&b.onclick()},0)}};
   const fetchMock=(url,init)=>{calls.push(String(url));
     let body=null;try{body=JSON.parse(init&&init.body||'null')}catch(e){}
-    reqs.push({url:String(url),model:body&&body.model,auth:!!(init&&init.headers&&init.headers.Authorization),
-      hasImage:!!(body&&body.messages&&JSON.stringify(body.messages).includes('image_url'))});
+    reqs.push({url:String(url),model:body&&body.model,auth:!!(init&&init.headers&&init.headers.Authorization),googKey:!!(init&&init.headers&&init.headers['x-goog-api-key']),
+      hasImage:!!(body&&JSON.stringify(body).includes('image_url')||body&&JSON.stringify(body).includes('inline_data'))});
     if(String(url).includes('own.example')||String(url).includes('generativelanguage.googleapis.com')){
-      if(opts.ownOk)return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})});
+      if(opts.ownOk){const payload=String(url).includes('generateContent')?{candidates:[{content:{parts:[{text:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}]}}]}:{choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]};
+      return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve(payload)});}
       return Promise.resolve({ok:false,status:opts.ownStatus||401,headers:{get:()=>null},text:()=>Promise.resolve('{"error":{"message":"API key not valid"}}'),json:()=>Promise.resolve({})});}
     if(opts.freeFail)return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({})});
     return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})})};
@@ -115,8 +116,8 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   env=makeEnv('no',{settings:gem,ownOk:true});
   const rg=await env.window.__batch5.visionLLM('data:image/jpeg;base64,x');
   ok(rg.zh==='柜子'&&rg.en==='cabinet','gemini own-key success returns result');
-  ok(env.calls.length===1&&env.calls[0]==='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions','gemini success: exactly 1 request to Gemini endpoint');
-  ok(env.reqs[0].model==='gemini-2.5-flash'&&env.reqs[0].auth&&env.reqs[0].hasImage,'gemini request: model+Authorization+image_url part present');
+  ok(env.calls.length===1&&env.calls[0]==='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent','gemini AQ key: exactly 1 request to native generateContent endpoint');
+  ok(env.reqs[0].googKey&&!env.reqs[0].auth&&env.reqs[0].hasImage,'gemini request: x-goog-api-key header (no Bearer) + inline_data image part');
   ok(env.freeCalls()===0&&env.dialogs()===0,'gemini success: OVH/free calls=0, no consent dialog');
   // 11 自带Gemini失败(HTTP400假Key):拒绝->免费0;仅本次->免费尝试且额度耗尽明确提示后停止
   env=makeEnv(['no','once'],{settings:gem,ownStatus:400,freeFail:true});
@@ -136,6 +137,6 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   ok(r13.zh==='柜子'&&env.ownCalls()===0&&env.freeCalls()>=1,'provider=free: free chain only, leftover key not used');
   // 14 其他视觉服务商保留:pro-ai预设含Gemini/OpenAI/DeepSeek/通义/自定义
   const proai=fs.readFileSync(path.join(__dirname,'..','source','pro-ai.js'),'utf8');
-  ok(['gemini:','openai:','deepseek:','qwen:','custom:'].every(k=>proai.includes(k))&&proai.includes('generativelanguage.googleapis.com/v1beta/openai'),'providers retained: gemini/openai/deepseek/qwen/custom presets');
+  ok(['gemini:','openai:','deepseek:','qwen:','custom:'].every(k=>proai.includes(k))&&proai.includes('generativelanguage.googleapis.com/v1beta')&&proai.includes('x-goog-api-key'),'providers retained: gemini/openai/deepseek/qwen/custom presets');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

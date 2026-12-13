@@ -9,10 +9,20 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
 /* ---------- LLM 通道（复用 AI助手设置） ---------- */
+function __isGem(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'')}
+function __gemText(s,text,temp){var mdl=String(s.model||'gemini-2.5-flash-lite').trim();
+ function call(m){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:text}]}],generationConfig:{temperature:temp}})})
+ .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){}
+  if(!r.ok){var e=new Error('HTTP '+r.status+' '+((d&&d.error&&d.error.message)||t.slice(0,200)));e.status=r.status;throw e}
+  var c=d&&d.candidates&&d.candidates[0];var out=c&&c.content&&c.content.parts?c.content.parts.map(function(x){return x.text||''}).join(''):'';
+  if(!out.trim())throw new Error('Gemini 返回空内容');return out.trim()})})}
+ return call(mdl).catch(function(e){if(mdl!=='gemini-2.5-flash-lite'&&(e.status===404||/not found|not available|not supported/i.test(e.message)))return call('gemini-2.5-flash-lite');throw e})}
 function llm(messages){
   var s=window.__keyStore?window.__keyStore.getSettings():{provider:'free',freeEnabled:true};
   var free=s.provider==='free'||!s.apiKey;
   if(free&&s.freeEnabled===false)return Promise.reject(new Error('免费通道已关闭且未配置自带 Key'));
+  if(!free&&__isGem(s)){var txt=messages.map(function(m){return typeof m.content==='string'?m.content:''}).join('\n');
+    return __gemText(s,txt,0.2).then(function(t){return{text:t,channel:'自带 Key · Gemini 原生端点'}});}
   var url=free?'https://text.pollinations.ai/openai':(s.baseURL.replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL)?'':'/chat/completions'));
   var headers={'Content-Type':'application/json'};if(!free)headers.Authorization='Bearer '+s.apiKey;
   return fetch(url,{method:'POST',headers:headers,body:JSON.stringify({messages:messages,model:free?'openai':s.model,temperature:0.2})})

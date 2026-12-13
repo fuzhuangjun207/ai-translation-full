@@ -13,12 +13,20 @@ function compress(file,max,q){
 function settings(){return window.__keyStore?window.__keyStore.getSettings():{}}
 function visionOnce(url,model,key,dataUrl,timeout,src){
  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
- var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
+ var isGem=/generativelanguage\.googleapis\.com/.test(url);
+ var mm=dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+ var body=isGem?{contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:mm?mm[1]:'image/jpeg',data:mm?mm[2]:''}}]}],generationConfig:{temperature:0.1,maxOutputTokens:300}}
+  :{model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
  var ctl=('AbortController' in window)?new AbortController():null;
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
- return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+ // Gemini AQ新Key:原生端点+x-goog-api-key(Bearer在OpenAI兼容端点被拒)
+ var hdrs={'Content-Type':'application/json'};
+ if(key){if(isGem)hdrs['x-goog-api-key']=String(key).trim();else hdrs['Authorization']='Bearer '+String(key).trim();}
+ return fetch(url,{method:'POST',headers:hdrs,body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var he=new Error('HTTP '+r.status);he.status=r.status;he.retryAfter=(r.headers&&r.headers.get)?r.headers.get('retry-after'):null;he.rlLimit=(r.headers&&r.headers.get)?(r.headers.get('x-ratelimit-limit-year')||r.headers.get('ratelimit-limit')):null;he.rlRemaining=(r.headers&&r.headers.get)?(r.headers.get('x-ratelimit-remaining-year')||r.headers.get('ratelimit-remaining')):null;var bt=(r.text?r.text():Promise.resolve('')).catch(function(){return ''});return bt.then(function(t){he.body=String(t||'').slice(0,160);throw he})}return r.json()})
-  .then(function(d){var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;var txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');
+  .then(function(d){var txt='';
+   if(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)txt=d.candidates[0].content.parts.map(function(x){return x.text||''}).join('');
+   else{var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');}
    var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('未返回结果');
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
    return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:src}});
@@ -89,7 +97,10 @@ function visionLLMRaw(dataUrl,limit,ctx){
    return freeChain(dataUrl,limit,ctx);
   });
  }
- return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,12000,'视觉AI(自带Key)')
+ var ownUrl=(s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||''))
+   ?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(String(s.model||'gemini-2.5-flash-lite').trim())+':generateContent'
+   :s.baseURL.replace(/\/$/,'')+'/chat/completions';
+ return visionOnce(ownUrl,s.model,s.apiKey,dataUrl,20000,'视觉AI(自带Key)')
   .catch(function(err){
    if(ctx){ctx.ownFailed=true;ctx.ownError=String(err&&err.message||err)}
    return s02AskConsent(ctx,ctx&&ctx.ownError).then(function(granted){

@@ -42,10 +42,20 @@
 
 
   /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
+  function __isGem(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'')}
+  function __gemText(s,text,temp){var mdl=String(s.model||'gemini-2.5-flash-lite').trim();
+   function call(m){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:text}]}],generationConfig:{temperature:temp}})})
+   .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){}
+    if(!r.ok){var e=new Error('HTTP '+r.status+' '+((d&&d.error&&d.error.message)||t.slice(0,200)));e.status=r.status;throw e}
+    var c=d&&d.candidates&&d.candidates[0];var out=c&&c.content&&c.content.parts?c.content.parts.map(function(x){return x.text||''}).join(''):'';
+    if(!out.trim())throw new Error('Gemini 返回空内容');return out.trim()})})}
+   return call(mdl).catch(function(e){if(mdl!=='gemini-2.5-flash-lite'&&(e.status===404||/not found|not available|not supported/i.test(e.message)))return call('gemini-2.5-flash-lite');throw e})}
+  
   async function llmChat(prompt){
     var s=window.__keyStore?window.__keyStore.getSettings():{};
     var free=!s.provider||s.provider==='free';
     if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
+    if(!free&&__isGem(s)){if(!s.apiKey)throw new Error('自带 Key 未配置完整');var gt=await __gemText(s,prompt,0.7);return{text:gt,channel:'自带 Key · Gemini 原生端点'};}
     var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));
     if(!free&&(!s.apiKey||!s.baseURL||!s.model)) throw new Error('自带 Key 未配置完整，请在 AI助手设置补全，或切回免费通道');
     var headers={'Content-Type':'application/json'}; if(!free)headers.Authorization='Bearer '+s.apiKey;
