@@ -82,3 +82,13 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
 - 权利变更语义: 来源/授权实质权利字段变更按受影响用途置 pending,
   对应用途立即退出可用集; 复审批准是单独一步清除 pending
   (须操作者+依据), 拒绝则不清除。商业字段变更不撤销文字等无关用途。
+
+## Schema v3 -> v4 (license_text_ref 失效整改, dialect-stage2-fix3)
+
+- 无新增列。`source_authorization.license_text_ref`、`granted_by`、
+  `supersedes_auth_id` 纳入实质权利字段: 任一变更 -> 五用途 pending
+  立即退出可用集 + 复审队列(affected_scopes=全部五用途) + 审计保存
+  变更前后引用; 复审批准须独立一步清除 pending, 拒绝不恢复,
+  批准后仍须满足真实授权范围。`data_source.authorization_proof`
+  变更审计补齐前后引用。存量库只需重建相关触发器(以 v4 schema.sql
+  为准), 无数据回填; 重建后跑 fix3 与四套旧测试。

@@ -1,4 +1,4 @@
--- 全国方言数据库 Schema v3 (SQLite; S04 第二阶段第二轮补充整改)
+-- 全国方言数据库 Schema v4 (SQLite; S04 第二阶段 license_text_ref 失效整改)
 -- 原则(数据库层强制, 不依赖应用/检查器自觉):
 --  * 来源"已知" != 权利"已确认": 无有效 source_authorization 记录(许可+证明+范围+
 --    有效期+复审通过)一律不进任何可用集; authorization_proof 非空本身不构成授权。
@@ -22,7 +22,7 @@ CREATE TABLE schema_version (
   applied_at TEXT NOT NULL DEFAULT (datetime('now')),
   note TEXT
 );
-INSERT INTO schema_version(version, note) VALUES (3, 'S04 stage2 fix2: per-purpose rights-change invalidation + exact consent/auth binding + speaker tombstone propagation');
+INSERT INTO schema_version(version, note) VALUES (4, 'S04 stage2 fix3: license_text_ref/granted_by/supersedes rights-change invalidation (all purposes pending + review queue + audit)');
 
 CREATE TABLE session_context (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -593,14 +593,16 @@ BEGIN
   INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
   VALUES ('source_authorization',NEW.auth_id,'create',
     (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),NULL,
-    json_object('source_id',NEW.source_id,'license_name',NEW.license_name,'proof_ref',NEW.proof_ref,
+    json_object('source_id',NEW.source_id,'license_name',NEW.license_name,'license_text_ref',NEW.license_text_ref,'proof_ref',NEW.proof_ref,'granted_by',NEW.granted_by,'supersedes_auth_id',NEW.supersedes_auth_id,
       'scope_text',NEW.scope_text,'scope_audio',NEW.scope_audio,'scope_commercial',NEW.scope_commercial,
       'scope_ai_training',NEW.scope_ai_training,'scope_redistribution',NEW.scope_redistribution,
       'status',NEW.status,'review_status',NEW.review_status,'valid_from',NEW.valid_from,'valid_to',NEW.valid_to));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
 END;
 CREATE TRIGGER trg_source_auth_audit_update AFTER UPDATE ON source_authorization
-WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref
+  OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by
+  OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
   OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio
   OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training
   OR NEW.scope_redistribution<>OLD.scope_redistribution
@@ -612,11 +614,11 @@ BEGIN
   VALUES ('source_authorization',NEW.auth_id,
     CASE WHEN NEW.status='revoked' AND OLD.status<>'revoked' THEN 'revoke' ELSE 'update' END,
     (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
-    json_object('license_name',OLD.license_name,'proof_ref',OLD.proof_ref,'scope_text',OLD.scope_text,
+    json_object('license_name',OLD.license_name,'license_text_ref',OLD.license_text_ref,'proof_ref',OLD.proof_ref,'granted_by',OLD.granted_by,'supersedes_auth_id',OLD.supersedes_auth_id,'scope_text',OLD.scope_text,
       'scope_audio',OLD.scope_audio,'scope_commercial',OLD.scope_commercial,
       'scope_ai_training',OLD.scope_ai_training,'scope_redistribution',OLD.scope_redistribution,
       'status',OLD.status,'review_status',OLD.review_status,'valid_from',OLD.valid_from,'valid_to',OLD.valid_to),
-    json_object('license_name',NEW.license_name,'proof_ref',NEW.proof_ref,'scope_text',NEW.scope_text,
+    json_object('license_name',NEW.license_name,'license_text_ref',NEW.license_text_ref,'proof_ref',NEW.proof_ref,'granted_by',NEW.granted_by,'supersedes_auth_id',NEW.supersedes_auth_id,'scope_text',NEW.scope_text,
       'scope_audio',NEW.scope_audio,'scope_commercial',NEW.scope_commercial,
       'scope_ai_training',NEW.scope_ai_training,'scope_redistribution',NEW.scope_redistribution,
       'status',NEW.status,'review_status',NEW.review_status,'valid_from',NEW.valid_from,'valid_to',NEW.valid_to));
@@ -624,7 +626,7 @@ BEGIN
   INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
   VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
           'source authorization rights changed; affected purposes exit usable sets until re-review',
-          TRIM(CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+          TRIM(CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
                      OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
                      OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
                     THEN 'text,audio,commercial,ai_training,redistribution'
@@ -635,23 +637,23 @@ BEGIN
                             ||(CASE WHEN NEW.scope_redistribution<>OLD.scope_redistribution THEN 'redistribution' ELSE '' END),',')
                END));
   UPDATE source_authorization SET
-    pending_text=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+    pending_text=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
         OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
         OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
         OR NEW.scope_text<>OLD.scope_text THEN 1 ELSE pending_text END,
-    pending_audio=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+    pending_audio=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
         OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
         OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
         OR NEW.scope_audio<>OLD.scope_audio THEN 1 ELSE pending_audio END,
-    pending_commercial=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+    pending_commercial=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
         OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
         OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
         OR NEW.scope_commercial<>OLD.scope_commercial THEN 1 ELSE pending_commercial END,
-    pending_ai_training=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+    pending_ai_training=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
         OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
         OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
         OR NEW.scope_ai_training<>OLD.scope_ai_training THEN 1 ELSE pending_ai_training END,
-    pending_redistribution=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+    pending_redistribution=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
         OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
         OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
         OR NEW.scope_redistribution<>OLD.scope_redistribution THEN 1 ELSE pending_redistribution END
@@ -662,6 +664,11 @@ WHEN NEW.review_status <> OLD.review_status AND NEW.review_status IN ('approved'
  AND NEW.scope_text=OLD.scope_text AND NEW.scope_audio=OLD.scope_audio
  AND NEW.scope_commercial=OLD.scope_commercial AND NEW.scope_ai_training=OLD.scope_ai_training
  AND NEW.scope_redistribution=OLD.scope_redistribution AND NEW.status=OLD.status
+ AND NEW.license_name=OLD.license_name AND NEW.license_text_ref IS OLD.license_text_ref
+ AND NEW.proof_ref=OLD.proof_ref AND NEW.granted_by IS OLD.granted_by
+ AND NEW.supersedes_auth_id IS OLD.supersedes_auth_id
+ AND NEW.valid_from IS OLD.valid_from AND NEW.valid_to IS OLD.valid_to
+ AND NEW.revoked_at IS OLD.revoked_at
 BEGIN
   UPDATE session_context SET internal_audit_write=1 WHERE id=1;
   INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
@@ -701,9 +708,9 @@ BEGIN
     CASE WHEN NEW.revoked_at IS NOT NULL AND OLD.revoked_at IS NULL THEN 'revoke' ELSE 'rights_update' END,
     (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
     json_object('license',OLD.license,'commercial_use',OLD.commercial_use,'redistribution',OLD.redistribution,
-      'rights_status',OLD.rights_status,'revoked_at',OLD.revoked_at,'expires_at',OLD.expires_at),
+      'rights_status',OLD.rights_status,'revoked_at',OLD.revoked_at,'expires_at',OLD.expires_at,'authorization_proof',OLD.authorization_proof),
     json_object('license',NEW.license,'commercial_use',NEW.commercial_use,'redistribution',NEW.redistribution,
-      'rights_status',NEW.rights_status,'revoked_at',NEW.revoked_at,'expires_at',NEW.expires_at));
+      'rights_status',NEW.rights_status,'revoked_at',NEW.revoked_at,'expires_at',NEW.expires_at,'authorization_proof',NEW.authorization_proof));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
   INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
   VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
@@ -763,7 +770,7 @@ BEGIN
    WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
       OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
   SELECT RAISE(ABORT,'rights change and re-review approval must be separate steps')
-   WHERE NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
       OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio
       OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training
       OR NEW.scope_redistribution<>OLD.scope_redistribution OR NEW.status<>OLD.status

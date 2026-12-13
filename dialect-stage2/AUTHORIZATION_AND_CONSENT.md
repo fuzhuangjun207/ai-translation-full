@@ -86,3 +86,12 @@
   tombstone_violations 检出未传播关联; 备份重放传播到全部
   consent/corpus/audio 并逐实体建墓碑; 已墓碑发音人不得以同 ID、
   新同意、新语料或换绑方式复活。
+
+## license_text_ref 失效整改 (v4)
+
+- `license_text_ref` 是许可证文本引用, 与 license_name/proof_ref 同为
+  实质权利字段: 单独变更(值->值、NULL->值)即五用途全部 pending
+  退出可用集, 入复审队列(affected_scopes=全部五用途), 审计保存
+  变更前后引用。`granted_by`/`supersedes_auth_id` 同理。
+  复审批准必须是独立操作(不得与权利变更同批清除 pending),
+  拒绝不恢复, 批准后仍须满足真实授权范围。
