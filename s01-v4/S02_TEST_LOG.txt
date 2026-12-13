@@ -1,14 +1,39 @@
 PASS own-key attempted first
 PASS no free-channel request without consent
-PASS explicit stop error, image not sent
+PASS stop wording: 未发送给免费第三方，识别已停止
 PASS consent dialog shown once per sequence
 PASS after one-time consent free channel used
 PASS one-time grant expired after sequence
+PASS one-time grant NOT persisted in sessionStorage
 PASS next recognition asks again
-PASS consent scope/mode recorded
-PASS session grant: no repeat dialog
+PASS concurrent: both eventually recognized
+PASS concurrent: one-time grant did NOT cover second photo (dialogs=2)
+PASS concurrent: second photo denied stops
+PASS concurrent: denied photo made 0 free requests (total free=1 from first)
+PASS session grant covers subsequent recognition
 PASS session mode recorded
 PASS sessionGrant true
-PASS revoke clears grant
-S02 TEST 12/12 PASS
+PASS revoke button visible in UI after session grant
+PASS revoke clears grant immediately
+PASS revoke button removed after revoke
+PASS after revoke next recognition asks again
+PASS storage unavailable: current photo still allowed once
+PASS storage unavailable: grant NOT claimed saved
+PASS storage unavailable: explicit downgrade notice
+PASS storage unavailable: next recognition asks again
+PASS before close: session grant active
+PASS after browser close (session cleared): asks again, 0 free requests
+S02 TEST 25/25 PASS
+exit=0
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS browser: deny button -> exact stop wording
+PASS browser: deny -> 0 free requests
+PASS browser: once button -> recognized via free channel
+PASS browser: once grant not persisted
+PASS browser: session button -> revoke button visible
+PASS browser: session grant covers subsequent (no dialog)
+PASS browser: revoke click clears grant
+PASS browser: after revoke dialog asks again
+PASS browser: new tab (session cleared) asks again, 0 free requests
+S02 BROWSER TEST 9/9 PASS
 exit=0
