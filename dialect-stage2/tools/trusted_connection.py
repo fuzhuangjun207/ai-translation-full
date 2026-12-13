@@ -7,7 +7,7 @@ SQLite 没有数据库用户/权限系统。本模块是应用访问方言数据
 宿主进程通过 connect() 打开连接, 注册宿主函数 dialect_trusted_connection()
 并在任何调用方可执行 SQL 之前安装 connection authorizer (fix7: 运行时
 connect 不接受 schema_sql/任意初始化 SQL, 打开即锁定并校验库已由运维
-初始化入口 tools/init_database.py 完整初始化, 未初始化/部分初始化/
+运维初始化服务 tools/init_service.py (独立运维账号, peer UID 校验) 完整初始化, 未初始化/部分初始化/
 版本不符一律 fail-closed 拒绝且不创建文件)。authorizer 在语句准备
 阶段区分:
   * 普通外部 SQL (trigger_or_view_name is None): 调用方只能执行业务操作;
@@ -174,9 +174,13 @@ def connect(path):
     db = sqlite3.connect(path)
     try:
         db.create_function("dialect_trusted_connection", 0, lambda: 1)
-        db.set_authorizer(_authorizer)  # 先锁定, 再执行任何 SQL
+        # 宿主在返回连接前设置 (调用方 SQL 尚不可执行): PERSIST 使
+        # 运维预创建的 journal 文件可复用, 运行时无需 DB 目录写权限
+        # 即可写事务 (目录 0710 运维:运行时组, 运行时不能建/删文件).
+        db.execute("PRAGMA journal_mode=PERSIST")
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("PRAGMA recursive_triggers=OFF")
+        db.set_authorizer(_authorizer)  # 锁定后才校验/返回给调用方
         _validate_initialized(db, path)
     except BaseException:
         db.close()

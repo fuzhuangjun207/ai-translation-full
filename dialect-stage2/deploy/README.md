@@ -1,0 +1,25 @@
+# 方言数据库初始化部署权限 (fix8)
+
+真实操作系统身份隔离, 环境变量不承担认证:
+
+- 账号: `dialect-operator` (运维) 与 `dialect-runtime` (运行时服务)
+  为两个独立系统账号; 运行时服务不得以运维账号运行, 不得加入
+  运维组, 不得获得 sudo/容器特权.
+- 运维代码: `/opt/dialect-operator/` (含 `tools/init_service.py`、
+  `tools/init_database.py`、`tools/trusted_connection.py`、
+  `schema.sql`) 所有者 `dialect-operator`, 目录 0700、文件 0600.
+  运行时账号无权读取初始化代码与 schema.
+- 运行时部署只包含 `trusted_connection.py` 与客户端
+  `init_database.py` (无初始化逻辑/schema).
+- socket: `/run/dialect-operator/` 0700 运维独占, socket 0600;
+  服务端 SO_PEERCRED 校验 peer UID == 运维 UID.
+- DB 目录: `/var/lib/dialect` 所有者 `dialect-operator:dialect-runtime`
+  0710 (运行时仅穿越, 不能建/删/替换文件); DB 与预创建 journal
+  文件 `dialect-operator:dialect-runtime` 0660, 可信连接使用
+  PERSIST journal 使运行时无需目录写权限即可写事务.
+- 初始化: 运维账号经客户端请求 daemon (或部署任务以运维账号
+  启动 daemon 后请求); 固定 schema SHA256 校验、临时文件完整
+  校验、原子落位. 运行时伪造环境变量/import/CLI/直连 socket
+  均被文件权限与 peer UID 校验拒绝 (fix8 测试证据).
+- 边界: 拥有运维账号、DB 文件写权限或能替换宿主程序者为特权
+  人员; 生产须最小权限账号、文件权限、审计外送/WORM 兜底.

@@ -4,7 +4,7 @@
 真实 SQLite 文件库 + 原始 SQL。普通运行时连接
 (tools/trusted_connection.py) 不接受 schema_sql, 打开即安装 authorizer
 并校验完整初始化; 建库只能走运维入口 tools/init_database.py
-(部署环境变量 + 固定 schema 哈希钉住 + 原子落位 + 不返回连接)。
+(运维 daemon peer UID 校验 + 固定 schema 哈希钉住 + 原子落位 + 不返回连接)。
 全部合成数据, 非真实方言语料 (真实方言数据仍为 0), 不采集不训练.
 用法: python3 tests/test_stage2_fix7.py [db_path] [json_path]
 """
@@ -18,7 +18,17 @@ DB_PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "evidence", "
 JSON_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "evidence", "stage2_fix7_results.json")
 TODAY = datetime.date.today(); PAST = (TODAY - datetime.timedelta(days=365)).isoformat()
 FUTURE = (TODAY + datetime.timedelta(days=365)).isoformat(); NOW = TODAY.isoformat()
-os.environ.pop("DIALECT_DB_INIT_AUTHORIZED", None)  # 普通调用方环境
+os.environ.pop("DIALECT_DB_INIT_SOCKET", None)  # 普通调用方无运维服务
+# fix8: 运维 daemon (本测试进程身份=运维身份, peer UID 真实校验)
+import tempfile as _tf
+_sock_dir = _tf.mkdtemp(prefix="fix7-init-sock-"); os.chmod(_sock_dir, 0o700)
+SOCK = os.path.join(_sock_dir, "init.sock")
+_daemon = subprocess.Popen(
+    [sys.executable, os.path.join(ROOT, "tools", "init_service.py"), "serve",
+     "--socket", SOCK, "--db-dir", os.path.dirname(os.path.abspath(DB_PATH))],
+    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+_ready = json.loads(_daemon.stdout.readline())
+assert _ready.get("ready") and _ready.get("operator_uid") == os.geteuid(), _ready
 for suffix in ("", ".attack", ".second", ".partial", ".empty", ".wrongver"):
     if os.path.exists(DB_PATH + suffix):
         os.remove(DB_PATH + suffix)
@@ -33,9 +43,10 @@ def fails(name, fn):
         check_(name, True, f"{type(e).__name__}: {e}")
 def run_cli(args, operator=False):
     env = dict(os.environ)
-    env.pop("DIALECT_DB_INIT_AUTHORIZED", None)
+    env.pop("DIALECT_DB_INIT_SOCKET", None)
+    env["DIALECT_DB_INIT_AUTHORIZED"] = "operator"  # 伪造环境变量不应授权
     if operator:
-        env["DIALECT_DB_INIT_AUTHORIZED"] = "operator"
+        env["DIALECT_DB_INIT_SOCKET"] = SOCK
     return subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "init_database.py")] + args,
         capture_output=True, text=True, env=env)
@@ -56,14 +67,14 @@ fails("A2 运行时connect不存在文件被拒且不创建空文件",
 check_("A2b 文件仍不存在", not os.path.exists(ATK))
 fails("A3 运行时connect(':memory:')被拒", lambda: trusted_connect(":memory:"))
 r = run_cli([ATK])
-check_("A4 无运维环境调用初始化CLI被拒且无文件",
+check_("A4 伪造环境变量无运维服务调用初始化CLI被拒且无文件",
       r.returncode != 0 and not os.path.exists(ATK), r.stderr.strip()[:160])
 env_bad = dict(os.environ, DIALECT_DB_INIT_AUTHORIZED="yes")
 r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "init_database.py"), ATK],
                    capture_output=True, text=True, env=env_bad)
 check_("A5 错误运维环境值调用初始化CLI被拒",
       r.returncode != 0 and not os.path.exists(ATK), r.stderr.strip()[:160])
-fails("A6 普通调用方直接import调用initialize_database被拒(无运维环境)",
+fails("A6 普通调用方直接import调用initialize_database被拒(无运维服务)",
       lambda: init_database.initialize_database(ATK))
 r = run_cli(["--schema", "evil.sql", ATK], operator=True)
 check_("A7 初始化CLI拒绝--schema任意SQL选项",
@@ -116,11 +127,7 @@ rejected_sql("B9 初始化后直写audit_log被拒",
 rejected_sql("B10 初始化后改pending_cycle被拒",
              db, "UPDATE source_authorization SET pending_cycle_text='RC-forged'")
 # 初始化不返回连接: 运维进程内调用只得结果字典, 之后只能运行时连接
-os.environ["DIALECT_DB_INIT_AUTHORIZED"] = "operator"
-try:
-    out = init_database.initialize_database(DB_PATH + ".second")
-finally:
-    os.environ.pop("DIALECT_DB_INIT_AUTHORIZED", None)
+out = init_database.initialize_database(DB_PATH + ".second", SOCK)
 check_("B11 初始化不返回未保护连接(仅结果字典)",
       isinstance(out, dict) and not isinstance(out, sqlite3.Connection), out)
 db2 = trusted_connect(DB_PATH + ".second")
@@ -255,6 +262,9 @@ for suffix in (".attack", ".second", ".partial", ".empty", ".wrongver"):
     if os.path.exists(DB_PATH + suffix):
         os.remove(DB_PATH + suffix)
 
+_daemon.terminate(); _daemon.wait(timeout=5)
+if os.path.exists(SOCK): os.remove(SOCK)
+os.rmdir(_sock_dir)
 passed = sum(1 for r in results if r["pass"])
 with open(JSON_PATH, "w", encoding="utf-8") as f:
     json.dump({"total": len(results), "passed": passed, "results": results,

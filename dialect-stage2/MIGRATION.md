@@ -166,3 +166,14 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   拒绝覆盖已有文件; 不返回连接。迁移当前无捆绑脚本, 入口
   fail-closed 拒绝且文件不变; 未来迁移须固定脚本+哈希钉住+临时
   副本校验后原子替换。
+
+## fix8 运维身份认证 (环境变量不再是授权依据)
+
+初始化改为独立运维服务: systemd 以 `dialect-operator` 账号运行
+`tools/init_service.py` (Unix socket, 目录 0700/socket 0600,
+SO_PEERCRED peer UID 必须等于运维 UID); 运行时账号
+`dialect-runtime` 伪造环境变量、import 客户端/核心代码、CLI 或
+直连 socket 均被实际文件权限与 peer 校验拒绝. 运维代码/schema
+部署于运维独占目录 0700/0600, 运行时部署不含初始化逻辑/schema.
+DB 目录运维:运行时组 0710, DB/journal 0660 + PERSIST journal.
+部署单元与权限清单见 `deploy/`. schema 仍 v7 未改.
