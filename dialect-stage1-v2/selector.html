@@ -1,11 +1,13 @@
 <!doctype html><meta charset="utf-8"><title>方言地区选择器(阶段1整改)</title>
 <h2>省/市/县/乡镇/行政村选择</h2>
+<div><input id="q" type="search" placeholder="搜索省/市/县/乡镇/行政村名称" style="width:70%;padding:8px;font-size:16px"><button id="searchBtn" style="padding:8px 14px">搜索</button></div>
+<ul id="results"></ul><p id="searchInfo"></p>
 <select id="p"></select><select id="c"></select><select id="k"></select>
 <select id="t"><option value="">乡镇:加载中…</option></select>
 <select id="v"><option value="">行政村:missing(无可靠全国数据)</option></select>
 <p id="info">来源 real-china-division CC-BY-4.0;行政村/自然村/语保逐点 missing;方言资料 missing;审核 pending;多方言/多口音结构见schema point_dialect_link</p>
 <script>
-let D=[],TOWN_BY_COUNTY={};const $=id=>document.getElementById(id);
+let D=[],TOWN_BY_COUNTY={},TOWN_ALL=[],INDEX=[];const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadTownships(){
   const res=await fetch('data/townships.json.gz');
@@ -16,7 +18,7 @@ async function loadTownships(){
   }else{
     throw new Error('浏览器不支持 DecompressionStream,乡镇数据无法解压');
   }
-  const town=JSON.parse(text);
+  const town=JSON.parse(text);TOWN_ALL=town;
   for(const t of town){(TOWN_BY_COUNTY[t.parent_code]=TOWN_BY_COUNTY[t.parent_code]||[]).push(t);}
 }
 function fillT(){
@@ -36,13 +38,41 @@ function fillC(){
   fillK();
 }
 $('p').onchange=fillC;$('c').onchange=fillK;$('k').onchange=fillT;
+
+function buildIndex(){
+  INDEX=[];
+  D.forEach((p,pi)=>{INDEX.push({name:p.name,path:p.name,level:'省',pi});
+    (p.cities||[]).forEach((c,ci)=>{INDEX.push({name:c.name,path:p.name+' / '+c.name,level:'市',pi,ci});
+      (c.counties||[]).forEach(k=>{INDEX.push({name:k.name,path:p.name+' / '+c.name+' / '+k.name,level:'县',pi,ci,county:k.code});});});});
+  const countyPath={};INDEX.filter(x=>x.level==='县').forEach(x=>countyPath[x.county]=x);
+  for(const t of TOWN_ALL){const cp=countyPath[t.parent_code];if(cp)INDEX.push({name:t.name,path:cp.path+' / '+t.name,level:'乡镇',pi:cp.pi,ci:cp.ci,county:t.parent_code,town:t.code});}
+}
+function gotoResult(r){
+  $('p').value=String(r.pi);fillC();
+  if(r.ci!==undefined){$('c').value=String(r.ci);fillK();}
+  if(r.county){$('k').value=r.county;fillT();}
+  if(r.town){$('t').value=r.town;}
+  $('searchInfo').textContent='已定位:'+r.path+'(行政村/方言资料:missing,未收录可靠数据)';
+}
+function doSearch(){
+  const q=$('q').value.trim();const ul=$('results');ul.innerHTML='';
+  if(!q){$('searchInfo').textContent='请输入关键词';return;}
+  const hits=INDEX.filter(x=>x.name.includes(q)).slice(0,50);
+  if(!hits.length){$('searchInfo').textContent='未收录:未找到“'+q+'”(行政村/自然村无可靠全国数据,标记missing,不编造)';return;}
+  $('searchInfo').textContent='找到'+hits.length+'条(最多显示50条),点击联动选择器';
+  for(const r of hits){const li=document.createElement('li');const b=document.createElement('button');
+    b.textContent='['+r.level+'] '+r.path;b.style.cssText='display:block;width:100%;text-align:left;padding:8px;margin:4px 0';
+    b.onclick=()=>gotoResult(r);li.appendChild(b);ul.appendChild(li);}
+}
+$('searchBtn').onclick=doSearch;
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
 Promise.all([
   fetch('data/divisions.json').then(r=>{if(!r.ok)throw new Error('divisions fetch '+r.status);return r.json();}),
   loadTownships()
 ]).then(([d])=>{
   D=d;
   $('p').innerHTML=d.map((x,i)=>'<option value="'+i+'">'+esc(x.name)+'</option>').join('');
-  fillC();
+  fillC();buildIndex();
 }).catch(e=>{
   $('t').innerHTML='<option value="">乡镇:加载失败 '+esc(e.message)+'</option>';
   $('info').textContent='数据加载失败:'+e.message+';行政村/自然村/语保逐点 missing';

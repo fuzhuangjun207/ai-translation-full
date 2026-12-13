@@ -1,0 +1,86 @@
+{
+ "schema_version": "dialect-database-v1",
+ "created_at": "2026-12-13",
+ "status_note": "独立方言资料库结构;行政区划不等于方言资料;当前无已核实逐点方言记录,不复制省级到县村,不把一县标单一方言",
+ "record_schema": {
+  "province_code": "省代码",
+  "city_code": "市代码",
+  "county_code": "县代码",
+  "township_code": "乡镇代码",
+  "village_code": "村代码(行政村/自然村分开)",
+  "village_type": "administrative|natural|null",
+  "dialect_name": "方言名称",
+  "dialect_family": "十大类:官话/晋语/吴语/徽语/赣语/湘语/闽语/粤语/客家话/平话土话;少数民族独立模块",
+  "branch": "分支",
+  "locality": "具体地点",
+  "accent_distribution": "口音分布(可多条)",
+  "source_name": "来源",
+  "source_url": "原始链接",
+  "license": "授权",
+  "usage_scope": "使用范围(展示/商用/训练分开)",
+  "verification_status": "verified|pending|missing",
+  "missing_fields": "缺失字段列表",
+  "collected_at": "采集时间",
+  "confidence": "可信度"
+ },
+ "counts": {
+  "verified_records": 0,
+  "pending_records": 0,
+  "missing_note": "全国逐点方言资料 missing,待合法来源逐条登记",
+  "admin_divisions_for_reference_only": {
+   "province": 34,
+   "city": 333,
+   "county": 2847,
+   "township": 38749,
+   "administrative_village": 0,
+   "natural_village": 0,
+   "yubao_points": 0
+  }
+ },
+ "records": [],
+ "village_registries": {
+  "administrative_village": {
+   "status": "missing",
+   "count": 0
+  },
+  "natural_village": {
+   "status": "missing",
+   "count": 0
+  },
+  "yubao_survey_points": {
+   "status": "missing",
+   "count": 0,
+   "note": "语保总量不冒充逐点已接入,需授权"
+  }
+ },
+ "source_candidates": [
+  {
+   "name": "中国语言资源采录展示平台(语保)",
+   "url": "https://zhongguoyuyan.cn",
+   "license": "C类需授权",
+   "status": "pending",
+   "scope": "未授权不抓音视频/不商用/不训练"
+  },
+  {
+   "name": "Common Voice",
+   "url": "https://commonvoice.mozilla.org",
+   "license": "CC0+平台条款",
+   "status": "pending",
+   "scope": "遵守录音文本条款,不识别说话人"
+  },
+  {
+   "name": "WenetSpeech",
+   "url": "https://github.com/wenet-e2e/WenetSpeech",
+   "license": "C类待核验",
+   "status": "pending",
+   "scope": "版权链不清不商用训练"
+  },
+  {
+   "name": "real-china-division(仅行政区划)",
+   "url": "https://github.com/nbsetsail/real-china-division",
+   "license": "数据CC-BY-4.0署名",
+   "status": "verified_for_divisions_only",
+   "scope": "仅区划,非方言资料"
+  }
+ ]
+}

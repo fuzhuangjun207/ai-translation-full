@@ -66,6 +66,24 @@ const server=http.createServer((req,res)=>{
   const info=await page.$eval('#info',e=>e.textContent);
   check('9村级missing明示',village.includes('missing')&&info.includes('missing'),village);
   await page.screenshot({path:path.join(root,'selector-browser.png')});
+
+  // search: township fuzzy + full path + linkage
+  await page.fill('#q','建北');await page.click('#searchBtn');
+  await page.waitForFunction(()=>document.querySelectorAll('#results button').length>0);
+  const rtext=await page.$eval('#results',e=>e.textContent);
+  check('11搜索乡镇完整路径',rtext.includes('河北省')&&rtext.includes('石家庄市')&&rtext.includes('长安区')&&rtext.includes('建北街道'),rtext.slice(0,120));
+  await page.click('#results button');
+  check('12搜索联动选择器',(await selText('k'))==='长安区'&&(await selText('t'))==='建北街道',`${await selText('p')}/${await selText('k')}/${await selText('t')}`);
+  await page.fill('#q','不存在的村子xyz');await page.click('#searchBtn');
+  const sinfo=await page.$eval('#searchInfo',e=>e.textContent);
+  check('13搜索不存在未收录missing',sinfo.includes('未收录')&&sinfo.includes('missing'),sinfo);
+  await page.fill('#q','龙港');await page.click('#searchBtn');
+  await page.waitForFunction(()=>document.querySelectorAll('#results button').length>0);
+  await page.evaluate(()=>{const b=[...document.querySelectorAll('#results button')].find(x=>x.textContent.includes('[县]')&&x.textContent.includes('龙港市'));if(b)b.click();});towns=await opts('t');
+  check('14搜索县联动乡镇missing',(await selText('k'))==='龙港市'&&towns[0].t.includes('missing'),towns.map(o=>o.t).join(','));
+  await page.screenshot({path:path.join(root,'selector-search.png')});
+  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#p option').length>1&&document.querySelectorAll('#t option').length>1,{timeout:15000});
+  check('15刷新后状态正常',(await opts('p')).length===34,'provinces='+(await opts('p')).length);
   check('10全部切换结束后无pageerror',errors.length===0,errors.join(';'));
   console.log(`SELECTOR BROWSER TEST ${results.filter(Boolean).length}/${results.length}`,results.every(Boolean)?'PASS':'FAIL');
   await browser.close();server.close();
