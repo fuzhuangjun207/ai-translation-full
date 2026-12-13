@@ -1,0 +1,127 @@
+{
+  "branch": "s03-final-fix",
+  "base": "899993125c82261cb739259da30bd7d11ccc4537",
+  "gh_pages": "853ef7499a53b64f6c7134401d36a51ae410230e",
+  "candidate_v79": "7a9cf84b968229401a32782a6037f293607b25bf",
+  "dialect_js_sha256": "33f8771ef7f86400f30bd25c0e6210c7a76a43840e439cb90d63b8aa116fba8a",
+  "yushan": {
+    "entries": 90,
+    "same_form": 26,
+    "local_verified": 0,
+    "status": "PENDING"
+  },
+  "henan": {
+    "entries": 118,
+    "same_form": 44,
+    "regions": 19,
+    "unique_lexicons": 11,
+    "shared_groups": [
+      [
+        "henan",
+        "zhengzhou",
+        "zhoukou",
+        "xinxiang",
+        "xuchang",
+        "luohe"
+      ],
+      [
+        "luoyang"
+      ],
+      [
+        "kaifeng",
+        "pingdingshan"
+      ],
+      [
+        "nanyang"
+      ],
+      [
+        "xinyang"
+      ],
+      [
+        "anyang"
+      ],
+      [
+        "shangqiu",
+        "puyang"
+      ],
+      [
+        "jiaozuo",
+        "hebi"
+      ],
+      [
+        "sanmenxia"
+      ],
+      [
+        "zhumadian"
+      ],
+      [
+        "jiyuan"
+      ]
+    ],
+    "local_verified": 0,
+    "status": "PENDING"
+  },
+  "iphone_items": [
+    {
+      "id": 1,
+      "name": "首页导航切换",
+      "status": "PENDING"
+    },
+    {
+      "id": 2,
+      "name": "主题切换刷新持久",
+      "status": "PENDING"
+    },
+    {
+      "id": 3,
+      "name": "普通文字翻译",
+      "status": "PENDING"
+    },
+    {
+      "id": 4,
+      "name": "语言选择与交换",
+      "status": "PENDING"
+    },
+    {
+      "id": 5,
+      "name": "历史保存恢复",
+      "status": "PENDING"
+    },
+    {
+      "id": 6,
+      "name": "拍照识物Gemini",
+      "status": "PENDING"
+    },
+    {
+      "id": 7,
+      "name": "拍照文字OCR",
+      "status": "PENDING"
+    },
+    {
+      "id": 8,
+      "name": "相册选图与系统取消",
+      "status": "PENDING"
+    },
+    {
+      "id": 9,
+      "name": "麦克风语音输入",
+      "status": "PENDING"
+    },
+    {
+      "id": 10,
+      "name": "TTS语音播放",
+      "status": "PENDING"
+    },
+    {
+      "id": 11,
+      "name": "粘贴确认与Key",
+      "status": "PENDING"
+    },
+    {
+      "id": 12,
+      "name": "PWA主屏幕与方言",
+      "status": "PENDING"
+    }
+  ],
+  "s03_overall": "PENDING_NOT_PASSED"
+}
