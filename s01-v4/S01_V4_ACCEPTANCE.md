@@ -43,3 +43,8 @@ gap 新增 3b：Playwright 真实打开应用、mount ProAI、点击设置 tab�
 - 发现真实缺陷：ProAI 设置界面此前无真实入口（无 data-pro-ai 节点、更多菜单无 AI 助手项），用户无法从应用进入 Key 保存设置。
 - 修复 source/pro-ai.js：新增浮动按钮 #proAiBtn「🤖 AI 助手」（被☰更多收集为菜单项），点击打开全屏 #proAiPanel 并 mount ProAI，含关闭按钮。
 - 新增 gap#3c：真实首页→☰更多→AI 助手→设置tab→服务商custom，断言风险提示/会话保存/关闭失效/Key保存方式/禁公用设备/一键清除/备份不含Key实际可见，且无手动容器。gap 9/9。
+
+## v12 加密UI真机问题修复
+- 保存方式标签“点这里切换 ▼”、选项带▼、白底menulist下拉；口令框仅选encrypted或锁定时显示；锁定显示全宽“🔓 解锁”按钮；错口令提示“口令错误或解锁失败”，对口令提示已解锁；选加密未填8位口令保存明确拒绝。
+- 自测 gap3e 真实首页→更多→AI助手→设置：会话口令隐藏→选加密口令显示→假Key保存→刷新锁定Key空解锁按钮可见→错口令拒绝→对口令解锁Key恢复→一键清除→刷新为空。截图 encrypted-saved/locked/cleared-mobile.png。注：刷新时既有SW跨域OCR SyntaxError '<' 为v76基线问题(S03/S04)，3e过滤该已知错误，其余pageerror为0。
+- 全量：D4/夹具/矩阵20/回归15/集成5/gap11/smoke/assets 全PASS exit=0，日志test-log.txt v12段。

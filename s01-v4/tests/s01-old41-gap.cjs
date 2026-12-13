@@ -75,6 +75,40 @@ for(const val of ['gemini','openai','deepseek','qwen','custom']){await pg.select
 await pg.selectOption('#paiProviderSel','free');await pg.waitForTimeout(100);v=await probe();assert(v.sel.value==='free'&&!v.sel.hidden&&!v.byokVisible,'切回免费服务商仍可见');
 assert.strictEqual(errs.length,0,'pageerror '+errs.join(';'));await ctx.close();});
 
+await t('3e真实入口加密保存刷新锁定错对口令解锁',async()=>{const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));pg.on('dialog',d=>d.accept());
+const openSettings=async(reload)=>{if(reload){await pg.reload({waitUntil:'domcontentloaded'});}else{await pg.goto(url);}await pg.waitForSelector('#moreBtn',{state:'visible',timeout:15000});await pg.click('#moreBtn');await pg.locator('#moreMenu button',{hasText:'AI 助手'}).first().click();await pg.waitForSelector('#proAiPanel',{state:'visible',timeout:15000});await pg.locator('#proAiPanel [data-tab="settings"]').click();await pg.waitForTimeout(300);};
+await openSettings();
+await pg.selectOption('#paiProviderSel','openai');await pg.waitForTimeout(150);
+let st=await pg.evaluate(()=>{const m=document.querySelector('#paiKeyModeSel'),pw=document.querySelector('#paiPassWrap');return{mode:m.value,modeText:m.options[m.selectedIndex].textContent,passDisplay:getComputedStyle(pw).display,unlockDisplay:getComputedStyle(document.querySelector('#paiUnlockBtn')).display};});
+assert(st.mode==='session'&&st.modeText.includes('▼')&&st.passDisplay==='none','会话模式口令框应隐藏且下拉有箭头 '+JSON.stringify(st));
+const inputs=pg.locator('#proAiPanel input');await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const key=[...card.querySelectorAll('input')].find(i=>i.placeholder.includes('API Key'));key.value='sk-test-fake-1234567890';key.dispatchEvent(new Event('input',{bubbles:true}));});
+await pg.selectOption('#paiKeyModeSel','encrypted');await pg.waitForTimeout(150);
+st=await pg.evaluate(()=>({passDisplay:getComputedStyle(document.querySelector('#paiPassWrap')).display,unlockDisplay:getComputedStyle(document.querySelector('#paiUnlockBtn')).display}));
+assert(st.passDisplay!=='none'&&st.unlockDisplay==='none','选加密口令框显示解锁按钮隐藏 '+JSON.stringify(st));
+await pg.fill('#paiPassInput','testpass123');
+await pg.locator('#proAiPanel button',{hasText:'保存设置'}).first().click();
+await pg.waitForFunction(()=>document.querySelector('#proAiPanel').textContent.includes('已保存'),null,{timeout:15000});
+await pg.screenshot({path:'/tmp/s01-encrypted-saved-mobile.png'});
+await openSettings(true);
+st=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const key=[...card.querySelectorAll('input')].find(i=>i.placeholder.includes('API Key'));return{mode:document.querySelector('#paiKeyModeSel').value,key:key.value,passDisplay:getComputedStyle(document.querySelector('#paiPassWrap')).display,unlockText:document.querySelector('#paiUnlockBtn').textContent,unlockDisplay:getComputedStyle(document.querySelector('#paiUnlockBtn')).display};});
+assert(st.mode==='encrypted'&&st.key===''&&st.passDisplay!=='none'&&st.unlockDisplay!=='none'&&st.unlockText.includes('解锁'),'刷新锁定解锁按钮可见 '+JSON.stringify(st));
+await pg.screenshot({path:'/tmp/s01-encrypted-locked-mobile.png'});
+await pg.fill('#paiPassInput','wrong123');await pg.click('#paiUnlockBtn');
+await pg.waitForFunction(()=>document.querySelector('#proAiPanel').textContent.includes('口令错误或解锁失败'),null,{timeout:15000});
+await pg.fill('#paiPassInput','testpass123');await pg.click('#paiUnlockBtn');
+await pg.waitForFunction(()=>document.querySelector('#proAiPanel').textContent.includes('已解锁加密保存的 Key'),null,{timeout:15000});
+const keyVal=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;return[...card.querySelectorAll('input')].find(i=>i.placeholder.includes('API Key')).value;});
+assert.strictEqual(keyVal,'sk-test-fake-1234567890');
+await pg.locator('#proAiPanel button',{hasText:'一键清除 API Key'}).first().click();
+await pg.waitForFunction(()=>document.querySelector('#proAiPanel').textContent.includes('API Key 已清除'),null,{timeout:15000});
+await openSettings(true);
+const afterClear=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const key=[...card.querySelectorAll('input')].find(i=>i.placeholder.includes('API Key'));return{key:key.value,unlockDisplay:getComputedStyle(document.querySelector('#paiUnlockBtn')).display};});
+assert.strictEqual(afterClear.key,'');assert.strictEqual(afterClear.unlockDisplay,'none','清除后无解锁按钮');
+await pg.screenshot({path:'/tmp/s01-encrypted-cleared-mobile.png'});
+const realErrs=errs.filter(e=>!e.includes("Unexpected token '<'"));
+assert.strictEqual(realErrs.length,0,'pageerror '+errs.join(';'));await ctx.close();});
+
+
 await browser.close();srv.close();
 console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
 })();
