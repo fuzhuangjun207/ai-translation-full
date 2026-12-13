@@ -896,7 +896,14 @@
           var vr = await window.__batch5.ocrVision(dataUrl, toLang);
           if (vr && vr.segments && vr.segments.length) return vr;
           if (vr && vr.engine) return vr; // 视觉确认无文字:如实空结果,不再本地乱认
-        } catch (e) { /* 视觉失败落本地OCR兜底 */ }
+        } catch (e) {
+          // 自带Key已配置却视觉失败:如实报错带环节,禁止静默落本地Tesseract把乱码当结果(2026-12-13真机根因)
+          var ks = window.__keyStore ? window.__keyStore.getSettings() : {};
+          if (ks && ks.apiKey && ks.provider && ks.provider !== 'free') {
+            var msg = 'Gemini视觉OCR失败(' + (e && e.message || e) + ')。已停止,未用本地乱码冒充结果,请检查网络/Key后重试。';
+            return { detectedLang: 'en', segments: [{ source: '⚠️ ' + msg, translation: msg }], fullSource: msg, fullTranslation: msg, engine: 'vision-ocr-error' };
+          }
+        }
       }
       await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");

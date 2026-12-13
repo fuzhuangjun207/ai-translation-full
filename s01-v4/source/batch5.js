@@ -208,6 +208,7 @@ function ocrCleanSegments(segs,to){
  return out;
 }
 function ocrVision(dataUrl,to){
+ var t0=Date.now();window.__ocrDiag={stage:'start',inputChars:dataUrl.length};
  var s=settings();
  var ownIntent=(s.provider&&s.provider!=='free')||(!s.provider&&!!s.apiKey);
  if(!ownIntent||!s.apiKey||!s.baseURL||!s.model)return Promise.resolve(null); // 无自带Key:不外发,本地OCR兜底
@@ -240,12 +241,12 @@ function ocrVision(dataUrl,to){
     var segs=ocrCleanSegments(j.segments,to);
     return{detectedLang:j.detectedLang||'en',segments:segs,
      fullSource:segs.map(function(x){return x.source}).join('\n\n'),
-     fullTranslation:segs.map(function(x){return x.translation}).join('\n\n'),engine:'vision-ocr-once'};
+     fullTranslation:segs.map(function(x){return x.translation}).join('\n\n'),engine:'vision-ocr-once',diag:{totalMs:Date.now()-t0,rawChars:txt.length,segments:segs.length}};
    });
  }
  // 文字图需更高分辨率:1600px/q0.85(识物1024足够,小字海报1024会糊)
  return downscale(dataUrl,1600).then(function(big){
-  dataUrl=big;
+  dataUrl=big;window.__ocrDiag={stage:'gemini',preprocessMs:Date.now()-t0,imgChars:big.length,model:model};
   return call(model).catch(function(err){
    if(isGem&&model!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available/i.test(String(err.message||'')+' '+String(err.body||''))))return call('gemini-3.5-flash-lite');
    throw err;
