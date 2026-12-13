@@ -87,7 +87,7 @@
     var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
     if (parsed.status === 'corrupt') bad.push('设置数据损坏（已保留原数据，未覆盖）');
     return {
-      ok: bad.length === 0, detail: bad.join('；'),
+      ok: bad.length === 0, readFailed: (set.status==='unavailable'||enc.status==='unavailable'||ses.status==='unavailable'), detail: bad.join('；'),
       settingsRaw: set.status === 'ok' ? set.value : null,
       encRaw: enc.status === 'ok' ? enc.value : null,
       sessionRaw: ses.status === 'ok' ? ses.value : null,
@@ -471,6 +471,8 @@
   function clearInner(all) {
     assertNoPendingJournal();
     var snap = snapshotStrict();
+    if (snap.ok !== true && (snap.readFailed || !all)) throw new Error('清除前无法完整读取存储，已拒绝清除，原数据未主动修改：' + snap.detail);
+    /* clearAll 且仅设置损坏：快照原始字节完整，允许清除全部作为逃生路径，失败仍可按原始字节回滚 */
     var fails = [];
     var r1 = removeVerified('session', SS_KEY); if (!r1.ok) fails.push(r1.detail);
     var r2 = removeVerified('local', LS_ENC); if (!r2.ok) fails.push(r2.detail);

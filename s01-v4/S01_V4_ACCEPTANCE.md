@@ -48,3 +48,18 @@ gap 新增 3b：Playwright 真实打开应用、mount ProAI、点击设置 tab�
 - 保存方式标签“点这里切换 ▼”、选项带▼、白底menulist下拉；口令框仅选encrypted或锁定时显示；锁定显示全宽“🔓 解锁”按钮；错口令提示“口令错误或解锁失败”，对口令提示已解锁；选加密未填8位口令保存明确拒绝。
 - 自测 gap3e 真实首页→更多→AI助手→设置：会话口令隐藏→选加密口令显示→假Key保存→刷新锁定Key空解锁按钮可见→错口令拒绝→对口令解锁Key恢复→一键清除→刷新为空。截图 encrypted-saved/locked/cleared-mobile.png。注：刷新时既有SW跨域OCR SyntaxError '<' 为v76基线问题(S03/S04)，3e过滤该已知错误，其余pageerror为0。
 - 全量：D4/夹具/矩阵20/回归15/集成5/gap11/smoke/assets 全PASS exit=0，日志test-log.txt v12段。
+
+## v13 解锁反馈修复（e50faa5）
+- 根因：解锁成功/失败提示在设置卡最底部，iPhone 屏外不可见，看似点击无反应；口令未 trim。
+- 修复：解锁按钮正下方大字提示区（正在解锁/绿字成功回填/红字失败含已输入位数）并自动滚动可见；口令保存/解锁自动 trim，关闭自动大写/纠错，显示位数；按钮 pointer-events/z-index/touch-action 显式。链路核查：事件绑定正常、无遮挡禁用、unlock(trim口令) 调用、异常不吞、成功同步内存/界面/锁定、错口令明确失败。真实首页入口移动端自测通过。
+
+## 39dc3cf iPhone Safari 真机记录
+真机已验证（独立测试站，假 Key，截图+用户确认）：会话保存成功、刷新 Key 仍在、完全关闭重开失效、加密保存刷新锁定 Key 为空、正确口令解锁成功回填、一键清除。
+剩余待测（未标通过）：无痕模式、内存模式、换 Key、导出、导入、切后台、错口令真机。
+
+## v14 clearInner 快照守卫（ChatGPT 对 39dc3cf 审查阻断项）
+- 问题：clearInner 执行 snapshotStrict() 后未检查 snap.ok 就 removeVerified，getItem 读取失败时快照不完整、回滚可能无法恢复。
+- 修复 source/key-store.js：snapshotStrict 新增 readFailed 标记（任一存储 getItem unavailable）；clearInner 在 snap.ok!==true 且（readFailed 或 clearKey）时立即抛错“清除前无法完整读取存储，已拒绝清除，原数据未主动修改”，不执行任何 removeItem/setItem。例外：clearAll 且仅设置数据损坏时原始字节快照完整，保留清除全部逃生路径（矩阵“设置损坏”用例），失败仍按原始字节回滚。
+- 新增故障注入回归 2 项（回归 15→17）：local/session getItem 异常 × clearKey/clearAll，断言拒绝提示、remove/set 调用数为 0、设置/密文/session Key 原数据不变。
+- 重跑完整矩阵：D4 PASS、夹具 evil 正确 FAIL、矩阵 20/20、回归 17/17、集成 5/5、gap 11/11、smoke PASS、assets PASS，全部 exit=0，日志 test-log.txt v14 段，增量 diff v14-fix.diff。
+- 状态：已修改待测试，等待 ChatGPT 独立审查，不宣布 S01 验收通过。未改冻结分支/gh-pages，未部署生产，未进 S02。

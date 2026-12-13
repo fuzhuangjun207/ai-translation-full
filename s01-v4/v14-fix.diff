@@ -1,0 +1,35 @@
+diff --git a/s01-v4/source/key-store.js b/s01-v4/source/key-store.js
+index f515116..14e6b58 100644
+--- a/s01-v4/source/key-store.js
++++ b/s01-v4/source/key-store.js
+@@ -87,7 +87,7 @@
+     var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
+     if (parsed.status === 'corrupt') bad.push('设置数据损坏（已保留原数据，未覆盖）');
+     return {
+-      ok: bad.length === 0, detail: bad.join('；'),
++      ok: bad.length === 0, readFailed: (set.status==='unavailable'||enc.status==='unavailable'||ses.status==='unavailable'), detail: bad.join('；'),
+       settingsRaw: set.status === 'ok' ? set.value : null,
+       encRaw: enc.status === 'ok' ? enc.value : null,
+       sessionRaw: ses.status === 'ok' ? ses.value : null,
+@@ -471,6 +471,8 @@
+   function clearInner(all) {
+     assertNoPendingJournal();
+     var snap = snapshotStrict();
++    if (snap.ok !== true && (snap.readFailed || !all)) throw new Error('清除前无法完整读取存储，已拒绝清除，原数据未主动修改：' + snap.detail);
++    /* clearAll 且仅设置损坏：快照原始字节完整，允许清除全部作为逃生路径，失败仍可按原始字节回滚 */
+     var fails = [];
+     var r1 = removeVerified('session', SS_KEY); if (!r1.ok) fails.push(r1.detail);
+     var r2 = removeVerified('local', LS_ENC); if (!r2.ok) fails.push(r2.detail);
+diff --git a/s01-v4/tests/s01-v4-regression.cjs b/s01-v4/tests/s01-v4-regression.cjs
+index 1116054..62d92a7 100644
+--- a/s01-v4/tests/s01-v4-regression.cjs
++++ b/s01-v4/tests/s01-v4-regression.cjs
+@@ -26,5 +26,8 @@ await t('writeKey非字符串被拒回滚',async()=>{const ls=storage(),ss=stora
+ 
+ await t('settingsSnapshot截断/缺字段journal恢复失败保留原数据与journal',async()=>{const trunc={provider:'free',baseURL:''};const cases=[validJournal({settingsSnapshot:null}),validJournal({settingsSnapshot:trunc}),validJournal({settingsSnapshot:{provider:'free',baseURL:'',model:'',freeEnabled:true}}),validJournal({settingsSnapshot:{baseURL:'',model:'',freeEnabled:true,keyStorageMode:'session'}}),validJournal({settingsSnapshot:{...base,freeEnabled:'yes'}})];for(const raw of cases){const ls=storage(),ss=storage();ls.setItem('a','new');ls.setItem(J,raw);const ks=load(ls,ss);const st=ks.getSettings();assert.strictEqual(st.importRecoveryState,'pending',raw);assert.notStrictEqual(st.importRecoveryState,'recovered');assert(!(st.importRecoveryNotice||'').includes('已自动回滚'),raw);assert.strictEqual(ls.getItem('a'),'new','原数据须保留');assert.strictEqual(ls.getItem(J),raw,'journal不得误删');}});
+ await t('settingsSnapshot缺字段导入计划被拒未开始',async()=>{for(const ssnap of [null,{provider:'free'},{...base,model:undefined}]){const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);let ran=false;await assert.rejects(ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:ssnap},async()=>{ran=true;}),/settingsSnapshot/);assert(!ran);assert.strictEqual(ls.getItem('a'),'old');assert.strictEqual(ls.getItem(J),null);}});
++
++await t('clearKey快照getItem异常拒绝清除原数据不变',async()=>{for(const which of ['local','session']){const ls=storage(),ss=storage();ls.setItem(SET,JSON.stringify(base));ls.setItem('proai.key.enc.v1','ENC');ss.setItem('proai.sessionKey.v1','K');const ks=load(ls,ss);const tgt=which==='local'?ls:ss;const og=tgt.getItem,os=tgt.setItem,orm=tgt.removeItem;let destructive=0;tgt.getItem=k=>{if(k!==J)throw new Error('getItem boom');return og(k);};tgt.setItem=(k,v)=>{destructive++;return os(k,v);};tgt.removeItem=k=>{destructive++;return orm(k);};await assert.rejects(ks.clearKey(),/清除前无法完整读取存储，已拒绝清除，原数据未主动修改/);tgt.getItem=og;tgt.setItem=os;tgt.removeItem=orm;assert.strictEqual(destructive,0,which+'不得执行remove/set');assert.strictEqual(ls.getItem(SET),JSON.stringify(base));assert.strictEqual(ls.getItem('proai.key.enc.v1'),'ENC');assert.strictEqual(ss.getItem('proai.sessionKey.v1'),'K');}});
++await t('clearAll快照getItem异常拒绝清除原数据不变',async()=>{for(const which of ['local','session']){const ls=storage(),ss=storage();ls.setItem(SET,JSON.stringify(base));ls.setItem('proai.key.enc.v1','ENC');ss.setItem('proai.sessionKey.v1','K');const ks=load(ls,ss);const tgt=which==='local'?ls:ss;const og=tgt.getItem,os=tgt.setItem,orm=tgt.removeItem;let destructive=0;tgt.getItem=k=>{if(k!==J)throw new Error('getItem boom');return og(k);};tgt.setItem=(k,v)=>{destructive++;return os(k,v);};tgt.removeItem=k=>{destructive++;return orm(k);};await assert.rejects(ks.clearAll(),/清除前无法完整读取存储，已拒绝清除，原数据未主动修改/);tgt.getItem=og;tgt.setItem=os;tgt.removeItem=orm;assert.strictEqual(destructive,0,which+'不得执行remove/set');assert.strictEqual(ls.getItem(SET),JSON.stringify(base));assert.strictEqual(ls.getItem('proai.key.enc.v1'),'ENC');assert.strictEqual(ss.getItem('proai.sessionKey.v1'),'K');}});
+ console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
+ })();
