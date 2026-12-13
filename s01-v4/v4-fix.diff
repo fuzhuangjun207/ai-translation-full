@@ -1,0 +1,326 @@
+diff --git a/s01v3/source/batch1.js b/s01v4/source/batch1.js
+index d2b3eec..8e417a0 100644
+--- a/s01v3/source/batch1.js
++++ b/s01v4/source/batch1.js
+@@ -92,9 +92,23 @@
+     var sk = settingsBackupKey();
+     var targetKeys = Object.keys(v.backup.data).filter(function (k) { return k !== sk; });
+     var snapshot = {};
+-    targetKeys.forEach(function (k) { snapshot[k] = LS.getItem(k); });
+-    if (!jset('batch1.preRestoreBackup.v1', { at: new Date().toISOString(), snapshot: snapshot }))
+-      return { ok: false, error: '导入前自动备份写入失败，导入未开始。' };
++    try {
++      targetKeys.forEach(function (k) {
++        var raw = LS.getItem(k);
++        if (raw !== null && typeof raw !== 'string') throw new Error('快照值类型无效：' + k);
++        snapshot[k] = raw;
++      });
++    } catch (e) {
++      return { ok: false, error: '导入前快照失败，导入未开始：' + (e && e.message || e) };
++    }
++    var preRestore = JSON.stringify({ at: new Date().toISOString(), snapshot: snapshot });
++    try {
++      LS.setItem('batch1.preRestoreBackup.v1', preRestore);
++      if (LS.getItem('batch1.preRestoreBackup.v1') !== preRestore)
++        return { ok: false, error: '导入前自动备份回读不一致，导入未开始。' };
++    } catch (e) {
++      return { ok: false, error: '导入前自动备份写入失败，导入未开始：' + (e && e.message || e) };
++    }
+     var existingKey = window.__keyStore.hasKey();
+     try {
+       await window.__keyStore.runImport(
+diff --git a/s01v3/source/key-store.js b/s01v4/source/key-store.js
+index cf2a610..1e7079e 100644
+--- a/s01v3/source/key-store.js
++++ b/s01v4/source/key-store.js
+@@ -222,26 +222,92 @@
+   }
+ 
+   /* ---- 导入 journal 恢复（D2，加载时先于消费方） ---- */
++  var KEY_RELATED = {};
++  KEY_RELATED[LS_SETTINGS] = 1; KEY_RELATED[SS_KEY] = 1;
++  KEY_RELATED[LS_ENC] = 1; KEY_RELATED[LS_JOURNAL] = 1;
++  function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
++  function validateSettingsSnapshot(v, allowNull) {
++    if (v == null) return allowNull ? { ok: true, value: null } : { ok: false, detail: 'settingsSnapshot 缺失' };
++    if (!isPlainObject(v)) return { ok: false, detail: 'settingsSnapshot 不是对象' };
++    var allowed = { provider: 1, baseURL: 1, model: 1, freeEnabled: 1, keyStorageMode: 1 };
++    var bad = Object.keys(v).filter(function (k) { return !allowed[k]; });
++    if (bad.length) return { ok: false, detail: 'settingsSnapshot 含未登记字段：' + bad.join(',') };
++    if (('provider' in v && typeof v.provider !== 'string') ||
++        ('baseURL' in v && typeof v.baseURL !== 'string') ||
++        ('model' in v && typeof v.model !== 'string') ||
++        ('freeEnabled' in v && typeof v.freeEnabled !== 'boolean') ||
++        ('keyStorageMode' in v && ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0))
++      return { ok: false, detail: 'settingsSnapshot 字段类型无效' };
++    return { ok: true, value: cleanSettings(v) };
++  }
++  /* 严格校验：结构/targetKeys/snapshot 必须一一对应，损坏绝不误报恢复成功 */
++  function validateJournal(j) {
++    if (!isPlainObject(j)) return { ok: false, detail: 'journal 不是对象' };
++    var allowed = { id: 1, startedAt: 1, phase: 1, targetKeys: 1, snapshot: 1, settingsSnapshot: 1 };
++    var extra = Object.keys(j).filter(function (k) { return !allowed[k]; });
++    if (extra.length) return { ok: false, detail: 'journal 含未登记字段：' + extra.join(',') };
++    if (typeof j.id !== 'string' || !j.id) return { ok: false, detail: 'journal.id 无效' };
++    if (typeof j.startedAt !== 'string' || isNaN(Date.parse(j.startedAt))) return { ok: false, detail: 'journal.startedAt 无效' };
++    if (j.phase !== 'started') return { ok: false, detail: 'journal.phase 无效：' + String(j.phase) };
++    if (!Array.isArray(j.targetKeys)) return { ok: false, detail: 'journal.targetKeys 不是数组' };
++    var seen = {};
++    for (var i = 0; i < j.targetKeys.length; i++) {
++      var k = j.targetKeys[i];
++      if (typeof k !== 'string' || !k) return { ok: false, detail: 'journal.targetKeys 含无效键' };
++      if (KEY_RELATED[k]) return { ok: false, detail: 'journal.targetKeys 含 Key 相关键：' + k };
++      if (seen[k]) return { ok: false, detail: 'journal.targetKeys 重复：' + k };
++      seen[k] = 1;
++    }
++    if (!isPlainObject(j.snapshot)) return { ok: false, detail: 'journal.snapshot 不是对象' };
++    var snapKeys = Object.keys(j.snapshot);
++    if (snapKeys.length !== j.targetKeys.length ||
++        snapKeys.some(function (k) { return !seen[k]; }))
++      return { ok: false, detail: 'journal.snapshot 与 targetKeys 不一一对应' };
++    for (var n = 0; n < snapKeys.length; n++) {
++      var v = j.snapshot[snapKeys[n]];
++      if (v !== null && typeof v !== 'string')
++        return { ok: false, detail: 'journal.snapshot[' + snapKeys[n] + '] 不是字符串或 null' };
++    }
++    if (!('settingsSnapshot' in j)) return { ok: false, detail: 'journal.settingsSnapshot 缺失' };
++    var ss = validateSettingsSnapshot(j.settingsSnapshot, true);
++    if (!ss.ok) return { ok: false, detail: 'journal.' + ss.detail };
++    return { ok: true, journal: {
++      id: j.id, startedAt: j.startedAt, phase: j.phase,
++      targetKeys: j.targetKeys.slice(), snapshot: Object.assign({}, j.snapshot),
++      settingsSnapshot: ss.value } };
++  }
+   function parseJournal(raw) {
+-    try {
+-      var j = JSON.parse(raw);
+-      if (!j || typeof j !== 'object' || !j.snapshot || typeof j.snapshot !== 'object') return null;
+-      return j;
+-    } catch (e) { return null; }
++    var j;
++    try { j = JSON.parse(raw); } catch (e) { return { ok: false, detail: 'journal JSON 损坏：' + (e && e.message || e) }; }
++    return validateJournal(j);
+   }
+   function rollbackJournal(j) {
++    var v = validateJournal(j);
++    if (!v.ok) return ['journal 校验失败，未执行恢复：' + v.detail];
++    j = v.journal;
+     var fails = [];
+-    Object.keys(j.snapshot).forEach(function (k) {
+-      if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL) return;
++    j.targetKeys.forEach(function (k) {
+       var r = restoreRaw('local', k, j.snapshot[k]);
+-      if (!r.ok) fails.push(r.detail);
++      if (!r.ok) { fails.push(r.detail); return; }
++      var back = readStrict('local', k);
++      var expect = j.snapshot[k];
++      if ((expect === null && back.status !== 'absent') ||
++          (expect !== null && (back.status !== 'ok' || back.value !== expect)))
++        fails.push('回滚后回读不一致：' + k);
+     });
+     if (j.settingsSnapshot) {
+       var cur = deriveState();
+-      if (!cur.legacyKey) {
++      if (cur.legacyKey) fails.push('旧版明文 Key 未迁移，设置快照未恢复');
++      else if (cur.parsed.status === 'corrupt') fails.push('本机设置损坏，设置快照未恢复');
++      else {
+         var merged = Object.assign({}, j.settingsSnapshot, { keyStorageMode: cur.mode });
+         var r2 = writeSettings(merged);
+         if (!r2.ok) fails.push(r2.detail);
++        else {
++          var after = deriveState();
++          if (JSON.stringify(cleanSettings(after.settings)) !== JSON.stringify(cleanSettings(merged)))
++            fails.push('设置快照恢复后回读不一致');
++        }
+       }
+     }
+     return fails;
+@@ -250,9 +316,9 @@
+     var jr = readStrict('local', LS_JOURNAL);
+     if (jr.status === 'absent') { importRecovery = { state: 'none', detail: '' }; return { ok: true }; }
+     if (jr.status !== 'ok') { importRecovery = { state: 'failed', detail: 'journal 存储不可用' }; return { ok: false, detail: importRecovery.detail }; }
+-    var j = parseJournal(jr.value);
+-    if (!j) { importRecovery = { state: 'failed', detail: 'journal 损坏，已保留待人工处理' }; return { ok: false, detail: importRecovery.detail }; }
+-    var fails = rollbackJournal(j);
++    var parsed = parseJournal(jr.value);
++    if (!parsed.ok) { importRecovery = { state: 'failed', detail: 'journal 损坏（' + parsed.detail + '），已保留待人工处理，未误报恢复成功' }; return { ok: false, detail: importRecovery.detail }; }
++    var fails = rollbackJournal(parsed.journal);
+     if (fails.length) { importRecovery = { state: 'failed', detail: fails.join('；') }; return { ok: false, detail: importRecovery.detail }; }
+     var rm = removeVerified('local', LS_JOURNAL);
+     if (!rm.ok) { importRecovery = { state: 'failed', detail: rm.detail }; return { ok: false, detail: rm.detail }; }
+@@ -447,26 +513,47 @@
+       assertNoPendingJournal();
+       var st = deriveState();
+       if (st.parsed.status === 'corrupt') throw new Error('本机设置损坏，导入已拒绝，原数据保留。');
+-      var journal = {
++      if (!isPlainObject(plan)) throw new Error('导入计划无效，导入未开始。');
++      if (typeof workFn !== 'function') throw new Error('导入执行函数无效，导入未开始。');
++      var candidate = {
+         id: 'imp-' + Date.now(), startedAt: new Date().toISOString(), phase: 'started',
+-        targetKeys: plan.targetKeys || [], snapshot: plan.snapshot || {},
+-        settingsSnapshot: plan.settingsSnapshot || null
++        targetKeys: plan.targetKeys, snapshot: plan.snapshot,
++        settingsSnapshot: ('settingsSnapshot' in plan) ? plan.settingsSnapshot : null
+       };
+-      Object.keys(journal.snapshot).forEach(function (k) {
+-        if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL)
+-          throw new Error('导入计划不得直接处理 Key 相关键：' + k);
++      var v = validateJournal(candidate);
++      if (!v.ok) throw new Error('导入计划校验失败，导入未开始：' + v.detail);
++      var journal = v.journal;
++      /* 快照必须与当前真实状态一致，否则快照已过期/不完整，终止导入 */
++      journal.targetKeys.forEach(function (k) {
++        var cur = readStrict('local', k);
++        if (cur.status === 'unavailable')
++          throw new Error('导入前快照校验失败：' + k + ' 存储不可用，导入未开始。');
++        var curRaw = cur.status === 'ok' ? cur.value : null;
++        if (curRaw !== journal.snapshot[k])
++          throw new Error('导入前快照与当前数据不一致（' + k + '），导入未开始，请重新发起导入。');
+       });
++      if (journal.settingsSnapshot &&
++          JSON.stringify(journal.settingsSnapshot) !== JSON.stringify(cleanSettings(st.settings)))
++        throw new Error('导入前设置快照与当前设置不一致，导入未开始，请重新发起导入。');
+       var wj = writeVerified('local', LS_JOURNAL, JSON.stringify(journal));
+       if (!wj.ok) throw new Error('导入未开始：journal 写入失败（' + wj.detail + '）');
++      var registered = {};
++      journal.targetKeys.forEach(function (k) { registered[k] = 1; });
+       var helpers = {
+         writeKey: function (k, raw) {
+-          if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL)
+-            throw new Error('禁止绕过 key-store 直接写 Key 相关键：' + k);
++          if (typeof k !== 'string' || !registered[k])
++            throw new Error('禁止写入未登记、未纳入快照的键：' + String(k) + '。导入事务已中止并回滚。');
++          if (typeof raw !== 'string')
++            throw new Error('导入写入值必须是字符串：' + k);
+           var r = writeVerified('local', k, raw);
+           if (!r.ok) throw new Error(r.detail);
+           return true;
+         },
+-        applySettings: function (imp) { return applyImportedNonSensitiveSettingsInner(imp); }
++        applySettings: function (imp) {
++          if (!journal.settingsSnapshot)
++            throw new Error('导入计划未登记设置快照，禁止修改设置。导入事务已中止并回滚。');
++          return applyImportedNonSensitiveSettingsInner(imp);
++        }
+       };
+       return Promise.resolve().then(function () { return workFn(helpers); }).then(function (result) {
+         var rm = removeVerified('local', LS_JOURNAL);
+diff --git a/s01v4/tests/d4-fixture-test.cjs b/s01v4/tests/d4-fixture-test.cjs
+new file mode 100644
+index 0000000..508929a
+--- /dev/null
++++ b/s01v4/tests/d4-fixture-test.cjs
+@@ -0,0 +1,24 @@
++/* D4 violation fixture: creates temp evil source, asserts scanner FAILs; clean source PASSes */
++const fs=require('fs'),os=require('os'),path=require('path'),{spawnSync}=require('child_process');
++const scanner=path.join(__dirname,'d4-static-scan.cjs');
++const clean=process.env.ROOT||path.join(__dirname,'..','source');
++let fail=0;
++function run(root){return spawnSync(process.execPath,[scanner,root],{encoding:'utf8'});}
++const good=run(clean);console.log(good.stdout);console.log('clean exit='+good.status);
++if(good.status!==0){console.log('FAIL clean source should PASS');fail++;}
++const dir=fs.mkdtempSync(path.join(os.tmpdir(),'d4-evil-'));
++fs.copyFileSync(path.join(clean,'key-store.js'),path.join(dir,'key-store.js'));
++fs.copyFileSync(path.join(clean,'batch1.js'),path.join(dir,'batch1.js'));
++fs.copyFileSync(path.join(clean,'pro-ai.js'),path.join(dir,'pro-ai.js'));
++fs.writeFileSync(path.join(dir,'evil.js'),[
++ "localStorage.setItem('proai.settings.v1','x');",
++ "window.__keyStore.clearKey();",
++ "const k='proai.'+'settings.v1'; localStorage[k]='x';",
++ "const {saveSettings}=window.__keyStore; saveSettings({});",
++ "eval('1');"
++].join('\n'));
++const bad=run(dir);console.log(bad.stdout);console.log('evil exit='+bad.status);
++if(bad.status===0||!/D4 SCAN FAIL/.test(bad.stdout)){console.log('FAIL evil fixture should FAIL');fail++;}
++else console.log('PASS evil fixture correctly FAIL');
++fs.rmSync(dir,{recursive:true,force:true});
++console.log(fail?'TOTAL FAIL':'TOTAL PASS');process.exit(fail?1:0);
+diff --git a/s01v3/tests/s01-final-test.cjs b/s01v4/tests/s01-final-test.cjs
+index f76f4b6..057c85b 100644
+--- a/s01v3/tests/s01-final-test.cjs
++++ b/s01v4/tests/s01-final-test.cjs
+@@ -22,9 +22,9 @@ await t('B 加密写失败旧密文不变',async()=>{const ls=storage(),ss=stora
+ await t('B 清除remove失败明确失败Key仍在',async()=>{const ls=storage(),ss=storage();let ks=load(ls,ss);await ks.saveSettings({...base,apiKey:'K1',keyStorageMode:'session'});const c={n:0};fault(ss,'removeItem',SSK,'noop',c);await assert.rejects(ks.clearKey());assert(c.n>=1);assert.strictEqual(ss.getItem(SSK),'K1');});
+ await t('B 存储不可用清除/保存失败',async()=>{const ls=storage(),ss=storage();let ks=load(ls,ss);await ks.saveSettings({...base,apiKey:'K1',keyStorageMode:'session'});ks=load(null,ss);await assert.rejects(ks.clearKey());assert.strictEqual(ks.getSettings().storageState,'unavailable');});
+ await t('A 清除成功四处空刷新无Key',async()=>{const ls=storage(),ss=storage();let ks=load(ls,ss);await ks.saveSettings({...base,apiKey:'K1',keyStorageMode:'encrypted'},'pass1234');await ks.clearKey();assert.strictEqual(ls.getItem(ENC),null);assert.strictEqual(ss.getItem(SSK),null);ks=load(ls,ss);assert.strictEqual(ks.getSettings().apiKey,'');assert(!ks.hasKey());});
+-await t('D 导入journal中断恢复回滚含删新增键',async()=>{const ls=storage(),ss=storage();ls.setItem('appearance-theme','dark');ls.setItem(J,JSON.stringify({id:'x',snapshot:{'appearance-theme':'dark','newkey':null},settingsSnapshot:{...base,keyStorageMode:'session'}}));ls.setItem('appearance-theme','light');ls.setItem('newkey','v');const ks=load(ls,ss);assert.strictEqual(ls.getItem('appearance-theme'),'dark');assert.strictEqual(ls.getItem('newkey'),null);assert.strictEqual(ls.getItem(J),null);assert.strictEqual(ks.getSettings().importRecoveryState,'recovered');});
+-await t('A/B 导入成功删journal/失败回滚',async()=>{const ls=storage(),ss=storage();ls.setItem('appearance-theme','dark');const ks=load(ls,ss);await ks.runImport({targetKeys:['appearance-theme'],snapshot:{'appearance-theme':'dark'},settingsSnapshot:base},async h=>{h.writeKey('appearance-theme','light');});assert.strictEqual(ls.getItem('appearance-theme'),'light');assert.strictEqual(ls.getItem(J),null);await assert.rejects(ks.runImport({targetKeys:['appearance-theme'],snapshot:{'appearance-theme':'light'},settingsSnapshot:base},async h=>{h.writeKey('appearance-theme','x');throw new Error('boom');}));assert.strictEqual(ls.getItem('appearance-theme'),'light');assert.strictEqual(ls.getItem(J),null);});
+-await t('B 导入journal写失败不开始',async()=>{const ls=storage(),ss=storage();const ks=load(ls,ss);const c={n:0};fault(ls,'setItem',J,'throw',c);let ran=false;await assert.rejects(ks.runImport({targetKeys:[],snapshot:{},settingsSnapshot:base},async()=>{ran=true;}));assert(c.n>=1);assert(!ran);});
++await t('D 导入journal中断恢复回滚含删新增键',async()=>{const ls=storage(),ss=storage();ls.setItem('appearance-theme','dark');ls.setItem(J,JSON.stringify({id:'imp-x',startedAt:new Date().toISOString(),phase:'started',targetKeys:['appearance-theme','newkey'],snapshot:{'appearance-theme':'dark','newkey':null},settingsSnapshot:{...base,keyStorageMode:'session'}}));ls.setItem('appearance-theme','light');ls.setItem('newkey','v');const ks=load(ls,ss);assert.strictEqual(ls.getItem('appearance-theme'),'dark');assert.strictEqual(ls.getItem('newkey'),null);assert.strictEqual(ls.getItem(J),null);assert.strictEqual(ks.getSettings().importRecoveryState,'recovered');});
++await t('A/B 导入成功删journal/失败回滚',async()=>{const ls=storage(),ss=storage();ls.setItem('appearance-theme','dark');const ks=load(ls,ss);await ks.runImport({targetKeys:['appearance-theme'],snapshot:{'appearance-theme':'dark'},settingsSnapshot:ks.exportNonSensitiveSettings()},async h=>{h.writeKey('appearance-theme','light');});assert.strictEqual(ls.getItem('appearance-theme'),'light');assert.strictEqual(ls.getItem(J),null);await assert.rejects(ks.runImport({targetKeys:['appearance-theme'],snapshot:{'appearance-theme':'light'},settingsSnapshot:ks.exportNonSensitiveSettings()},async h=>{h.writeKey('appearance-theme','x');throw new Error('boom');}));assert.strictEqual(ls.getItem('appearance-theme'),'light');assert.strictEqual(ls.getItem(J),null);});
++await t('B 导入journal写失败不开始',async()=>{const ls=storage(),ss=storage();const ks=load(ls,ss);const c={n:0};fault(ls,'setItem',J,'throw',c);let ran=false;await assert.rejects(ks.runImport({targetKeys:[],snapshot:{},settingsSnapshot:ks.exportNonSensitiveSettings()},async()=>{ran=true;}));assert(c.n>=1);assert(!ran);});
+ await t('C 并发保存串行最终一致',async()=>{const ls=storage(),ss=storage();const ks=load(ls,ss);await Promise.all([ks.saveSettings({...base,apiKey:'A',keyStorageMode:'encrypted'},'pass1234'),ks.saveSettings({...base,apiKey:'B',keyStorageMode:'session'})]);const ks2=load(ls,ss);assert.strictEqual(ks2.getSettings().apiKey,'B');assert.strictEqual(ls.getItem(ENC),null);});
+ await t('B 设置损坏不覆盖区分状态',async()=>{const ls=storage(),ss=storage();ls.setItem(SET,'{bad json');const ks=load(ls,ss);assert.strictEqual(ks.getSettings().storageState,'corrupt');await assert.rejects(ks.saveSettings({...base,apiKey:'K',keyStorageMode:'session'}));assert.strictEqual(ls.getItem(SET),'{bad json');await ks.clearAll();assert.strictEqual(ls.getItem(SET),null);});
+ await t('B 解锁删SS失败不回退旧Key警告',async()=>{const ls=storage(),ss=storage();let ks=load(ls,ss);await ks.saveSettings({...base,apiKey:'NEW',keyStorageMode:'encrypted'},'pass1234');ss.setItem(SSK,'OLD');ks=load(ls,ss);const c={n:0};fault(ss,'removeItem',SSK,'noop',c);await ks.unlock('pass1234');assert(c.n>=1);assert.strictEqual(ks.getSettings().apiKey,'NEW');assert(ks.getSettings().warnings.length);ks=load(ls,ss);assert.strictEqual(ks.getSettings().apiKey,'');});
+diff --git a/s01v3/tests/s01-import-integration.cjs b/s01v4/tests/s01-import-integration.cjs
+index 07d7778..6e4a01b 100644
+--- a/s01v3/tests/s01-import-integration.cjs
++++ b/s01v4/tests/s01-import-integration.cjs
+@@ -121,6 +121,34 @@ async function main() {
+     await ctx.close();
+   });
+ 
++  await t('pro-ai设置面板显示journal恢复回滚提示', async () => {
++    const { ctx, pg } = await freshPage();
++    await pg.evaluate(async () => {
++      localStorage.setItem('appearance-theme', 'light');
++      localStorage.setItem('proai.import.journal.v1', JSON.stringify({
++        id: 'imp-proai', startedAt: new Date().toISOString(), phase: 'started',
++        targetKeys: ['appearance-theme'], snapshot: { 'appearance-theme': 'dark' },
++        settingsSnapshot: { provider: 'custom', baseURL: 'https://x', model: 'old-model', freeEnabled: true, keyStorageMode: 'session' }
++      }));
++    });
++    await pg.reload();
++    await pg.waitForFunction(() => window.__keyStore && window.ProAI, null, { timeout: 15000 });
++    const out = await pg.evaluate(() => {
++      const host = document.createElement('div'); host.id = 'proai-test-host'; document.body.appendChild(host);
++      window.ProAI.mount(host);
++      host.querySelector('[data-tab="settings"]').click();
++      const errs = [...host.querySelectorAll('.pai-err')].map(e => e.textContent);
++      return { theme: localStorage.getItem('appearance-theme'),
++        journal: localStorage.getItem('proai.import.journal.v1'),
++        state: window.__keyStore.getSettings().importRecoveryState, errs };
++    });
++    assert.strictEqual(out.theme, 'dark');
++    assert.strictEqual(out.journal, null);
++    assert.strictEqual(out.state, 'recovered');
++    assert(out.errs.some(x => x.includes('已自动回滚')), 'pro-ai面板未显示回滚提示: ' + JSON.stringify(out.errs));
++    await ctx.close();
++  });
++
+   await browser.close(); srv.close();
+   console.log(lines.join('\n'));
+   console.log(`TOTAL ${pass} PASS ${fail} FAIL`);
+diff --git a/s01v4/tests/s01-v4-regression.cjs b/s01v4/tests/s01-v4-regression.cjs
+new file mode 100644
+index 0000000..7bf2637
+--- /dev/null
++++ b/s01v4/tests/s01-v4-regression.cjs
+@@ -0,0 +1,27 @@
++/* S01 v4 regression: import scope, journal strict validation, snapshot abort, concurrency, corruption */
++const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
++const ROOT=process.env.ROOT||path.join(__dirname,'..','source');
++const SRC=fs.readFileSync(path.join(ROOT,'key-store.js'),'utf8');
++let pass=0,fail=0;const lines=[];
++async function t(n,fn){try{await fn();pass++;lines.push('PASS '+n);}catch(e){fail++;lines.push('FAIL '+n+' :: '+(e&&e.stack||e));}}
++function storage(){const m=new Map();return{_m:m,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),key:i=>[...m.keys()][i]||null,get length(){return m.size;}};}
++function load(ls,ss){const g={console,TextEncoder,TextDecoder,crypto:require('crypto').webcrypto,btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),localStorage:ls,sessionStorage:ss};g.window=g;g.globalThis=g;vm.createContext(g);vm.runInContext(SRC,g);return g.__keyStore;}
++const SET='proai.settings.v1',J='proai.import.journal.v1';
++const base={provider:'free',baseURL:'',model:'',freeEnabled:true,keyStorageMode:'session'};
++const validJournal=(over)=>JSON.stringify(Object.assign({id:'imp-1',startedAt:new Date().toISOString(),phase:'started',targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},over||{}));
++(async()=>{
++await t('正常导入登记键写入成功',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);await ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>h.writeKey('a','new'));assert.strictEqual(ls.getItem('a'),'new');assert.strictEqual(ls.getItem(J),null);});
++await t('未登记键写入被拒且回滚',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);await assert.rejects(ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>{h.writeKey('a','new');h.writeKey('evil','x');}),/未登记/);assert.strictEqual(ls.getItem('a'),'old');assert.strictEqual(ls.getItem('evil'),null);assert.strictEqual(ls.getItem(J),null);});
++await t('未登记设置修改被拒',async()=>{const ls=storage(),ss=storage();const ks=load(ls,ss);await assert.rejects(ks.runImport({targetKeys:[],snapshot:{},settingsSnapshot:null},async h=>h.applySettings({provider:'x'})),/未登记设置快照/);});
++await t('计划snapshot缺键导入未开始',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);let ran=false;await assert.rejects(ks.runImport({targetKeys:['a','b'],snapshot:{a:'old'},settingsSnapshot:base},async()=>{ran=true;}),/不一一对应/);assert(!ran);assert.strictEqual(ls.getItem(J),null);});
++await t('计划snapshot多键/重复/Key键被拒',async()=>{for(const plan of [{targetKeys:['a'],snapshot:{a:null,b:null},settingsSnapshot:base},{targetKeys:['a','a'],snapshot:{a:null},settingsSnapshot:base},{targetKeys:[SET],snapshot:{[SET]:null},settingsSnapshot:base}]){const ls=storage(),ss=storage();const ks=load(ls,ss);await assert.rejects(ks.runImport(plan,async()=>{}));assert.strictEqual(ls.getItem(J),null);}});
++await t('快照过期与当前不一致终止',async()=>{const ls=storage(),ss=storage();ls.setItem('a','current');const ks=load(ls,ss);let ran=false;await assert.rejects(ks.runImport({targetKeys:['a'],snapshot:{a:'stale'},settingsSnapshot:base},async()=>{ran=true;}),/快照与当前数据不一致/);assert(!ran);assert.strictEqual(ls.getItem('a'),'current');});
++await t('设置快照不一致终止',async()=>{const ls=storage(),ss=storage();const ks=load(ls,ss);await assert.rejects(ks.runImport({targetKeys:[],snapshot:{},settingsSnapshot:{...base,model:'stale'}},async()=>{}),/设置快照与当前设置不一致/);});
++await t('损坏journal不误报恢复且保留',async()=>{const cases=['{bad',validJournal({phase:'done'}),validJournal({targetKeys:['a','b']}),validJournal({snapshot:{a:123}}),validJournal({snapshot:{a:'old',extra:null}}),validJournal({settingsSnapshot:{apiKey:'x'}}),validJournal({extraField:1}),JSON.stringify({snapshot:{a:'old'}})];for(const raw of cases){const ls=storage(),ss=storage();ls.setItem('a','new');ls.setItem(J,raw);const ks=load(ls,ss);assert.strictEqual(ks.getSettings().importRecoveryState,'pending',raw);assert(ks.getSettings().warnings.join(' ').includes('journal')||ks.getSettings().importRecoveryNotice,raw);assert.strictEqual(ls.getItem(J),raw);assert.strictEqual(ls.getItem('a'),'new');}});
++await t('有效journal中断恢复回滚验证',async()=>{const ls=storage(),ss=storage();ls.setItem('a','new');ls.setItem(J,validJournal());const ks=load(ls,ss);assert.strictEqual(ls.getItem('a'),'old');assert.strictEqual(ls.getItem(J),null);assert.strictEqual(ks.getSettings().importRecoveryState,'recovered');});
++await t('journal回滚写入失败不报恢复成功',async()=>{const ls=storage(),ss=storage();ls.setItem('a','new');ls.setItem(J,validJournal());const orig=ls.setItem.bind(ls);let n=0;ls.setItem=(k,v)=>{if(k==='a'){n++;throw new Error('Quota');}return orig(k,v);};const ks=load(ls,ss);assert(n>=1);assert.strictEqual(ls.getItem('a'),'new');assert(ls.getItem(J));assert.notStrictEqual(ks.getSettings().importRecoveryState,'recovered');});
++await t('并发导入串行第二快照过期被拒',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);const p1=ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>{await new Promise(r=>setTimeout(r,20));h.writeKey('a','first');});const p2=ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>h.writeKey('a','second'));await p1;await assert.rejects(p2,/不一致/);assert.strictEqual(ls.getItem('a'),'first');});
++await t('并发保存与导入串行一致',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);await Promise.all([ks.saveSettings({...base,apiKey:'K',keyStorageMode:'session'}),ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>h.writeKey('a','new'))]);assert.strictEqual(ls.getItem('a'),'new');assert.strictEqual(load(ls,ss).getSettings().apiKey,'K');});
++await t('writeKey非字符串被拒回滚',async()=>{const ls=storage(),ss=storage();ls.setItem('a','old');const ks=load(ls,ss);await assert.rejects(ks.runImport({targetKeys:['a'],snapshot:{a:'old'},settingsSnapshot:base},async h=>h.writeKey('a',123)),/必须是字符串/);assert.strictEqual(ls.getItem('a'),'old');});
++console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
++})();
