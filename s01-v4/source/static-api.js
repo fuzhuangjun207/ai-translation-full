@@ -887,8 +887,18 @@
       return result;
     },
     ocrTranslate: async function (a) {
-      await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var dataUrl = "data:" + (a.mimeType || "image/jpeg") + ";base64," + a.dataBase64;
+      var toLang = (a.to === "zh-CN" || a.to === "zh-TW" || a.to === "cht") ? "zh" : (a.to || "zh");
+      // 拍照文字专项:自带Key(Gemini)一次视觉请求提取+逐段翻译,不加载本地Tesseract、不逐段调翻译;
+      // 无自带Key或视觉失败才落本地OCR(本地处理不外发,不违反S02授权)
+      if (window.__batch5 && window.__batch5.ocrVision) {
+        try {
+          var vr = await window.__batch5.ocrVision(dataUrl, toLang);
+          if (vr && vr.segments && vr.segments.length) return vr;
+          if (vr && vr.engine) return vr; // 视觉确认无文字:如实空结果,不再本地乱认
+        } catch (e) { /* 视觉失败落本地OCR兜底 */ }
+      }
+      await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
       // v72/v73:乱码主导不显示;无文字自动识物(拍柜子显示柜子/cabinet),识物也失败才提示重拍
       if (out && out.data && out.data.__lowQuality) {

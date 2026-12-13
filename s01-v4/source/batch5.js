@@ -185,7 +185,75 @@ function visionRetry(dataUrl,shareIfBusy){
 function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small,true)})}
 s02ClearLegacyOnce();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',s02SyncRevokeBtn);else s02SyncRevokeBtn();
-window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl,_s02:{askConsent:s02AskConsent,sessionGrant:s02SessionGrant,oneTime:function(){return !!(s02Active&&s02Active.once)},activeId:function(){return s02Active?s02Active.id:null},revoke:s02Revoke,syncRevokeBtn:s02SyncRevokeBtn}};
+
+/* 拍照文字翻译专项(2026-12-13):自带Key时一次视觉请求完成整图文字提取+逐段翻译,
+   不再先跑本地Tesseract(慢/错字/漏行/图标误认汉字)再逐段调翻译接口。
+   无自带Key不静默发免费第三方(S02),由调用方落本地OCR。 */
+function ocrCleanSegments(segs,to){
+ var out=[],seen={};
+ (segs||[]).forEach(function(g){
+  var src=String((g&&g.source)||'').replace(/\s+\n/g,'\n').trim();
+  var tr=String((g&&g.translation)||'').trim();
+  if(!src)return;
+  var key=src.replace(/\s+/g,'').toLowerCase();
+  if(seen[key])return; // 去重:完全重复段只留一份
+  // 被已保留段完整包含的碎段丢弃(重复识别),但不删正常内容
+  for(var i=0;i<out.length;i++){var k2=out[i].source.replace(/\s+/g,'').toLowerCase();if(k2.length>key.length&&k2.indexOf(key)>=0)return}
+  seen[key]=1;
+  // 译文与原文完全相同且目标非原文语言=复制冒充,清空并标注,不把原文当译文
+  var srcIsZh=/[\u3400-\u9fff]/.test(src)&&!/^[A-Za-z]/.test(src);
+  if(tr&&tr.replace(/\s+/g,'')===src.replace(/\s+/g,'')&&!(to==='zh'&&srcIsZh)&&!(to==='en'&&/^[A-Za-z]/.test(src)))tr='';
+  out.push({source:src,translation:tr});
+ });
+ return out;
+}
+function ocrVision(dataUrl,to){
+ var s=settings();
+ var ownIntent=(s.provider&&s.provider!=='free')||(!s.provider&&!!s.apiKey);
+ if(!ownIntent||!s.apiKey||!s.baseURL||!s.model)return Promise.resolve(null); // 无自带Key:不外发,本地OCR兜底
+ var isGem=(s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||''));
+ var model=String(s.model||'gemini-3.5-flash-lite').trim();
+ var langName={zh:'简体中文',en:'English',ja:'日本語',ko:'한국어',fr:'Français',de:'Deutsch',es:'Español',ru:'Русский'}[to]||to;
+ var prompt='你是拍照文字翻译OCR。任务:完整提取图片中全部可见文字并逐段翻译成'+langName+'。'
+  +'规则:1)按阅读顺序(从上到下、从左到右)提取标题、正文、图标旁文字、底部文字,一处不漏;'
+  +'2)只提取图片中真实存在的文字,禁止凭空生成、补全或改写原文,看不清的字用[看不清]标注;'
+  +'3)同一段文字只出现一次,不要重复;4)保留原文标点与段落,自然分段;'
+  +'5)每段给出对应译文,不得漏译,译文不得复制原文冒充;目标中文时输出自然通顺简体中文;'
+  +'6)图片中没有文字时segments为空数组。'
+  +'只回复JSON,不要解释:{"detectedLang":"原文语言代码如en/zh/ja","segments":[{"source":"原文段","translation":"译文段"}]}';
+ function call(m){
+  var mm=dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+  var url=isGem?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent':s.baseURL.replace(/\/$/,'')+'/chat/completions';
+  var body=isGem?{contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:mm?mm[1]:'image/jpeg',data:mm?mm[2]:''}}]}],generationConfig:{temperature:0,maxOutputTokens:4096}}
+   :{model:m,temperature:0,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:4096};
+  var hdrs={'Content-Type':'application/json'};
+  if(isGem)hdrs['x-goog-api-key']=String(s.apiKey).trim();else hdrs['Authorization']='Bearer '+String(s.apiKey).trim();
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort()},60000):null;
+  return fetch(url,{method:'POST',headers:hdrs,body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var e=new Error('HTTP '+r.status);e.status=r.status;return (r.text?r.text():Promise.resolve('')).catch(function(){return''}).then(function(t){e.body=String(t||'').slice(0,200);throw e})}return r.json()})
+   .then(function(d){var txt='';
+    if(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)txt=d.candidates[0].content.parts.map(function(x){return x.text||''}).join('');
+    else{var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');}
+    var m2=txt.replace(/```json|```/g,'').match(/\{[\s\S]*\}/);if(!m2)throw new Error('视觉OCR未返回结果');
+    var j=JSON.parse(m2[0]);
+    var segs=ocrCleanSegments(j.segments,to);
+    return{detectedLang:j.detectedLang||'en',segments:segs,
+     fullSource:segs.map(function(x){return x.source}).join('\n\n'),
+     fullTranslation:segs.map(function(x){return x.translation}).join('\n\n'),engine:'vision-ocr-once'};
+   });
+ }
+ // 文字图需更高分辨率:1600px/q0.85(识物1024足够,小字海报1024会糊)
+ return downscale(dataUrl,1600).then(function(big){
+  dataUrl=big;
+  return call(model).catch(function(err){
+   if(isGem&&model!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available/i.test(String(err.message||'')+' '+String(err.body||''))))return call('gemini-3.5-flash-lite');
+   throw err;
+  });
+ });
+}
+
+window.__batch5={visionLLM:visionRetry,ocrVision:ocrVision,_ocrClean:ocrCleanSegments,compress:compress,visionFromDataUrl:visionFromDataUrl,_s02:{askConsent:s02AskConsent,sessionGrant:s02SessionGrant,oneTime:function(){return !!(s02Active&&s02Active.once)},activeId:function(){return s02Active?s02Active.id:null},revoke:s02Revoke,syncRevokeBtn:s02SyncRevokeBtn}};
 var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
 var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null,lastResult=null;
