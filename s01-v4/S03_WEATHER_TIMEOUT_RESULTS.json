@@ -1,0 +1,282 @@
+[
+  {
+    "id": "chromium-broadcast-translate-total-timeout",
+    "name": "非中英播报翻译受总截止(scaled4000ms)取消且不再启动请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":4001,\"error\":\"天气查询总超时:整个任务超过4000毫秒已取消(播报翻译),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1,\"forecast\":1,\"mymemory\":2,\"google\":2}->{\"geocode\":1,\"forecast\":1,\"mymemory\":2,\"google\":2} failed=[\"mymemory:net::ERR_ABORTED\",\"google:net::ERR_ABORTED\",\"mymemory:net::ERR_ABORTED\",\"google:net::ERR_ABORTED\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":4000,\"singleMs\":1000,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"ok\",\"startMs\":1,\"endMs\":9,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":9,\"endMs\":13,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"播报翻译\",\"atMs\":4001},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"播报翻译\",\"endMs\":4001,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过4000毫秒已取消(播报翻译),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-close-card-cancel",
+    "name": "关闭天气卡片取消在途查询",
+    "status": "PASS",
+    "detail": "r0={\"ok\":true,\"elapsed\":13,\"name\":\"北京\",\"broadcast\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":1,\"card\":true} r1={\"ok\":false,\"elapsed\":1824,\"error\":\"天气查询已取消:weather-card-closed\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":2} failed=[\"forecast:net::ERR_ABORTED\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-entries-actions-sendmessage-button",
+    "name": "三入口(actions.translate/sendMessageAuto/天气按钮)均走天气任务+普通翻译不回退",
+    "status": "PASS",
+    "detail": "out={\"t\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"m\":\"现在播报上海天气。上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"btnOk\":true,\"normal\":\"訳:hello weatherless world\",\"diag\":[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":30000,\"singleMs\":8000,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"ok\",\"startMs\":1,\"endMs\":8,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":8,\"endMs\":12,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"ok\",\"phase\":\"天气数据\",\"endMs\":13},{\"taskId\":2,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":3000 reqs={\"geocode\":2,\"forecast\":3,\"ipwho\":1,\"mymemory\":1} errs=",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "chromium-forecast-single-timeout",
+    "name": "Open-Meteo天气单次超时(scaled)Abort明确报错",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":1210,\"error\":\"天气请求超时:fetchWeather超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1,\"forecast\":1} failed=[\"forecast:net::ERR_ABORTED\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-geocode-single-timeout",
+    "name": "城市地理编码单次超时(scaled1200ms)Abort且不查天气",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":1202,\"error\":\"天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1} failed=[\"geocode:net::ERR_ABORTED\"] abortedFulfill=0 diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":5000,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"fail\",\"startMs\":1,\"endMs\":1201,\"error\":\"WeatherSingleTimeout:天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"城市地理编码\",\"endMs\":1201,\"error\":\"WeatherSingleTimeout:天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-ip-both-fail-no-default-city",
+    "name": "IP两源均失败+无定位:明确失败不冒充默认城市不查天气",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":69,\"error\":\"天气查询失败:未获得定位且网络定位不可用,请允许定位或说出城市名后重试。\",\"code\":null,\"taskId\":null,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"ipwho\":1,\"ipapi\":1}",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-ip-first-timeout-second-ok",
+    "name": "IP定位第一源超时后第二源回退成功",
+    "status": "PASS",
+    "detail": "r={\"ok\":true,\"elapsed\":1224,\"name\":\"上海·上海\",\"broadcast\":\"现在播报上海·上海天气。上海·上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。（未获得精确定位，已按网络位置估算；允许定位可更准确）\",\"taskId\":1,\"card\":true} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:net::ERR_ABORTED\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":5000,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":12,\"endMs\":1212,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"ok\",\"startMs\":1212,\"endMs\":1217,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":1217,\"endMs\":1222,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"ok\",\"phase\":\"天气数据\",\"endMs\":1223}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-real-single-8s",
+    "name": "真实单次8秒:地理编码慢30s在约8s Abort",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":8002,\"error\":\"天气请求超时:geocodeCity超过8000毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1} failed=[\"geocode:net::ERR_ABORTED\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "chromium-real-total-30s",
+    "name": "真实总截止30秒:GPS+IP双源+天气串行在30s取消在途且不再启动",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":30001,\"error\":\"天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1}->{\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:net::ERR_ABORTED\",\"ipapi:net::ERR_ABORTED\",\"forecast:net::ERR_ABORTED\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":30000,\"singleMs\":8000,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":8002,\"endMs\":16003,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过8000毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"fail\",\"startMs\":16003,\"endMs\":24003,\"error\":\"WeatherSingleTimeout:天气请求超时:ipapi.co超过8000毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"天气数据\",\"atMs\":30001},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"fail\",\"startMs\":24003,\"endMs\":30001,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"天气数据\",\"endMs\":30001,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "chromium-recovery-new-task",
+    "name": "超时后恢复网络重新查询成功且新taskId",
+    "status": "PASS",
+    "detail": "r1={\"ok\":false,\"elapsed\":1209,\"error\":\"天气请求超时:fetchWeather超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} r2={\"ok\":true,\"elapsed\":49,\"name\":\"北京\",\"broadcast\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":2,\"card\":true} reqs={\"geocode\":2,\"forecast\":2}",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-reverse-single-timeout",
+    "name": "反向地理编码超时(scaled)降级通用名继续且Abort",
+    "status": "PASS",
+    "detail": "r={\"ok\":true,\"elapsed\":1222,\"name\":\"你所在位置\",\"broadcast\":\"现在播报你所在位置天气。你所在位置今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":1,\"card\":true} reqs={\"reverse\":1,\"forecast\":1} failed=[\"reverse:net::ERR_ABORTED\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-supersede",
+    "name": "新天气查询取代旧查询:旧Abort取消新成功",
+    "status": "PASS",
+    "detail": "r1={\"ok\":false,\"elapsed\":1813,\"error\":\"天气查询已取消:superseded-by-new-weather-query\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":1} r2={\"ok\":true,\"elapsed\":16,\"name\":\"上海\",\"broadcast\":\"现在播报上海天气。上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":2,\"card\":true} reqs={\"geocode\":2,\"forecast\":2} failed=[\"forecast:net::ERR_ABORTED\"] cancels=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"superseded-by-new-weather-query\",\"phase\":\"天气数据\",\"atMs\":1812}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-total-deadline-scaled",
+    "name": "总截止(scaled3500ms)取消在途且不再启动新请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":3502,\"error\":\"天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1}->{\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:net::ERR_ABORTED\",\"ipapi:net::ERR_ABORTED\",\"forecast:net::ERR_ABORTED\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":3500,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":14,\"endMs\":1215,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"fail\",\"startMs\":1215,\"endMs\":2415,\"error\":\"WeatherSingleTimeout:天气请求超时:ipapi.co超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"天气数据\",\"atMs\":3500},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"fail\",\"startMs\":2415,\"endMs\":3501,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"天气数据\",\"endMs\":3501,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "chromium-user-cancel-gps-late",
+    "name": "用户取消后GPS迟到回调不触发后续请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":606,\"error\":\"天气查询已取消:cancelled-by-user\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":1} reqs={}",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-broadcast-translate-total-timeout",
+    "name": "非中英播报翻译受总截止(scaled4000ms)取消且不再启动请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":4002,\"error\":\"天气查询总超时:整个任务超过4000毫秒已取消(播报翻译),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1,\"forecast\":1,\"mymemory\":2,\"google\":2}->{\"geocode\":1,\"forecast\":1,\"mymemory\":2,\"google\":2} failed=[\"mymemory:Load request cancelled\",\"google:Load request cancelled\",\"mymemory:Load request cancelled\",\"google:Load request cancelled\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":4000,\"singleMs\":1000,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"ok\",\"startMs\":1,\"endMs\":4,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":4,\"endMs\":7,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"播报翻译\",\"atMs\":4000},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"播报翻译\",\"endMs\":4001,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过4000毫秒已取消(播报翻译),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-close-card-cancel",
+    "name": "关闭天气卡片取消在途查询",
+    "status": "PASS",
+    "detail": "r0={\"ok\":true,\"elapsed\":11,\"name\":\"北京\",\"broadcast\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":1,\"card\":true} r1={\"ok\":false,\"elapsed\":1808,\"error\":\"天气查询已取消:weather-card-closed\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":2} failed=[\"forecast:Load request cancelled\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-entries-actions-sendmessage-button",
+    "name": "三入口(actions.translate/sendMessageAuto/天气按钮)均走天气任务+普通翻译不回退",
+    "status": "PASS",
+    "detail": "out={\"t\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"m\":\"现在播报上海天气。上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"btnOk\":true,\"normal\":\"訳:hello weatherless world\",\"diag\":[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":30000,\"singleMs\":8000,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"ok\",\"startMs\":1,\"endMs\":5,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":7,\"endMs\":13,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"ok\",\"phase\":\"天气数据\",\"endMs\":69},{\"taskId\":2,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":3000 reqs={\"geocode\":2,\"forecast\":3,\"ipwho\":1,\"mymemory\":1} errs=",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "webkit-forecast-single-timeout",
+    "name": "Open-Meteo天气单次超时(scaled)Abort明确报错",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":1209,\"error\":\"天气请求超时:fetchWeather超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1,\"forecast\":1} failed=[\"forecast:Load request cancelled\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-geocode-single-timeout",
+    "name": "城市地理编码单次超时(scaled1200ms)Abort且不查天气",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":1203,\"error\":\"天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1} failed=[\"geocode:Load request cancelled\"] abortedFulfill=0 diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":5000,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"geocodeCity\",\"event\":\"fail\",\"startMs\":1,\"endMs\":1202,\"error\":\"WeatherSingleTimeout:天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"城市地理编码\",\"endMs\":1202,\"error\":\"WeatherSingleTimeout:天气请求超时:geocodeCity超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-ip-both-fail-no-default-city",
+    "name": "IP两源均失败+无定位:明确失败不冒充默认城市不查天气",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":21,\"error\":\"天气查询失败:未获得定位且网络定位不可用,请允许定位或说出城市名后重试。\",\"code\":null,\"taskId\":null,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"ipwho\":1,\"ipapi\":1}",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-ip-first-timeout-second-ok",
+    "name": "IP定位第一源超时后第二源回退成功",
+    "status": "PASS",
+    "detail": "r={\"ok\":true,\"elapsed\":1235,\"name\":\"上海·上海\",\"broadcast\":\"现在播报上海·上海天气。上海·上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。（未获得精确定位，已按网络位置估算；允许定位可更准确）\",\"taskId\":1,\"card\":true} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:Load request cancelled\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":5000,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":13,\"endMs\":1215,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"ok\",\"startMs\":1215,\"endMs\":1219,\"status\":200},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"ok\",\"startMs\":1220,\"endMs\":1228,\"status\":200},{\"taskId\":1,\"engine\":\"-\",\"event\":\"ok\",\"phase\":\"天气数据\",\"endMs\":1231}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-real-single-8s",
+    "name": "真实单次8秒:地理编码慢30s在约8s Abort",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":8004,\"error\":\"天气请求超时:geocodeCity超过8000毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"geocode\":1} failed=[\"geocode:Load request cancelled\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "webkit-real-total-30s",
+    "name": "真实总截止30秒:GPS+IP双源+天气串行在30s取消在途且不再启动",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":30002,\"error\":\"天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1}->{\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:Load request cancelled\",\"ipapi:Load request cancelled\",\"forecast:Load request cancelled\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":30000,\"singleMs\":8000,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":8003,\"endMs\":16004,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过8000毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"fail\",\"startMs\":16004,\"endMs\":24004,\"error\":\"WeatherSingleTimeout:天气请求超时:ipapi.co超过8000毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"天气数据\",\"atMs\":30000},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"fail\",\"startMs\":24006,\"endMs\":30000,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"天气数据\",\"endMs\":30001,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过30000毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": false
+  },
+  {
+    "id": "webkit-recovery-new-task",
+    "name": "超时后恢复网络重新查询成功且新taskId",
+    "status": "PASS",
+    "detail": "r1={\"ok\":false,\"elapsed\":1208,\"error\":\"天气请求超时:fetchWeather超过1200毫秒未返回,请检查网络后重试\",\"code\":\"WEATHER_SINGLE_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} r2={\"ok\":true,\"elapsed\":9,\"name\":\"北京\",\"broadcast\":\"现在播报北京天气。北京今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":2,\"card\":true} reqs={\"geocode\":2,\"forecast\":2}",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-reverse-single-timeout",
+    "name": "反向地理编码超时(scaled)降级通用名继续且Abort",
+    "status": "PASS",
+    "detail": "r={\"ok\":true,\"elapsed\":1221,\"name\":\"你所在位置\",\"broadcast\":\"现在播报你所在位置天气。你所在位置今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":1,\"card\":true} reqs={\"reverse\":1,\"forecast\":1} failed=[\"reverse:Load request cancelled\"]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-supersede",
+    "name": "新天气查询取代旧查询:旧Abort取消新成功",
+    "status": "PASS",
+    "detail": "r1={\"ok\":false,\"elapsed\":1810,\"error\":\"天气查询已取消:superseded-by-new-weather-query\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":1} r2={\"ok\":true,\"elapsed\":9,\"name\":\"上海\",\"broadcast\":\"现在播报上海天气。上海今天晴，最高气温25度，最低气温15度。现在气温20度，体感19度，湿度百分之50，风速每小时5公里。天气总体平稳，适合出行。\",\"taskId\":2,\"card\":true} reqs={\"geocode\":2,\"forecast\":2} failed=[\"forecast:Load request cancelled\"] cancels=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"superseded-by-new-weather-query\",\"phase\":\"天气数据\",\"atMs\":1807}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-total-deadline-scaled",
+    "name": "总截止(scaled3500ms)取消在途且不再启动新请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":3502,\"error\":\"天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"code\":\"WEATHER_TOTAL_TIMEOUT\",\"taskId\":1,\"lastWeather\":null,\"cardText\":\"\"} reqs={\"ipwho\":1,\"ipapi\":1,\"forecast\":1}->{\"ipwho\":1,\"ipapi\":1,\"forecast\":1} failed=[\"ipwho:Load request cancelled\",\"ipapi:Load request cancelled\",\"forecast:Load request cancelled\"] diag=[{\"taskId\":1,\"engine\":\"-\",\"event\":\"start\",\"deadlineMs\":3500,\"singleMs\":1200,\"atMs\":0},{\"taskId\":1,\"engine\":\"ipwho.is\",\"event\":\"fail\",\"startMs\":13,\"endMs\":1215,\"error\":\"WeatherSingleTimeout:天气请求超时:ipwho.is超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"ipapi.co\",\"event\":\"fail\",\"startMs\":1215,\"endMs\":2415,\"error\":\"WeatherSingleTimeout:天气请求超时:ipapi.co超过1200毫秒未返回,请检查网络后重试\",\"cancelReason\":null},{\"taskId\":1,\"engine\":\"-\",\"event\":\"cancel\",\"reason\":\"total-timeout\",\"phase\":\"天气数据\",\"atMs\":3501},{\"taskId\":1,\"engine\":\"fetchWeather\",\"event\":\"fail\",\"startMs\":2416,\"endMs\":3501,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"},{\"taskId\":1,\"engine\":\"-\",\"event\":\"fail\",\"phase\":\"天气数据\",\"endMs\":3502,\"error\":\"WeatherTotalTimeout:天气查询总超时:整个任务超过3500毫秒已取消(天气数据),请重试\",\"cancelReason\":\"total-timeout\"}]",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  },
+  {
+    "id": "webkit-user-cancel-gps-late",
+    "name": "用户取消后GPS迟到回调不触发后续请求",
+    "status": "PASS",
+    "detail": "r={\"ok\":false,\"elapsed\":610,\"error\":\"天气查询已取消:cancelled-by-user\",\"code\":\"WEATHER_CANCELLED\",\"taskId\":1} reqs={}",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked",
+    "scaled": true
+  }
+]
