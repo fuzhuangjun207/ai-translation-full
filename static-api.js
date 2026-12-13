@@ -881,9 +881,24 @@
       await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var dataUrl = "data:" + (a.mimeType || "image/jpeg") + ";base64," + a.dataBase64;
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
-      // v72:乱码主导不显示,segments为空时界面提示靠近文字重新拍
-      if (out && out.data && out.data.__lowQuality)
+      // v72/v73:乱码主导不显示;无文字自动识物(拍柜子显示柜子/cabinet),识物也失败才提示重拍
+      if (out && out.data && out.data.__lowQuality) {
+        try {
+          if (window.__batch5 && window.__batch5.visionFromDataUrl) {
+            var obj = await window.__batch5.visionFromDataUrl(dataUrl);
+            if (obj && obj.zh) {
+              var oto = a.to || "en";
+              var otrans = oto === "zh" || oto === "zh-CN" ? obj.zh
+                : oto === "en" && obj.en ? obj.en
+                : await translateText(obj.zh, "zh", oto).catch(function () { return obj.en || obj.zh; });
+              var osrc = "📸 识物：" + obj.zh + (obj.en ? "（" + obj.en + "）" : "");
+              return { detectedLang: "zh", segments: [{ source: osrc, translation: otrans }],
+                fullSource: osrc, fullTranslation: otrans };
+            }
+          }
+        } catch (e) { /* 识物失败落到重拍提示 */ }
         return { detectedLang: "zh", segments: [], fullSource: "", fullTranslation: "" };
+      }
       var text = ((out && out.data && out.data.text) || "").trim();
       if (!text) return { detectedLang: "en", segments: [], fullSource: "", fullTranslation: "" };
       // v64 整段翻译:先过滤乱码行,再把碎行合并成段落整段翻译,不再逐碎行翻

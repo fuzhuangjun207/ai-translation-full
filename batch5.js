@@ -45,7 +45,9 @@ function localClassify(dataUrl){
   var en=preds[0].className.split(',')[0].trim();
   return gtx(en,'en','zh-CN').then(function(zh){return{zh:zh,en:en,alt:preds.slice(1).map(function(p){return p.className.split(',')[0]}),src:'本地模型初步识别(仅供参考)',prob:preds[0].probability}})});
 }
-window.__batch5={visionLLM:visionLLM,localClassify:localClassify,compress:compress};
+function downscale(dataUrl,max){return new Promise(function(res){var img=new Image();img.onload=function(){var sc=Math.min(1,(max||512)/Math.max(img.width,img.height));var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.6))};img.onerror=function(){res(dataUrl)};img.src=dataUrl})}
+function visionFromDataUrl(dataUrl){return downscale(dataUrl,512).then(function(small){return visionLLM(small).catch(function(){return localClassify(small)})})}
+window.__batch5={visionLLM:visionLLM,localClassify:localClassify,compress:compress,visionFromDataUrl:visionFromDataUrl};
 var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
 var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null,lastResult=null;
