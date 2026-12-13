@@ -177,3 +177,12 @@ SO_PEERCRED peer UID 必须等于运维 UID); 运行时账号
 部署于运维独占目录 0700/0600, 运行时部署不含初始化逻辑/schema.
 DB 目录运维:运行时组 0710, DB/journal 0660 + PERSIST journal.
 部署单元与权限清单见 `deploy/`. schema 仍 v7 未改.
+
+## fix9 (systemd 部署目录归属, schema v7 不变)
+
+unit 主组改为 `Group=dialect-runtime`、补充组
+`SupplementaryGroups=dialect-operator`: StateDirectory 按
+User:Group 创建/校正, `/var/lib/dialect` 最终
+`dialect-operator:dialect-runtime` 0710。已部署的错误归属目录
+在服务重启时被 systemd 校正 (fix9 测试预置 root:root 验证)。
+无 schema 迁移; 运行时用户不得加入运维组。

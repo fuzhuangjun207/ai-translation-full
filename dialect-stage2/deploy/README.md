@@ -1,4 +1,4 @@
-# 方言数据库初始化部署权限 (fix8)
+# 方言数据库初始化部署权限 (fix8/fix9)
 
 真实操作系统身份隔离, 环境变量不承担认证:
 
@@ -23,3 +23,15 @@
   均被文件权限与 peer UID 校验拒绝 (fix8 测试证据).
 - 边界: 拥有运维账号、DB 文件写权限或能替换宿主程序者为特权
   人员; 生产须最小权限账号、文件权限、审计外送/WORM 兜底.
+
+- systemd 目录归属 (fix9): unit 中 `User=dialect-operator`、
+  `Group=dialect-runtime`、`SupplementaryGroups=dialect-operator`。
+  StateDirectory 由 systemd 按 User:Group 创建/校正, 故
+  `/var/lib/dialect` 最终为 `dialect-operator:dialect-runtime`
+  0710; SupplementaryGroups 不决定目录所属组, 不能用它代替主组。
+  RuntimeDirectory `/run/dialect-operator` 为
+  `dialect-operator:dialect-runtime` 0700, 运行时组无任何权限,
+  仍不能穿越 socket 目录。运行时用户不得加入运维组; 服务进程
+  的补充组不赋予运行时用户任何权限。真实 systemd 启动、进程
+  UID/GID/补充组、目录与 DB/journal stat、运行时读写与权限
+  攻击见 tests/test_stage2_fix9.py 证据。
