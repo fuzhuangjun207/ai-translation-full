@@ -5,9 +5,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 from dialect_quality_check import check
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+
+# fix7: 建库走运维初始化入口 (模拟部署任务环境), 运行时 connect 无 schema_sql
+import subprocess as _subprocess
+def _operator_init(path):
+    _env = dict(os.environ, DIALECT_DB_INIT_AUTHORIZED="operator")
+    _subprocess.run([sys.executable, os.path.join(ROOT, "tools", "init_database.py"), path],
+                    check=True, env=_env, capture_output=True, text=True)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from trusted_connection import connect as trusted_connect
-db = trusted_connect(":memory:", schema_sql=open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read())
+import tempfile as _tempfile
+_db_path = os.path.join(_tempfile.mkdtemp(prefix="stage2-test-"), "test.sqlite")
+_operator_init(_db_path)
+db = trusted_connect(_db_path)
 ok = []
 def expect(name, cond):
     ok.append((name, bool(cond))); print(("PASS" if cond else "FAIL"), name)

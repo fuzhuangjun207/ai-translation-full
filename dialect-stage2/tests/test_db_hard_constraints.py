@@ -4,13 +4,21 @@
 """
 import sqlite3, sys, os, json, hashlib
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+
+# fix7: 建库走运维初始化入口 (模拟部署任务环境), 运行时 connect 无 schema_sql
+import subprocess as _subprocess
+def _operator_init(path):
+    _env = dict(os.environ, DIALECT_DB_INIT_AUTHORIZED="operator")
+    _subprocess.run([sys.executable, os.path.join(ROOT, "tools", "init_database.py"), path],
+                    check=True, env=_env, capture_output=True, text=True)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from trusted_connection import connect as trusted_connect
 DB_PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "evidence", "stage2_hard_constraints.sqlite")
 JSON_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "evidence", "stage2_hard_constraints_results.json")
 if os.path.exists(DB_PATH): os.remove(DB_PATH)
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db = trusted_connect(DB_PATH, schema_sql=schema)
+_operator_init(DB_PATH)
+db = trusted_connect(DB_PATH)
 results = []
 def check(name, cond, detail=""):
     results.append({"name": name, "pass": bool(cond), "detail": str(detail)})

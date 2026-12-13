@@ -5,6 +5,13 @@
 """
 import sqlite3, sys, os, json, hashlib, shutil, datetime
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+
+# fix7: 建库走运维初始化入口 (模拟部署任务环境), 运行时 connect 无 schema_sql
+import subprocess as _subprocess
+def _operator_init(path):
+    _env = dict(os.environ, DIALECT_DB_INIT_AUTHORIZED="operator")
+    _subprocess.run([sys.executable, os.path.join(ROOT, "tools", "init_database.py"), path],
+                    check=True, env=_env, capture_output=True, text=True)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from trusted_connection import connect as trusted_connect
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -17,7 +24,8 @@ TODAY = datetime.date.today(); PAST = (TODAY - datetime.timedelta(days=365)).iso
 FUTURE = (TODAY + datetime.timedelta(days=365)).isoformat(); NOW = TODAY.isoformat()
 if os.path.exists(DB_PATH): os.remove(DB_PATH)
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db = trusted_connect(DB_PATH, schema_sql=schema)
+_operator_init(DB_PATH)
+db = trusted_connect(DB_PATH)
 results = []
 def check_(name, cond, detail=""):
     results.append({"name": name, "pass": bool(cond), "detail": str(detail)})
@@ -228,7 +236,8 @@ actor()
 backup_path, restored_path = DB_PATH+".backup", DB_PATH+".restored"
 for pth in (backup_path, restored_path):
     if os.path.exists(pth): os.remove(pth)
-bdb = trusted_connect(backup_path, schema_sql=schema)
+_operator_init(backup_path)
+bdb = trusted_connect(backup_path)
 bdb.execute("UPDATE session_context SET actor='tester-1',basis='synthetic backup' WHERE id=1")
 bdb.execute("INSERT INTO admin_division(code,name,level,data_version) VALUES('361123','玉山县','county','synthetic')")
 bdb.execute("INSERT INTO dialect_point(point_id,admin_code,point_name,granularity) VALUES('P1','361123','合成点','township')")

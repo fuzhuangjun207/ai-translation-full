@@ -151,3 +151,18 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   只读检查 (mode=ro) 不受影响。墓碑重放写连接已切换。
 - 边界: 拥有数据库文件写权限/能替换宿主代码者为特权人员, 本机制
   不防其篡改; 生产须文件权限+最小权限服务账号+审计外送/WORM。
+
+## fix7 初始化窗口整改 (schema 仍 v7, 无 schema 变更)
+- 运行时 `trusted_connection.connect(path)` 不再接受 `schema_sql`:
+  打开即安装 authorizer, 且校验库已完整初始化 (版本/表/触发器/
+  视图/session 行), 文件不存在/未初始化/部分初始化/版本不符
+  fail-closed 拒绝且不创建文件。存量已初始化 v7 库可直接打开,
+  无需迁移; 旧调用方 `connect(path, schema_sql=...)` 必须改走运维
+  初始化后以 `connect(path)` 打开。
+- 建库/迁移分离为运维入口 `tools/init_database.py`: 仅部署环境
+  (`DIALECT_DB_INIT_AUTHORIZED=operator`, 运行时环境不得设置) 可用;
+  只用仓库固定 schema.sql 且 SHA256 钉住校验, 不接受任意 SQL/路径
+  参数; 临时文件建库+完整校验后原子落位, 失败不产生部分库;
+  拒绝覆盖已有文件; 不返回连接。迁移当前无捆绑脚本, 入口
+  fail-closed 拒绝且文件不变; 未来迁移须固定脚本+哈希钉住+临时
+  副本校验后原子替换。
