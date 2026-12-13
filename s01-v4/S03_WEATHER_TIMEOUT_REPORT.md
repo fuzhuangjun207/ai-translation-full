@@ -72,3 +72,15 @@ Abort 证据：Chromium `net::ERR_ABORTED`、WebKit `Load request cancelled`，�
 - 真实天气/IP/地理编码服务在用户网络下的结果：未测（Mock 标注），iPhone 真机 7 项仍 PENDING。
 - 方言当地真人核验、真实 API 额度项：不变 PENDING。
 - 未部署正式线上、未改 gh-pages、未覆盖 v79；仅同步隔离 iPhone 测试站供真机验收。
+
+## 测试站同步（隔离，非正式线上）
+
+```text
+测试网址：https://fuzhuangjun207.github.io/s03-iphone-test/
+测试站仓库：fuzhuangjun207/s03-iphone-test main df9473a2f0dec0800915806f3e193a23340de346
+徽标：v88 · 496b380（首页200，38处?v=88，无__BUILD_SHA__残留，SW CACHE/VERSION=88）
+static-api.js部署SHA256 a6d5a824…与盖章候选一致
+Pages部署前两次失败（Deployment failed, try again later），第三次成功；失败记录保留于此
+正式gh-pages仍853ef749，v79仍7a9cf84b
+用户复测：完全关闭Safari重开测试网址确认徽标v88·496b380，再测天气/Pro视觉；iPhone 7项仍PENDING
+```
