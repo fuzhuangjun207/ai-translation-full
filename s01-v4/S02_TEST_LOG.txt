@@ -1,0 +1,14 @@
+PASS own-key attempted first
+PASS no free-channel request without consent
+PASS explicit stop error, image not sent
+PASS consent dialog shown once per sequence
+PASS after one-time consent free channel used
+PASS one-time grant expired after sequence
+PASS next recognition asks again
+PASS consent scope/mode recorded
+PASS session grant: no repeat dialog
+PASS session mode recorded
+PASS sessionGrant true
+PASS revoke clears grant
+S02 TEST 12/12 PASS
+exit=0

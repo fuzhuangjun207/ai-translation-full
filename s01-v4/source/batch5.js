@@ -18,9 +18,47 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
    return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:src}});
 }
+/* S02:自带Key失败后禁止静默转免费第三方发图。默认停止并弹窗授权;
+   授权范围仅限"本次识物的免费视觉通道回退",分仅本次/本会话两档,记录于sessionStorage(关浏览器失效),未授权绝不发图。 */
+var S02_KEY='s02.freeFallbackConsent.v1';
+var s02OneTime=false,s02Denied=false,s02Pending=null;
+function s02SessionGrant(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');return !!(v&&v.scope==='vision-free-fallback'&&v.mode==='session')}catch(e){return false}}
+function s02Record(mode){try{sessionStorage.setItem(S02_KEY,JSON.stringify({scope:'vision-free-fallback',mode:mode,grantedAt:new Date().toISOString(),channels:['OVH','Pollinations']}))}catch(e){}}
+function s02AskConsent(){
+ if(s02Denied)return Promise.resolve(false);
+ if(s02OneTime||s02SessionGrant())return Promise.resolve(true);
+ if(s02Pending)return s02Pending;
+ s02Pending=new Promise(function(resolve){
+  var done=false;function finish(v){if(done)return;done=true;s02Pending=null;if(box.parentNode)box.parentNode.removeChild(box);resolve(v)}
+  var box=document.createElement('div');
+  box.setAttribute('role','alertdialog');box.setAttribute('aria-label','免费通道授权确认');
+  box.style.cssText='position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+  box.innerHTML='<div style="background:#fff;color:#111;border-radius:16px;padding:20px;max-width:420px;width:100%">'
+   +'<h3 style="margin:0 0 10px">自带 Key 通道失败</h3>'
+   +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败。是否改用免费第三方视觉通道（OVH / Pollinations）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
+   +'<p style="margin:0 0 16px;color:#555;line-height:1.6">不授权则立即停止，不会发送图片。</p>'
+   +'<div style="display:flex;flex-direction:column;gap:10px">'
+   +'<button id="s02once" style="padding:12px;border:0;border-radius:999px;background:#0a7cff;color:#fff;font-weight:700">仅本次允许发送</button>'
+   +'<button id="s02session" style="padding:12px;border:1px solid #0a7cff;border-radius:999px;background:#fff;color:#0a7cff;font-weight:700">本会话内允许（关浏览器失效）</button>'
+   +'<button id="s02no" style="padding:12px;border:1px solid #ccc;border-radius:999px;background:#fff;color:#111">不允许，停止识别</button>'
+   +'</div></div>';
+  document.body.appendChild(box);
+  box.querySelector('#s02once').onclick=function(){s02OneTime=true;s02Record('once');finish(true)};
+  box.querySelector('#s02session').onclick=function(){s02Record('session');finish(true)};
+  box.querySelector('#s02no').onclick=function(){s02Denied=true;finish(false)};
+ });
+ return s02Pending;
+}
 function visionLLMRaw(dataUrl,limit){
  var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
- if(own)return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,20000,'视觉AI(自带Key)').catch(function(){return freeChain(dataUrl,limit)}); return freeChain(dataUrl,limit);
+ if(!own)return freeChain(dataUrl,limit);
+ return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,20000,'视觉AI(自带Key)')
+  .catch(function(err){
+   return s02AskConsent().then(function(granted){
+    if(!granted){var e2=new Error('自带Key通道失败，且未授权发送图片到免费第三方，已停止识别（图片未外发）');e2.s02Stop=true;throw e2}
+    return freeChain(dataUrl,limit);
+   });
+  });
 }
 var OVH='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
 function freeChain(dataUrl,limit){
@@ -53,15 +91,16 @@ function visionLLMChecked(dataUrl,retried,limit){
  });
 }
 function downscale(dataUrl,max){return new Promise(function(res){var img=new Image();img.onload=function(){var sc=Math.min(1,(max||512)/Math.max(img.width,img.height));var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82))};img.onerror=function(){res(dataUrl)};img.src=dataUrl})}
-function visionRetry(dataUrl){
+function visionRetryInner(dataUrl){
  // 多通道重试:原图全通道 -> 裁中央80%全通道 -> 缩到640全通道;全失败如实报错,绝不本地乱猜
  return visionLLMChecked(dataUrl,false)
- .catch(function(){return centerCrop(dataUrl,0.8).then(function(c){return visionLLMChecked(c,false,3)})})
- .catch(function(){return downscale(dataUrl,640).then(function(s){return visionLLMChecked(s,false,3)})})
- .catch(function(){throw new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试')});
+ .catch(function(e){if(e&&e.s02Stop)throw e;return centerCrop(dataUrl,0.8).then(function(c){return visionLLMChecked(c,false,3)})})
+ .catch(function(e){if(e&&e.s02Stop)throw e;return downscale(dataUrl,640).then(function(s){return visionLLMChecked(s,false,3)})})
+ .catch(function(e){if(e&&e.s02Stop)throw e;throw new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试')});
 }
-function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small)})}
-window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl};
+function visionRetry(dataUrl){return visionRetryInner(dataUrl).then(function(r){s02OneTime=false;s02Denied=false;return r},function(e){s02OneTime=false;s02Denied=false;throw e})}
+function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small)}).then(function(r){s02OneTime=false;return r},function(e){s02OneTime=false;throw e})}
+window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl,_s02:{askConsent:s02AskConsent,sessionGrant:s02SessionGrant,oneTime:function(){return s02OneTime},revoke:function(){s02OneTime=false;try{sessionStorage.removeItem(S02_KEY)}catch(e){}}}};
 var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
 var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null,lastResult=null;
