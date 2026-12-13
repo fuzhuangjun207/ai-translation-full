@@ -225,7 +225,7 @@ function ocrVision(dataUrl,to){
  function call(m){
   var mm=dataUrl.match(/^data:([^;]+);base64,(.*)$/);
   var url=isGem?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent':s.baseURL.replace(/\/$/,'')+'/chat/completions';
-  var body=isGem?{contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:mm?mm[1]:'image/jpeg',data:mm?mm[2]:''}}]}],generationConfig:{temperature:0,maxOutputTokens:4096}}
+  var body=isGem?{contents:[{role:'user',parts:[{text:prompt},{inline_data:{mime_type:mm?mm[1]:'image/jpeg',data:mm?mm[2]:''}}]}],generationConfig:{temperature:0,maxOutputTokens:8192,responseMimeType:'application/json'}}
    :{model:m,temperature:0,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:4096};
   var hdrs={'Content-Type':'application/json'};
   if(isGem)hdrs['x-goog-api-key']=String(s.apiKey).trim();else hdrs['Authorization']='Bearer '+String(s.apiKey).trim();
@@ -248,7 +248,9 @@ function ocrVision(dataUrl,to){
  return downscale(dataUrl,1600).then(function(big){
   dataUrl=big;window.__ocrDiag={stage:'gemini',preprocessMs:Date.now()-t0,imgChars:big.length,model:model};var reqT0=Date.now();
   return call(model).catch(function(err){
-   if(isGem&&model!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available/i.test(String(err.message||'')+' '+String(err.body||''))))return call('gemini-3.5-flash-lite');
+   // 模型不可用/服务端错误/JSON截断解析失败:降级lite重试一次;鉴权类(400/401/403)不重试避免浪费
+   var retryable=!err.status||err.status===404||err.status>=500||/not found|no longer available|未返回结果|JSON|Unexpected/i.test(String(err.message||'')+' '+String(err.body||''));
+   if(isGem&&model!=='gemini-3.5-flash-lite'&&retryable)return call('gemini-3.5-flash-lite');
    throw err;
   });
  });

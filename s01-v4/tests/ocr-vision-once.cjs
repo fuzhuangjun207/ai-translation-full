@@ -39,7 +39,7 @@ const cases=[
  ok('防复制冒充: 英文原文不当中文译文',r.segments[0].translation==='');
  // 请求形状:原生端点+x-goog-api-key+inline_data+temperature0
  const h=fetchCalls[0];ok('Gemini原生端点+x-goog-api-key',/generateContent/.test(h.url)&&h.opts.headers['x-goog-api-key']==='test-key');
- const body=JSON.parse(h.opts.body);ok('inline_data图片+temp0+4096tokens',!!body.contents[0].parts[1].inline_data&&body.generationConfig.temperature===0&&body.generationConfig.maxOutputTokens===4096);
+ const body=JSON.parse(h.opts.body);ok('inline_data图片+temp0+8192tokens+JSON模式',!!body.contents[0].parts[1].inline_data&&body.generationConfig.temperature===0&&body.generationConfig.maxOutputTokens===8192&&body.generationConfig.responseMimeType==='application/json');
  ok('提示词含完整/顺序/去重/禁止凭空',/一处不漏/.test(body.contents[0].parts[0].text)&&/禁止凭空/.test(body.contents[0].parts[0].text));
  console.log(`\n${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })();
