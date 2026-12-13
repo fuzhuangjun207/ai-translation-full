@@ -11,9 +11,12 @@ Hard rules enforced here: never collect/store password, cookie,
 token or verification code; never solve/bypass captcha, paywall or
 access control (pause and hand back to user); never download,
 extract audio, transcribe or train; candidates stay gate A.
-This module is the state machine + handoff contract; the actual
+This module is the state machine + handoff contract; the runnable
+browser adapter, page-state detection and persistent ticket/task
+binding live in browser_handoff.py + tasks.py (S05-B2.1).  The actual
 in-session browsing is performed by the parent agent's live-browser
-task, which reports results back through complete_takeover().
+task; a user replying "已登录" alone never confirms login -- page
+evidence (detect_page_state == logged_in_accessible) is required.
 """
 import hashlib, time, uuid
 from .connectors import CHANNEL_ACCESS
@@ -22,7 +25,8 @@ DIRECT, LOGIN_TAKEOVER = "direct", "login_takeover"
 TAKEOVER_STATES = ("awaiting_user_login", "user_logged_in",
                    "searching_in_session", "paused_captcha",
                    "paused_rate_limit", "paused_user_action",
-                   "completed", "failed", "expired", "cancelled")
+                   "paused_login_expired", "completed", "failed",
+                   "expired", "cancelled")
 FORBIDDEN_FIELDS = ("password", "cookie", "cookies", "token",
                     "access_token", "verification_code", "otp", "session_key")
 
@@ -64,9 +68,15 @@ def choose_mode(channel_id, preferred=None):
     return DIRECT if DIRECT in modes else LOGIN_TAKEOVER
 
 def _reject_secrets(payload):
-    for k in (payload or {}):
-        if k.lower() in FORBIDDEN_FIELDS:
-            raise ValueError(f"forbidden_credential_field:{k}")
+    """Recursively reject credential-shaped fields at any depth."""
+    if isinstance(payload, dict):
+        for k, v in payload.items():
+            if str(k).lower() in FORBIDDEN_FIELDS:
+                raise ValueError(f"forbidden_credential_field:{k}")
+            _reject_secrets(v)
+    elif isinstance(payload, (list, tuple)):
+        for v in payload:
+            _reject_secrets(v)
 
 class TakeoverTicket:
     """One login-takeover handoff. Holds no credentials, ever."""
@@ -82,6 +92,7 @@ class TakeoverTicket:
         self.history = [(self.state, self.created_at)]
         self.results = []
         self.pause_reason = None
+        self.verification = None
 
     def _set(self, state):
         if state not in TAKEOVER_STATES:
@@ -96,19 +107,41 @@ class TakeoverTicket:
             "ticket_id": self.ticket_id, "channel_id": self.channel_id,
             "state": self.state,
             "instruction": ("请您本人在浏览器里打开该平台并亲自登录（扫码/短信均由您操作），"
-                            "不要把密码、验证码、Cookie 发给任何人；登录后回复“已登录”，"
-                            "系统只在可见页面内搜索并登记公开链接，不下载、不提取音频。"),
+                            "不要把密码、验证码、Cookie 发给任何人；仅回复“已登录”不够，"
+                            "系统会通过浏览器页面状态验证确已登录且搜索页可访问后，"
+                            "才在可见页面内搜索并登记公开链接，不下载、不提取音频。"),
             "queries": self.queries,
             "stop_conditions": ["出现验证码/风控立即暂停交还您处理",
                                 "出现付费墙立即停止该条",
                                 "限流立即暂停，不高频重试"],
         }
 
-    def confirm_user_logged_in(self, payload=None):
+    def confirm_user_logged_in(self, payload=None, snapshot=None,
+                               detection=None):
+        """Confirm login ONLY from page evidence: either a browser
+        snapshot (detected here) or a detection dict produced by
+        browser_handoff.detect_page_state.  Bare user confirmation
+        raises login_verification_required."""
         _reject_secrets(payload)
+        if time.time() > self.expires_at:
+            self.state = "expired"
+            self.history.append(("expired", time.time()))
+            raise ValueError("takeover_ticket_expired_relogin_required")
         if self.state != "awaiting_user_login":
             raise ValueError(f"cannot_confirm_login_from:{self.state}")
+        if detection is None and snapshot is not None:
+            from .browser_handoff import detect_page_state
+            detection = detect_page_state(self.channel_id, snapshot)
+        if not detection or detection.get("state") != \
+                "logged_in_accessible":
+            raise ValueError(
+                "login_verification_required_page_evidence_not_user_"
+                "reply")
+        self.verification = detection
         self._set("user_logged_in"); return self.state
+
+    def verify_login_with_snapshot(self, snapshot):
+        return self.confirm_user_logged_in(snapshot=snapshot)
 
     def begin_search(self):
         if self.state not in ("user_logged_in", "paused_captcha",
@@ -118,7 +151,8 @@ class TakeoverTicket:
 
     def pause(self, reason):
         mapping = {"captcha": "paused_captcha", "rate_limit": "paused_rate_limit",
-                   "user_action": "paused_user_action"}
+                   "user_action": "paused_user_action",
+                   "login_expired": "paused_login_expired"}
         if reason not in mapping:
             raise ValueError(f"invalid_pause_reason:{reason}")
         self.pause_reason = reason; self._set(mapping[reason])

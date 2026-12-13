@@ -1,17 +1,17 @@
 {
-  "search_runs_executed": 15,
+  "search_runs_executed": 18,
   "search_runs_by_status": {
     "access_limited_manual_only": 3,
-    "searched_found_candidate": 8,
+    "searched_found_candidate": 10,
     "searched_inconclusive": 1,
-    "searched_no_result": 3
+    "searched_no_result": 4
   },
-  "search_result_links_recorded": 20,
-  "candidate_resource_links": 20,
+  "search_result_links_recorded": 22,
+  "candidate_resource_links": 22,
   "candidate_links_by_channel": {
-    "douyin": 2,
+    "douyin": 3,
     "kuaishou": 0,
-    "bilibili": 5,
+    "bilibili": 6,
     "wechat_channels": 0,
     "xiaohongshu": 0,
     "local_forums_sites": 3,
@@ -30,13 +30,15 @@
     "zenodo": 0,
     "openslr": 0
   },
-  "deduped_resource_count": 20,
+  "deduped_resource_count": 22,
   "authorized_resources": 0,
   "verified_real_dialect_resources": 0,
   "trainable_data": 0,
   "real_dialect_points": 0,
   "confirmed_independent_source_count": 0,
   "note": "search runs and candidate links are NOT real dialect data; all candidates gate A, unauthorized for download/extract/transcribe/train",
-  "batch_candidates": 20,
-  "batch_search_runs": 15
+  "batch_candidates": 22,
+  "batch_search_runs": 18,
+  "browser_takeover_real_records": 0,
+  "browser_takeover_status": "BLOCKED_AWAITING_USER_LOGIN_AND_LIVE_BROWSER"
 }

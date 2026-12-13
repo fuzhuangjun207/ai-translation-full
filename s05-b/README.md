@@ -18,3 +18,6 @@
 ```bash
 python3 s05-b/tests/run_all.py
 ```
+
+## S05-B2.1（浏览器接管适配层）
+见 `03_BROWSER_HANDOFF_B21.md`：页面状态检测、搜索结果提取、Playwright/CDP 与通用适配器、工单-任务持久绑定、原子领取/退避恢复、两段式证据绑定。真实抖音/快手/B站登录搜索仍 BLOCKED（待父代理 live browser + 用户本人登录），夹具测试不冒充真实接管；候选 22 条 A 级，已授权/已核验/可训练/真实点均为 0。

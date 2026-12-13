@@ -187,6 +187,7 @@ def main():
         ["git","rev-parse","HEAD"], cwd=str(REPO),
         capture_output=True, text=True).stdout.strip()
     out = {"suite": "s05b_search", "run_id": run_id, "commit_sha": commit,
+           "source_tree_hash": os.environ.get("S05B_SOURCE_TREE_HASH"),
            "total": len(RESULTS),
            "passed": sum(1 for r in RESULTS if r["result"]=="PASS"),
            "failed": sum(1 for r in RESULTS if r["result"]=="FAIL"),

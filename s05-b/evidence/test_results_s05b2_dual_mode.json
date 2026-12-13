@@ -1,7 +1,8 @@
 {
   "suite": "s05b2_dual_mode",
-  "run_id": "run-84b702d584ea4c48981111714a70c3bf",
-  "commit_sha": "6ca922dceb3bb801c931a2dab1694f7819b25098",
+  "run_id": "run-bfc5db84949c4f9cb609456fc7770e40",
+  "commit_sha": "ba81046a02468ccc18a79e1baa586f7f2a8c58f8",
+  "source_tree_hash": "bd9e0740ed70852a94ef695c701cae3a9fbc94383b456bc2cdbec333bb0fd940",
   "total": 12,
   "passed": 12,
   "failed": 0,
@@ -15,7 +16,7 @@
     {
       "name": "02_login_takeover_handoff_flow",
       "result": "PASS",
-      "detail": "takeover-4335cdeb725a4100"
+      "detail": "takeover-c06767125a994540"
     },
     {
       "name": "03_takeover_never_collects_credentials",

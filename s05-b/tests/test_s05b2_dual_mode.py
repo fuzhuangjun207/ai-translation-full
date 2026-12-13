@@ -10,6 +10,19 @@ from discovery_search import (DIRECT, LOGIN_TAKEOVER, TakeoverTicket,
     TaskQueue, SearchStore, import_search_batch, supported_modes, choose_mode)
 
 RESULTS = []
+FIX = ROOT / "tests" / "fixtures" / "browser"
+def fixture_snapshot(channel, name, url):
+    return {"url": url, "title": "fixture",
+            "html": (FIX / name).read_text(encoding="utf-8"),
+            "source": "fixture"}
+SNAP = {
+ "kuaishou": fixture_snapshot("kuaishou", "kuaishou_logged_in_search.html",
+     "https://www.kuaishou.com/search/video?searchKey=x"),
+ "douyin": fixture_snapshot("douyin", "douyin_logged_in_search.html",
+     "https://www.douyin.com/search/x"),
+ "bilibili": fixture_snapshot("bilibili", "bilibili_logged_in_search.html",
+     "https://search.bilibili.com/all?keyword=x"),
+}
 def check(name, fn):
     try:
         d = fn(); RESULTS.append({"name": name, "result": "PASS",
@@ -38,7 +51,7 @@ check("01_dual_mode_routing", t_modes)
 def t_takeover_happy():
     t = TakeoverTicket("kuaishou", ["江西方言", "南昌话"])
     assert "不要把密码" in t.user_instructions()["instruction"]
-    t.confirm_user_logged_in(); t.begin_search()
+    t.confirm_user_logged_in(snapshot=SNAP["kuaishou"]); t.begin_search()
     out = t.complete([{"url": "https://www.kuaishou.com/short-video/fixture",
                        "title": "fixture"}])
     assert out["state"] == "completed" and out["gate"] == "A"
@@ -51,7 +64,9 @@ def t_no_credentials():
            "forbidden_credential_field")
     raises(lambda: t.confirm_user_logged_in({"cookie": "x"}),
            "forbidden_credential_field")
-    t.confirm_user_logged_in(); t.begin_search()
+    raises(lambda: t.confirm_user_logged_in(),
+           "login_verification_required")  # user reply alone insufficient
+    t.confirm_user_logged_in(snapshot=SNAP["douyin"]); t.begin_search()
     raises(lambda: t.complete([{"url": "https://example.invalid",
                                 "token": "x"}]), "forbidden_credential_field")
     return "credentials rejected everywhere"
@@ -59,7 +74,7 @@ check("03_takeover_never_collects_credentials", t_no_credentials)
 
 def t_pause_resume():
     t = TakeoverTicket("bilibili", ["江西方言"])
-    t.confirm_user_logged_in(); t.begin_search()
+    t.confirm_user_logged_in(snapshot=SNAP["bilibili"]); t.begin_search()
     assert t.pause("captcha") == "paused_captcha"
     assert t.begin_search() == "searching_in_session"
     assert t.pause("rate_limit") == "paused_rate_limit"
@@ -88,7 +103,14 @@ def t_takeover_task_parks():
     claimed = q.claim_next()
     assert claimed["status"] == "awaiting_user_login"
     assert q.stats()["awaiting_user_login"] == 1
-    assert q.confirm_login_and_resume(claimed["task_key"]) == "running"
+    raises(lambda: q.confirm_login_and_resume(claimed["task_key"]),
+           "login_verification_required")
+    q.bind_takeover_ticket(claimed["task_key"], "takeover-fixture07",
+                           "kuaishou", "江西方言", time.time() + 1800)
+    assert q.confirm_login_and_resume(
+        claimed["task_key"],
+        verification={"state": "logged_in_accessible",
+                      "source": "fixture"}) == "running"
     q.complete(claimed["task_key"], {"candidates": 0})
     assert q.stats()["completed"] == 1
     return "takeover task parks then resumes"
@@ -181,6 +203,7 @@ def main():
         ["git", "rev-parse", "HEAD"], cwd=str(REPO),
         capture_output=True, text=True).stdout.strip()
     out = {"suite": "s05b2_dual_mode", "run_id": run_id, "commit_sha": commit,
+           "source_tree_hash": os.environ.get("S05B_SOURCE_TREE_HASH"),
            "total": len(RESULTS),
            "passed": sum(1 for r in RESULTS if r["result"] == "PASS"),
            "failed": sum(1 for r in RESULTS if r["result"] == "FAIL"),

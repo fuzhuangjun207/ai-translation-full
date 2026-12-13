@@ -157,3 +157,24 @@ def production_candidate_stats(batch_path=None):
     return {**result["stats"],
             "batch_candidates": len(batch.get("candidates", [])),
             "batch_search_runs": len(batch.get("search_runs", []))}
+
+
+def combined_production_stats():
+    """Production stats over BOTH recorded real batches (S05-B 20 +
+    S05-B2 verification 2 = 22 gate-A candidates).  Authorized /
+    verified / trainable / real dialect points remain 0; browser
+    login-takeover has produced no real records yet (BLOCKED)."""
+    base = pathlib.Path(__file__).resolve().parents[1] / "data"
+    store = SearchStore()
+    total_candidates = total_runs = 0
+    for name in ("real_search_batch_2026-12-14.json",
+                 "verification_batch_2026-12-14.json"):
+        batch = json.loads((base / name).read_text(encoding="utf-8"))
+        import_search_batch(store, batch)
+        total_candidates += len(batch.get("candidates", []))
+        total_runs += len(batch.get("search_runs", []))
+    return {**store.stats(), "batch_candidates": total_candidates,
+            "batch_search_runs": total_runs,
+            "browser_takeover_real_records": 0,
+            "browser_takeover_status":
+                "BLOCKED_AWAITING_USER_LOGIN_AND_LIVE_BROWSER"}
