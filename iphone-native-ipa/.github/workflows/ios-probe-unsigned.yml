@@ -1,0 +1,73 @@
+name: iOS probe unsigned IPA
+# Cloud macOS build. Produces an UNSIGNED .ipa artifact only.
+# It cannot be installed until re-signed with the user's own
+# Apple Account (Personal Team, 7-day profile) via Xcode or a
+# sideloading tool on the user's computer. Never put an Apple ID
+# password / certificate in this workflow or repository secrets
+# for the free route.
+on:
+  workflow_dispatch:
+  push:
+    branches: [iphone-native-ipa-prototype]
+    paths:
+      - "iphone-native-ipa/**"
+      - ".github/workflows/ios-probe-unsigned.yml"
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode (need 27 SDK for ScreenCaptureKit route)
+        run: |
+          xcodebuild -version
+          ls /Applications | grep -i xcode || true
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: iphone-native-ipa
+        run: xcodegen generate
+      - name: Detect SDK and enable SCK route when available
+        working-directory: iphone-native-ipa
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK=$SDK"
+          MAJOR=${SDK%%.*}
+          if [ "$MAJOR" -ge 27 ]; then
+            echo "SCK_CONDITIONS=SCK_AVAILABLE" >> "$GITHUB_ENV"
+          else
+            echo "SCK_CONDITIONS=" >> "$GITHUB_ENV"
+            echo "::warning::SDK < 27: ScreenCaptureKit route excluded, ReplayKit fallback only"
+          fi
+      - name: Build unsigned (device)
+        working-directory: iphone-native-ipa
+        run: |
+          xcodebuild build \
+            -project LiveCaptionProbe.xcodeproj \
+            -scheme LiveCaptionProbe \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="$SCK_CONDITIONS"
+      - name: Package unsigned IPA and verify extension embedded
+        working-directory: iphone-native-ipa
+        run: |
+          APP=$(find build/DerivedData -path '*Release-iphoneos/LiveCaptionProbe.app' -maxdepth 6 | head -1)
+          echo "APP=$APP"
+          test -d "$APP/PlugIns/BroadcastExtension.appex"
+          plutil -p "$APP/Info.plist"
+          plutil -p "$APP/PlugIns/BroadcastExtension.appex/Info.plist"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -r LiveCaptionProbe-unsigned.ipa Payload
+          unzip -l LiveCaptionProbe-unsigned.ipa
+          shasum -a 256 LiveCaptionProbe-unsigned.ipa | tee LiveCaptionProbe-unsigned.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveCaptionProbe-unsigned-ipa
+          path: |
+            iphone-native-ipa/build/LiveCaptionProbe-unsigned.ipa
+            iphone-native-ipa/build/LiveCaptionProbe-unsigned.ipa.sha256
