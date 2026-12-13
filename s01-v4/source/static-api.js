@@ -883,6 +883,8 @@
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
       // v72/v73:乱码主导不显示;无文字自动识物(拍柜子显示柜子/cabinet),识物也失败才提示重拍
       if (out && out.data && out.data.__lowQuality) {
+        // 识物模式下batch16已在识别同一张图,OCR兜底再调视觉=同图双跑整条免费链烧额度,直接跳过
+        try { if (localStorage.getItem('b16-photo-mode') === 'object') return { detectedLang: "zh", segments: [], fullSource: "", fullTranslation: "" }; } catch (e) {}
         try {
           if (window.__batch5 && window.__batch5.visionFromDataUrl) {
             var obj = await window.__batch5.visionFromDataUrl(dataUrl);

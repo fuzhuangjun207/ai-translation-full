@@ -17,7 +17,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
  var ctl=('AbortController' in window)?new AbortController():null;
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
-  .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var he=new Error('HTTP '+r.status);he.status=r.status;throw he}return r.json()})
+  .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var he=new Error('HTTP '+r.status);he.status=r.status;he.retryAfter=(r.headers&&r.headers.get)?r.headers.get('retry-after'):null;var bt=(r.text?r.text():Promise.resolve('')).catch(function(){return ''});return bt.then(function(t){he.body=String(t||'').slice(0,160);throw he})}return r.json()})
   .then(function(d){var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;var txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');
    var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('未返回结果');
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
@@ -96,17 +96,18 @@ var OVH='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
 function freeChain(dataUrl,limit,ctx){
  // 免费通道(OVH匿名免Key):匿名额度按IP限流且很紧,每张照片最多试4个模型,绝不三轮重复轰炸烧额度。
  // Pollinations文本模型已标注vision:false(2026-12-13实测),不再用作识物通道。
+ // 2026-12-13真机+沙箱实测:gemma-4/nemotron匿名档429或返回非JSON,已移除。
+ // 四模型同属OVH一家,匿名额度按IP+模型分别限流(移动网络共享IP易耗尽);
+ // 只留两个真VL模型:首个429只再试第二个模型一次就停,绝不轮询烧额度。
  var chain=[
   [OVH,'qwen3-vl-30b-a3b',20000,'视觉AI·Qwen3-VL'],
-  [OVH,'Qwen2.5-VL-72B-Instruct',20000,'视觉AI·Qwen2.5-VL-72B'],
-  [OVH,'gemma-4-26b-a4b',20000,'视觉AI·Gemma4'],
-  [OVH,'nemotron3-omni-30b',20000,'视觉AI·Nemotron-Omni']];
+  [OVH,'Qwen2.5-VL-72B-Instruct',20000,'视觉AI·Qwen2.5-VL-72B']];
  if(limit)chain=chain.slice(0,limit);
  var i=0;
  function next(lastErr){if(i>=chain.length){var e=lastErr||new Error('视觉通道忙');e.freeErrors=ctx?ctx.freeErrors:[];return Promise.reject(e)}
   var c=chain[i++];
   return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(function(err){
-   if(ctx){ctx.freeErrors=ctx.freeErrors||[];ctx.freeErrors.push(c[1]+':'+(err.status?'HTTP '+err.status:String(err&&err.message||err)))}
+   if(ctx){ctx.freeErrors=ctx.freeErrors||[];ctx.freeErrors.push(c[1]+':'+(err.status?'HTTP '+err.status+(err.retryAfter?'(Retry-After '+err.retryAfter+')':'')+(err.body&&/rate limit/i.test(err.body)?' API rate limit exceeded':''):String(err&&err.message||err)))}
    return next(err)});
  }
  return next();
@@ -132,22 +133,18 @@ function visionRetryInner(dataUrl,ctx){
  function diag(e){
   var errs=(ctx&&ctx.freeErrors)||[];
   var rl=errs.filter(function(x){return x.indexOf('HTTP 429')>=0}).length;
-  if(rl&&rl>=errs.length&&errs.length)return new Error('免费视觉通道限流(HTTP 429,匿名额度用完)。请等1分钟再拍,或在AI助手设置里换免费通道/填自己的Key。通道记录:'+errs.join('; '));
+  if(rl)return new Error('免费视觉通道限流(HTTP 429,OVH匿名额度按IP限流,移动网络共享IP容易用完)。已停止继续请求以免烧额度。请过几分钟再拍、换Wi-Fi网络,或在AI助手设置里填自己的免费Gemini Key(长期稳定)。通道记录:'+errs.join('; '));
   return new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试。通道记录:'+(errs.join('; ')||String(e&&e.message||e)));
  }
  return attempt(dataUrl).catch(function(e){
   if(e&&e.s02Stop)throw e;
-  var errs=(ctx&&ctx.freeErrors)||[];
-  var all429=errs.length&&errs.every(function(x){return x.indexOf('HTTP 429')>=0});
-  if(!all429)throw diag(e);
-  s02Notice('免费视觉通道限流(HTTP 429)，等待25秒后自动重试一次，请不要关闭页面…');
-  return new Promise(function(res){setTimeout(res,(typeof window!=='undefined'&&window.__s02WaitMs)||25000)}).then(function(){
-   if(ctx)ctx.freeErrors=[];
-   return visionLLMChecked(dataUrl,false,1,ctx);
-  }).catch(function(e2){if(e2&&e2.s02Stop)throw e2;throw diag(e2)});
+  throw diag(e); // 429后立即停止,不自动重试/轮询(重试只会继续烧匿名额度,真机等1分钟仍429)
  });
 }
-function visionRetry(dataUrl){
+var s02ActivePromise=null;
+function visionRetry(dataUrl,shareIfBusy){
+ // OCR兜底与识物模式同图双触发是隐藏重复请求主因:兜底调用在已有任务运行时共享其结果,不再排队重跑整条链
+ if(shareIfBusy&&s02Busy>0&&s02ActivePromise)return s02ActivePromise;
  // 串行队列:并发识图逐个执行,一次授权绝不放行另一张照片;排队时明确提示,避免误以为拒绝状态残留/无响应
  if(s02Busy>0)s02Notice('上一张照片还在识别中，本张已排队，轮到后如需授权会弹窗询问。');
  s02Busy++;
@@ -156,9 +153,9 @@ function visionRetry(dataUrl){
   function cleanup(){ctx.once=false;ctx.denied=false;ctx.pending=null;if(s02Active===ctx)s02Active=null;s02ClearLegacyOnce()}
   return visionRetryInner(dataUrl,ctx).then(function(r){s02Busy--;cleanup();return r},function(e){s02Busy--;cleanup();throw e});
  };
- var p=s02Queue.then(run,run);s02Queue=p.then(function(){},function(){});return p;
+ var p=s02Queue.then(run,run);s02Queue=p.then(function(){},function(){});s02ActivePromise=p;p.then(function(){if(s02ActivePromise===p)s02ActivePromise=null},function(){if(s02ActivePromise===p)s02ActivePromise=null});return p;
 }
-function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small)})}
+function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small,true)})}
 s02ClearLegacyOnce();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',s02SyncRevokeBtn);else s02SyncRevokeBtn();
 window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl,_s02:{askConsent:s02AskConsent,sessionGrant:s02SessionGrant,oneTime:function(){return !!(s02Active&&s02Active.once)},activeId:function(){return s02Active?s02Active.id:null},revoke:s02Revoke,syncRevokeBtn:s02SyncRevokeBtn}};

@@ -103,6 +103,6 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   // 9 真机回归:免费通道全失败多轮重试时,自带Key每任务只调用一次(不再每轮等假Key超时)
   env=makeEnv('once',{freeFail:true});
   let e9=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e9=e}
-  ok(!!e9&&env.ownCalls()===1&&env.freeCalls()<=5&&/429/.test(e9.message),'free all-fail multi-round: own-key called exactly once per task (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
+  ok(!!e9&&env.ownCalls()===1&&env.freeCalls()===2&&/429/.test(e9.message),'free all-429: own-key once, free requests exactly 2 then stop (no retry burn) (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
