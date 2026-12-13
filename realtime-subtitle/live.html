@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>直播实时翻译</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#eef4fb;color:#123}
+main{max-width:820px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #0001}
+button{border:0;border-radius:999px;padding:10px 18px;background:#1677ff;color:#fff;font-size:15px}
+button.sec{background:#e6eef7;color:#123}button:disabled{opacity:.45}
+select,input{padding:8px;border-radius:10px;border:1px solid #ccd}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#stage{position:relative;height:300px;background:#223;border-radius:16px;overflow:hidden}
+#caption{position:absolute;left:4%;right:4%;text-align:center;border-radius:12px;padding:10px;line-height:1.5}
+#caption .trans{color:#9fd0ff}
+#caption .interim{opacity:.65}
+#level{height:10px;background:#dde;border-radius:99px;overflow:hidden}
+#levelBar{height:100%;width:0;background:#22c55e}
+#status{color:#567;font-size:14px}.seg{border-top:1px solid #eef;padding:8px 0}
+.seg .t{color:#1677ff}.seg .time{color:#89a;font-size:12px}
+</style></head><body><main>
+<h2>📺 直播实时翻译</h2>
+<div class="card">
+ <div class="row">
+  <label>输入方式 <select id="inputMode">
+   <option value="microphone">麦克风（可识别，收直播外放声）</option>
+   <option value="systemAudio">电脑系统/标签页声音（只采集电平，转写受限）</option>
+   <option value="audioFile">音频文件（只播放电平，转写受限）</option>
+  </select></label>
+  <label>直播语言 <select id="source">
+   <option value="zh-CN">普通话/方言（中文识别）</option><option value="en-US">English</option>
+   <option value="ja-JP">日本語</option><option value="ko-KR">한국어</option>
+  </select></label>
+  <label>目标语言 <select id="target">
+   <option value="zh-CN">中文</option><option value="en">English</option>
+   <option value="ja">日本語</option><option value="ko">한국어</option>
+   <option value="fr">Français</option><option value="de">Deutsch</option>
+   <option value="es">Español</option><option value="ru">Русский</option>
+  </select></label>
+  <input type="file" id="file" accept="audio/*" style="display:none">
+ </div>
+ <p id="capNote" style="color:#b45309;font-size:14px"></p>
+ <div class="row">
+  <label>字号 <input type="range" id="fontSize" min="14" max="56" value="26"></label>
+  <label>位置 <select id="position"><option value="bottom">底部</option><option value="middle">中间</option><option value="top">顶部</option></select></label>
+  <label>背景 <input type="color" id="bg" value="#000000"></label>
+  <label>透明度 <input type="range" id="opacity" min="0" max="100" value="75"></label>
+ </div>
+ <p class="row" style="margin-top:12px">
+  <button id="start">开始</button><button id="pause" class="sec" disabled>暂停</button>
+  <button id="stop" class="sec" disabled>停止</button><button id="clear" class="sec">清空</button>
+  <button id="expTxt" class="sec">保存文本</button><button id="expSrt" class="sec">保存 SRT（带时间戳）</button>
+ </p>
+ <div id="level"><div id="levelBar"></div></div>
+ <p id="status">直播声音不保存、不上传音频文件；麦克风识别由浏览器语音服务处理，翻译只发送识别文字。系统/文件音频浏览器不能直接转写，已如实标注，不冒充。</p>
+</div>
+<div id="stage"><div id="caption">字幕将显示在这里…</div></div>
+<div class="card"><h3>记录</h3><div id="history"></div></div>
+<audio id="player" controls style="width:100%;display:none"></audio>
+</main>
+<script src="core.js"></script>
+<script src="live-core.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var store=new RealtimeSubtitle.CaptionStore();
+var translator=RealtimeSubtitle.createTranslator({});
+var session=LiveSubtitle.createLiveSession({});
+var latency=new LiveSubtitle.LatencyStats();
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var rec=null, stream=null, audioCtx=null, analyser=null, raf=0, abortCtrl=null;
+var caps=LiveSubtitle.inputCapabilities({
+  speechRecognition:!!SR,
+  getUserMedia:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),
+  getDisplayMedia:!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia),
+  isIOS:/iPhone|iPad/.test(navigator.userAgent)});
+function status(t){$('status').textContent=t;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function style(){
+ var st=LiveSubtitle.clampStyle({fontSize:$('fontSize').value,opacity:$('opacity').value/100,
+   position:$('position').value,bg:$('bg').value});
+ var c=$('caption');
+ c.style.fontSize=st.fontSize+'px';c.style.color=st.color;
+ var n=parseInt(st.bg.slice(1),16);
+ c.style.background='rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+st.opacity+')';
+ c.style.top=st.position==='top'?'4%':st.position==='middle'?'42%':'auto';
+ c.style.bottom=st.position==='bottom'?'4%':'auto';
+}
+function render(){
+ var last=store.segments[store.segments.length-1],html='';
+ if(last)html+='<div>'+esc(last.corrected)+'</div>'+(last.translation?'<div class="trans">'+esc(last.translation)+'</div>':'');
+ if(store.interim)html+='<div class="interim">'+esc(store.interim)+'…</div>';
+ $('caption').innerHTML=html||'字幕将显示在这里…';
+ $('history').innerHTML=store.segments.map(function(s){
+  return '<div class="seg"><span class="time">'+new Date(s.t0).toLocaleTimeString()+'</span><div>'+esc(s.corrected)+'</div>'+
+   (s.translation?'<div class="t">'+esc(s.translation)+'</div>':'')+'</div>';}).join('');
+ style();
+}
+function capNote(){$('capNote').textContent=caps[$('inputMode').value].note;
+ $('file').style.display=$('inputMode').value==='audioFile'?'':'none';}
+function handleFinal(raw){
+ var t0=performance.now();
+ var segs=store.commitFinal(raw,{targetLang:$('target').value});render();
+ segs.forEach(function(seg){
+  var tl=$('target').value, sl=$('source').value.split('-')[0];
+  if(tl===sl){store.setTranslation(seg.id,seg.corrected);render();return;}
+  abortCtrl=new AbortController();
+  translator.translate(seg.corrected,sl,tl,abortCtrl.signal).then(function(tr){
+   store.setTranslation(seg.id,tr);latency.add(performance.now()-t0);render();
+   var s=latency.summary();status('翻译延迟平均 '+s.avgMs+' ms（'+s.count+' 句）');
+  }).catch(function(e){if(e.name!=='AbortError')status('翻译失败：'+e.message+'（原文已保留，网络恢复后新句子自动继续）');});
+ });
+}
+function meter(srcStream){
+ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ analyser=audioCtx.createAnalyser();analyser.fftSize=512;
+ audioCtx.createMediaStreamSource(srcStream).connect(analyser);
+ var buf=new Float32Array(analyser.fftSize);
+ (function tick(){analyser.getFloatTimeDomainData(buf);
+  $('levelBar').style.width=Math.min(100,LiveSubtitle.rmsLevel(buf)*300)+'%';
+  raf=requestAnimationFrame(tick);})();
+}
+function startRec(){
+ if(!SR){status('此浏览器不支持语音识别，不能转写；不会用模拟字幕代替。请用 Safari/Chrome。');return;}
+ rec=new SR();rec.lang=$('source').value;rec.continuous=true;rec.interimResults=true;
+ rec.onresult=function(ev){var interim='';
+  for(var i=ev.resultIndex;i<ev.results.length;i++){var r=ev.results[i];
+   if(r.isFinal)handleFinal(r[0].transcript);else interim+=r[0].transcript;}
+  store.setInterim(interim);render();};
+ rec.onerror=function(ev){
+  if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){session.stop();sync();status('麦克风未授权，请允许后重试。');}
+  else status('识别提示：'+ev.error);};
+ rec.onend=function(){var d=session.onInterrupt();
+  if(d.recover){status('音频/识别中断，恢复中（第 '+d.attempt+' 次）…');
+   setTimeout(function(){try{rec.start();}catch(e){}},d.delayMs);}else sync();};
+ try{rec.start();status('正在听直播声音…');}catch(e){status('启动失败：'+e.message);}
+}
+function cleanup(){
+ cancelAnimationFrame(raf);$('levelBar').style.width='0';
+ if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
+ if(audioCtx){audioCtx.close();audioCtx=null;}
+ try{rec&&rec.stop();}catch(e){}
+ if(abortCtrl)abortCtrl.abort();
+}
+function sync(){
+ $('start').disabled=session.state==='listening';
+ $('pause').disabled=session.state!=='listening'&&session.state!=='paused';
+ $('pause').textContent=session.state==='paused'?'继续':'暂停';
+ $('stop').disabled=session.state==='idle'||session.state==='stopped';
+}
+$('start').onclick=async function(){
+ var mode=$('inputMode').value;session.start();sync();
+ try{
+  if(mode==='microphone'){
+   stream=await navigator.mediaDevices.getUserMedia({audio:true});meter(stream);startRec();
+  }else if(mode==='systemAudio'){
+   if(!caps.systemAudio.capture){status(caps.systemAudio.note);session.stop();sync();return;}
+   stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+   if(!stream.getAudioTracks().length){status('未取得系统音频轨道（分享时请勾选分享音频）；转写仍受浏览器限制。');}
+   else{meter(stream);status('已采集系统/标签页声音电平；浏览器不能转写该音频流（BLOCKED）。要出字幕请切麦克风模式收外放声。');}
+   stream.getTracks().forEach(function(t){t.onended=function(){
+     var d=session.onInterrupt();status(d.recover?'音频中断，可重新开始采集':'音频已结束');sync();};});
+  }else{
+   var f=$('file').files[0];
+   if(!f){status('请先选择音频文件');session.stop();sync();return;}
+   $('player').src=URL.createObjectURL(f);$('player').style.display='';$('player').play();
+   status('正在播放文件；浏览器不能直接转写文件（BLOCKED），可用麦克风收外放声出字幕。');
+  }
+ }catch(e){session.stop();sync();status('启动失败：'+e.message);}
+};
+$('pause').onclick=function(){
+ if(session.state==='listening'){session.pause();try{rec&&rec.stop();}catch(e){}$('player').pause();status('已暂停');}
+ else if(session.state==='paused'){session.resume();
+  if($('inputMode').value==='microphone')startRec();else $('player').play();status('已继续');}
+ sync();};
+$('stop').onclick=function(){session.stop();cleanup();$('player').pause();sync();status('已停止');};
+$('clear').onclick=function(){store.clear();render();};
+function download(name,text){var a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();}
+$('expTxt').onclick=function(){download('live-subtitles.txt',store.exportText());};
+$('expSrt').onclick=function(){download('live-subtitles.srt',store.exportSrt());};
+['fontSize','position','bg','opacity'].forEach(function(id){$(id).oninput=style;});
+$('inputMode').onchange=capNote;
+capNote();sync();render();
+})();
+</script></body></html>
