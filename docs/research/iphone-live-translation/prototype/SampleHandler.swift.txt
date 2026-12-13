@@ -1,0 +1,74 @@
+// 原型骨架（研究用，未编译、未真机验证、未集成进现有功能）
+// 目标：Broadcast Upload Extension 只取 .audioApp、立即丢弃视频、
+//       转 16kHz 单声道后写入 App Group 有界环形缓冲。
+// 约束：扩展约 50MB 内存上限——不在此跑 ASR/Whisper/翻译，不攒无界队列。
+// 前置：主 App 与扩展同一 App Group；扩展 Info.plist 设
+//       RPBroadcastProcessMode = RPBroadcastProcessModeSampleBuffer。
+// 待真机确认：抖音/快手/B站 .audioApp 是否有声、实际 ASBD 格式、
+//             App Groups entitlement 在免费签名/重签名后是否保留。
+
+import ReplayKit
+import AVFoundation
+
+final class SampleHandler: RPBroadcastSampleHandler {
+
+    // TODO(真机前定稿): 与主 App 约定的 group ID（全局唯一，勿用示例值上线）
+    private let appGroupID = "group.example.livetranslate"
+    private var converter: AVAudioConverter?
+    private var sourceFormat: AVAudioFormat?
+    private let targetFormat = AVAudioFormat(
+        commonFormat: .pcmFormatInt16,
+        sampleRate: 16_000,
+        channels: 1,
+        interleaved: true
+    )!
+
+    override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
+        // 只写状态/心跳，不在此请求网络权限、不加载大模型。
+        writeState("started")
+    }
+
+    override func broadcastPaused() { writeState("paused") }
+    override func broadcastResumed() { writeState("resumed") }
+    override func broadcastFinished() { writeState("finished") }
+
+    override func processSampleBuffer(
+        _ sampleBuffer: CMSampleBuffer,
+        with sampleBufferType: RPSampleBufferType
+    ) {
+        switch sampleBufferType {
+        case .video:
+            // 立即丢弃：不拷贝、不编码、不做 OCR。拷贝全屏帧是 50MB 上限下最先爆的点。
+            return
+        case .audioMic:
+            // 默认忽略麦克风，避免把用户说话混进直播字幕。
+            return
+        case .audioApp:
+            handleAppAudio(sampleBuffer)
+        @unknown default:
+            return
+        }
+    }
+
+    private func handleAppAudio(_ sampleBuffer: CMSampleBuffer) {
+        // 1) 逐 buffer 读真实格式（采样率/声道/位深/大小端以 ASBD 为准，不硬编码）。
+        guard let formatDesc = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc)?.pointee
+        else { return }
+        _ = asbd // TODO: 记录到日志供真机清单 P0-3 填采样率/声道
+
+        // 2) CMSampleBuffer -> AVAudioPCMBuffer -> AVAudioConverter 转 16kHz 单声道。
+        //    TODO(实现时补全并真机测内存峰值): 小块流式转换，禁止攒整句再转。
+        // 3) 写入 App Group 有界环形缓冲（固定容量，满则丢最旧并计数），
+        //    再发 Darwin 通知唤醒主 App。禁止无界文件追加。
+        // 4) 静音检测: 连续 N 秒电平为零时写状态 "silent"，主 App 提示
+        //    “该 App/内容未提供音频”，不输出幻觉字幕。
+    }
+
+    private func writeState(_ state: String) {
+        let defaults = UserDefaults(suiteName: appGroupID)
+        defaults?.set(state, forKey: "broadcast.state")
+        defaults?.set(Date().timeIntervalSince1970, forKey: "broadcast.heartbeat")
+        // TODO: CFNotificationCenterPostNotification(Darwin) 通知主 App
+    }
+}
