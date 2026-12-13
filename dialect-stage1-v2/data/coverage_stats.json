@@ -1,0 +1,63 @@
+{
+ "source": {
+  "name": "nbsetsail/real-china-division (data CC-BY-4.0, code MIT)",
+  "upstream": "中国·国家地名信息库 dmfw.mca.gov.cn; GB/T 2260",
+  "url": "https://github.com/nbsetsail/real-china-division",
+  "license_data": "CC-BY-4.0",
+  "license_code": "MIT",
+  "version": "divisions_v1/townships_v1/historical_changes_v1",
+  "fetched_at": "2026-12-13",
+  "upstream_meta": {
+   "source": "中国·国家地名信息库 http://dmfw.mca.gov.cn/9095/xzqh/getList",
+   "fetched_at": "2026-09-11 23:22:44",
+   "note": "官方接口实测可用；年度版每年1月发布上年末数据；按 level 字段归层（直辖市/不设区市的下级直接挂省）",
+   "patched": {
+    "台湾省": {
+     "code": "710000000000",
+     "source": "GB/T 2260 中华人民共和国行政区划代码（国家标准赋予的省级码）",
+     "added": "2026-09-16",
+     "reason": "国家地名信息库未收录台湾省，导致『台湾省』返回 unresolvable；按国家标准补省级条目",
+     "note": "仅补省级。下辖县市 GB/T 2260 未给出可核验的官方码，按『不编造』纪律一律不列。"
+    }
+   }
+  },
+  "raw_sha256": {
+   "historical_changes_v1.json": "95a82f7038f5db9b1612159ebff102dffb199e111f8a79807ce9471def4e1c1c",
+   "townships_v1.json": "f88ffd30b5d824b44af6526227440f1ff31fb0b0b3853052875d5cd13b6f7632",
+   "divisions_v1.json": "6722bfcc682cf47e6f487797e838d3c6a84efef9cb2ef8ce3e801bb52fd951d4"
+  }
+ },
+ "counts": {
+  "province": 34,
+  "prefecture": 333,
+  "county": 2847,
+  "township": 38749,
+  "administrative_village": {
+   "imported": 0,
+   "status": "missing",
+   "note": "无全国完整可靠公开村级包纳入本轮;不虚报"
+  },
+  "natural_village": {
+   "imported": 0,
+   "status": "missing",
+   "note": "无全国统一公开总数;与行政村分开"
+  }
+ },
+ "duplicate_codes": 0,
+ "historical_changes": {
+  "records": 5276,
+  "note": "撤县设区/合并/更名等事件保留old/new code关联"
+ },
+ "yubao": {
+  "aggregate_reference": {
+   "total": 1802,
+   "han_dialect": 1171,
+   "minority": 324,
+   "endangered": 205,
+   "culture": 102
+  },
+  "point_records_obtained": 0,
+  "status": "missing",
+  "note": "1802仅总量参考;逐点清单未取得公开授权数据,实际取得0条,不得代替逐点清单"
+ }
+}

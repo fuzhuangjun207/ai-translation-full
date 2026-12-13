@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>方言地区选择器(阶段1整改)</title>
+<h2>省/市/县/乡镇/行政村选择</h2>
+<select id="p"></select><select id="c"></select><select id="k"></select>
+<select id="t"><option value="">乡镇:见townships.json.gz按县过滤</option></select>
+<select id="v"><option value="">行政村:missing(无可靠全国数据)</option></select>
+<p>来源 real-china-division CC-BY-4.0;方言资料 missing;审核 pending;多方言/多口音结构见schema point_dialect_link</p>
+<script>
+let D=[];const $=id=>document.getElementById(id);
+fetch('data/divisions.json').then(r=>r.json()).then(d=>{D=d;$('p').innerHTML=d.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('');fillC()});
+function fillC(){$('c').innerHTML=D[$('p').value].cities.map((x,i)=>'<option value="'+i+'">'+x.name+'</option>').join('');fillK()}
+function fillK(){const c=D[$('p').value].cities[$('c').value];$('k').innerHTML=c.counties.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('')||'<option>missing</option>'}
+$('p').onchange=fillC;$('c').onchange=fillK;
+</script>

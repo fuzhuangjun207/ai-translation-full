@@ -1,0 +1,13 @@
+PASS 1父子关系 township parent in county set sample
+PASS 2代码唯一 
+PASS 3重复数据 
+PASS 4行政自然村分离 
+PASS 5十大分类 ['官话', '晋语', '吴语', '徽语', '赣语', '湘语', '闽语', '粤语', '客家话', '平话土话']
+PASS 6缺失展示 
+PASS 7授权字段 
+PASS 8Wenet音频许可 
+PASS 9可信视图实际验证 ['r-ok']
+PASS 10真人AI隔离 
+PASS 11历史变更 
+PASS 12选择器真实数据 
+STAGE1-V2 TEST 12/12 PASS
