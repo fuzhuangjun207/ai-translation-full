@@ -7,38 +7,38 @@
   var css = [
     ":root{--r-sm:8px;--r-md:12px;--r-lg:16px}",
     "button{min-height:44px}",
-    "button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px}",
+    "button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}",
     "main{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}",
     ".ro-sec{margin-top:32px}",
-    ".ro-h{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--dim,#94a3b8);padding:0 4px;margin:0 0 8px}",
+    ".ro-h{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--ui-muted);padding:0 4px;margin:0 0 8px}",
     ".ro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}",
-    ".ro-card{min-height:72px;border-radius:var(--r-lg);border:1px solid var(--border,#263650);background:var(--surface,#111c30);color:var(--text,#e2e8f0);padding:12px 8px;text-align:center;cursor:pointer}",
+    ".ro-card{min-height:72px;border-radius:var(--r-lg);border:1px solid var(--ui-border);background:var(--ui-surface);color:var(--ui-text);padding:12px 8px;text-align:center;cursor:pointer}",
     ".ro-card b{display:block;font-size:15px;margin-top:4px}",
-    ".ro-card span{font-size:11px;color:var(--dim,#94a3b8)}",
+    ".ro-card span{font-size:11px;color:var(--ui-muted)}",
     ".ro-card .ro-ic{font-size:20px;line-height:1}",
-    ".ro-recent{border-radius:var(--r-lg);border:1px solid var(--border,#263650);background:var(--surface,#111c30);overflow:hidden}",
-    ".ro-recent button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border,#263650);color:var(--text,#e2e8f0);padding:12px 16px;cursor:pointer}",
+    ".ro-recent{border-radius:var(--r-lg);border:1px solid var(--ui-border);background:var(--ui-surface);overflow:hidden}",
+    ".ro-recent button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--ui-border);color:var(--ui-text);padding:12px 16px;cursor:pointer}",
     ".ro-recent button:last-child{border-bottom:0}",
     ".ro-recent .ro-src{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".ro-recent .ro-dst{font-size:13px;color:var(--dim,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}",
-    ".ro-empty{padding:16px;color:var(--dim,#94a3b8);font-size:14px}",
+    ".ro-recent .ro-dst{font-size:13px;color:var(--ui-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}",
+    ".ro-empty{padding:16px;color:var(--ui-muted);font-size:14px}",
     ".ro-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}",
-    ".ro-actions button{flex:1;min-width:56px;border-radius:var(--r-md);border:1px solid var(--border,#263650);background:var(--surface-alt,#16233c);color:var(--text,#e2e8f0);padding:10px 4px;font-size:14px;cursor:pointer}",
+    ".ro-actions button{flex:1;min-width:56px;border-radius:var(--r-md);border:1px solid var(--ui-border);background:var(--ui-surface-2);color:var(--ui-text);padding:10px 4px;font-size:14px;cursor:pointer}",
     ".ro-skel{margin-top:16px}",
-    ".ro-skel i{display:block;height:16px;border-radius:var(--r-sm);margin-bottom:8px;background:linear-gradient(90deg,var(--surface-alt,#16233c) 25%,var(--border,#263650) 50%,var(--surface-alt,#16233c) 75%);background-size:200% 100%;animation:ro-shimmer 1.2s infinite}",
+    ".ro-skel i{display:block;height:16px;border-radius:var(--r-sm);margin-bottom:8px;background:linear-gradient(90deg,var(--ui-surface-2) 25%,var(--ui-border) 50%,var(--ui-surface-2) 75%);background-size:200% 100%;animation:ro-shimmer 1.2s infinite}",
     ".ro-skel i:nth-child(2){width:72%}.ro-skel i:nth-child(3){width:48%}",
     "@keyframes ro-shimmer{to{background-position:-200% 0}}",
-    ".ro-toast{max-width:86vw;text-align:center;position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;background:rgba(10,18,32,.94);color:#e2e8f0;border:1px solid var(--border,#263650);border-radius:999px;padding:10px 20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s}",
+    ".ro-toast{max-width:86vw;text-align:center;position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;background:rgba(10,18,32,.94);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:999px;padding:10px 20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s}",
     ".ro-toast.show{opacity:1}",
-    ".ro-voice{display:flex;align-items:center;gap:12px;border-radius:var(--r-lg);border:1px solid var(--border,#263650);background:var(--surface,#111c30);padding:12px 16px;margin-top:16px}",
+    ".ro-voice{display:flex;align-items:center;gap:12px;border-radius:var(--r-lg);border:1px solid var(--ui-border);background:var(--ui-surface);padding:12px 16px;margin-top:16px}",
     ".ro-wave{display:flex;align-items:center;gap:3px;height:24px}",
-    ".ro-wave i{width:3px;height:6px;border-radius:2px;background:var(--accent,#38bdf8)}",
+    ".ro-wave i{width:3px;height:6px;border-radius:2px;background:var(--ui-accent)}",
     ".ro-voice.on .ro-wave i{animation:ro-wave 0.9s ease-in-out infinite}",
     ".ro-wave i:nth-child(2){animation-delay:.15s}.ro-wave i:nth-child(3){animation-delay:.3s}.ro-wave i:nth-child(4){animation-delay:.45s}.ro-wave i:nth-child(5){animation-delay:.6s}",
     "@keyframes ro-wave{0%,100%{height:6px}50%{height:22px}}",
-    ".ro-voice .ro-vs{flex:1;font-size:14px;color:var(--text,#e2e8f0)}",
-    ".ro-voice .ro-vt{font-variant-numeric:tabular-nums;color:var(--dim,#94a3b8);font-size:14px}",
-    ".ro-group{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--dim,#94a3b8);margin:24px 4px 8px}"
+    ".ro-voice .ro-vs{flex:1;font-size:14px;color:var(--ui-text)}",
+    ".ro-voice .ro-vt{font-variant-numeric:tabular-nums;color:var(--ui-muted);font-size:14px}",
+    ".ro-group{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--ui-muted);margin:24px 4px 8px}"
   ].join("\n");
   var style = document.createElement("style"); style.id = "review-opt-css"; style.textContent = css;
   document.head.appendChild(style);
@@ -284,7 +284,7 @@
     if (!clearBtn) return;
     var bar = document.createElement("div"); bar.id = "ro-hist-tools";
     bar.style.cssText = "display:flex;gap:8px;margin:12px 0;flex-wrap:wrap";
-    bar.innerHTML = '<button type="button" id="ro-hist-batch" style="border-radius:12px;border:1px solid var(--border,#263650);background:var(--surface-alt,#16233c);color:var(--text,#e2e8f0);padding:10px 16px">批量删除</button>';
+    bar.innerHTML = '<button type="button" id="ro-hist-batch" style="border-radius:12px;border:1px solid var(--ui-border);background:var(--ui-surface-2);color:var(--ui-text);padding:10px 16px">批量删除</button>';
     clearBtn.parentNode.insertBefore(bar, clearBtn);
     var batchMode = false;
     function items() {
@@ -315,7 +315,7 @@
         var key = (lines[0] || "") + "|" + (lines[1] || "");
         var pin = document.createElement("button"); pin.type = "button"; pin.className = "ro-hist-pin";
         pin.textContent = pinned.indexOf(key) >= 0 ? "📌 已置顶" : "置顶";
-        pin.style.cssText = "border-radius:8px;border:1px solid var(--border,#263650);background:none;color:var(--dim,#94a3b8);padding:6px 12px;margin:8px 0 0;font-size:13px";
+        pin.style.cssText = "border-radius:8px;border:1px solid var(--ui-border);background:none;color:var(--ui-muted);padding:6px 12px;margin:8px 0 0;font-size:13px";
         pin.onclick = function (ev) {
           ev.stopPropagation();
           var p2 = load("pinned-history", []);
@@ -345,11 +345,11 @@
     if (!dialog || dialog.querySelector("#ro-dialect-sel")) return;
     if ((dialog.innerText || "").indexOf("源语言") < 0 && (dialog.innerText || "").indexOf("目标语言") < 0) return;
     var box = document.createElement("div"); box.id = "ro-dialect-sel"; box.style.cssText = "padding:12px 16px 4px";
-    box.innerHTML = '<div style="font-size:13px;color:var(--dim,#94a3b8);margin-bottom:8px">方言（点选后在翻译页方言栏使用）</div>';
+    box.innerHTML = '<div style="font-size:13px;color:var(--ui-muted);margin-bottom:8px">方言（点选后在翻译页方言栏使用）</div>';
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
     [["玉山话", "yushan"], ["河南话", "henan"], ["郑州话", "zhengzhou"], ["洛阳话", "luoyang"], ["四川话", "sichuan"], ["粤语", "cantonese"]].forEach(function (d) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = d[0];
-      b.style.cssText = "border-radius:12px;border:1px solid var(--border,#263650);background:var(--surface-alt,#16233c);color:var(--text,#e2e8f0);padding:10px 16px";
+      b.style.cssText = "border-radius:12px;border:1px solid var(--ui-border);background:var(--ui-surface-2);color:var(--ui-text);padding:10px 16px";
       b.onclick = function () {
         var close = Array.prototype.slice.call(dialog.querySelectorAll("button")).find(function (x) { return /关闭|×|✕/.test(x.textContent || "") || x.getAttribute("aria-label") === "关闭"; });
         if (close) close.click(); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -372,7 +372,7 @@
       var src = (inp.value || "").trim(); if (!src || src === result) return;
       out.dataset.roDual = result;
       out.innerHTML = "";
-      var a = document.createElement("div"); a.style.cssText = "font-size:14px;color:var(--dim,#94a3b8);margin-bottom:6px"; a.textContent = "原文：" + src;
+      var a = document.createElement("div"); a.style.cssText = "font-size:14px;color:var(--ui-muted);margin-bottom:6px"; a.textContent = "原文：" + src;
       var b = document.createElement("div"); b.textContent = result;
       out.appendChild(a); out.appendChild(b);
     });
@@ -385,7 +385,7 @@
     var panel = document.getElementById("pv-panel");
     if (!panel || panel.querySelector("#ro-sub-latest")) return;
     var b = document.createElement("button"); b.type = "button"; b.id = "ro-sub-latest"; b.textContent = "↓ 回到最新字幕";
-    b.style.cssText = "position:sticky;bottom:12px;float:right;border-radius:999px;border:1px solid var(--border,#263650);background:var(--accent,#0a7cff);color:#fff;padding:10px 18px;font-weight:600;z-index:5";
+    b.style.cssText = "position:sticky;bottom:12px;float:right;border-radius:999px;border:1px solid var(--ui-border);background:var(--ui-accent);color:var(--ui-on-accent);padding:10px 18px;font-weight:600;z-index:5";
     b.onclick = function () {
       var last = list.lastElementChild;
       if (last) last.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -410,7 +410,7 @@
     var note = sec.querySelector(".ro-debounce");
     if (!note) {
       note = document.createElement("div"); note.className = "ro-debounce";
-      note.style.cssText = "font-size:13px;color:var(--dim,#94a3b8);margin-top:8px";
+      note.style.cssText = "font-size:13px;color:var(--ui-muted);margin-top:8px";
       sec.appendChild(note);
     }
     note.textContent = "输入中…停顿后自动翻译";

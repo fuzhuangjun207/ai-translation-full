@@ -72,13 +72,13 @@ var SCORES=[['C6校准置信',76],['C5纠错挖掘',75],['C8级联归因',74],['
 window.__batch7={factConsistency:factConsistency,credibility:credibility,multimodal:multimodal,implicitInfo:implicitInfo,errorSpans:errorSpans,styleProfile:styleProfile,riskLevel:riskLevel,runPrototype:runPrototype,SCORES:SCORES};
 
 var btn=document.createElement('button');btn.textContent='🧬 创新二期';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
-var panel=null,TA='width:100%;box-sizing:border-box;background:#0a1220;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;min-height:56px',
-BTN='background:#0a7cff;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin-top:8px';
-function card(t,inner){return '<div style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">'+t+'</h3>'+inner+'</div>'}
+var panel=null,TA='width:100%;box-sizing:border-box;background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:10px;padding:10px;min-height:56px',
+BTN='background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin-top:8px';
+function card(t,inner){return '<div style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">'+t+'</h3>'+inner+'</div>'}
 function open(){if(panel){panel.style.display='block';return}
- panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
- panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">🧬 创新二期</h2><button id="b7close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
- +'<p style="color:#94a3b8">三段建议全部采纳:10方向+C1-C10(创新实验室)+评分原型。启发式评分非准确率,事实检查不等于真伪判定。</p>'
+ panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
+ panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">🧬 创新二期</h2><button id="b7close" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
+ +'<p style="color:var(--ui-muted)">三段建议全部采纳:10方向+C1-C10(创新实验室)+评分原型。启发式评分非准确率,事实检查不等于真伪判定。</p>'
  +card('事实一致性 + 错误跨度','<textarea id="f1" style="'+TA+'" placeholder="说法A"></textarea><textarea id="f2" style="'+TA+'" placeholder="说法B/译文"></textarea><br><button id="fgo" style="'+BTN+'">检查</button><div id="fout"></div>')
  +card('多模态冲突(文字/OCR/语音)','<textarea id="m1" style="'+TA+'" placeholder="文字"></textarea><textarea id="m2" style="'+TA+'" placeholder="图片OCR文字"></textarea><textarea id="m3" style="'+TA+'" placeholder="语音转写"></textarea><br><button id="mgo" style="'+BTN+'">检测冲突</button><div id="mout"></div>')
  +card('隐含信息 + 个人适应','<textarea id="i1" style="'+TA+'" placeholder="输入句子/你的常用表达(多行)"></textarea><br><button id="igo" style="'+BTN+'">分析</button><div id="iout"></div>')

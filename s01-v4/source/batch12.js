@@ -54,7 +54,7 @@ var GROUPS=[
  ["历史 / 收藏","我的→翻译历史、我的收藏，可搜索、置顶、批量删除、导出。"],
  ["账号","点访客卡用手机号/邮箱注册登录，可换头像昵称；账号只存本机，换设备不同步。"],
  ["外观主题","我的→设置→外观主题，8 套配色点选立即生效；默认浅蓝白+最小字体。"],
- ["外观模式 / 语速 / 发音人","我的→设置里切换跟随系统/浅色/深色，调朗读语速与发音人，开关自动朗读。"],
+ ["外观模式 / 语速 / 发音人","我的→设置里选外观主题（全站统一，明暗由主题决定），调朗读语速与发音人，开关自动朗读。"],
  ["⚙️ 设置中心","☰更多→设置中心：引擎偏好、英美发音、字幕看门狗、数据导出/清空、隐私说明、网络检测、异常日志。"]]],
 ["⚠️ 注意事项",[
  ["免费通道","翻译/AI 走免费接口，忙时自动重试并提示，不用重复点；填自己的 Key 更稳定（Key 只存本机）。"],
@@ -64,17 +64,17 @@ var GROUPS=[
 ];
 function buildCard(dark){
   var card=document.createElement("div");card.id="featureGuideCard";
-  card.style.cssText="background:"+(dark?"#111c30":"var(--surface,#fff)")+";border:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";border-radius:16px;padding:14px;margin-top:12px;color:"+(dark?"#e2e8f0":"var(--text,#16324a)");
+  card.style.cssText="background:"+"var(--ui-surface)"+";border:1px solid "+"var(--ui-border)"+";border-radius:16px;padding:14px;margin-top:12px;color:"+"var(--ui-text)";
   var title=document.createElement("div");title.textContent="📖 功能使用";
   title.style.cssText="font-weight:700;font-size:16px";card.appendChild(title);
   var sub=document.createElement("div");sub.textContent="全部功能入口与用法，点分组展开，可搜索。";
   sub.style.cssText="font-size:13px;opacity:.75;margin:6px 0 10px;line-height:1.6";card.appendChild(sub);
   var search=document.createElement("input");search.type="search";search.placeholder="🔍 搜索功能，如：方言 / 拍照 / 备份";
-  search.style.cssText="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";background:"+(dark?"#0a1220":"var(--surface-alt,#eef4fa)")+";color:inherit;font-size:15px;margin-bottom:8px";
+  search.style.cssText="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid "+"var(--ui-border)"+";background:"+"var(--ui-surface-2)"+";color:inherit;font-size:15px;margin-bottom:8px";
   card.appendChild(search);
   GROUPS.forEach(function(g,gi){
     var det=document.createElement("details");if(gi===0)det.open=true;
-    det.style.cssText="border-top:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";padding:8px 0";
+    det.style.cssText="border-top:1px solid "+"var(--ui-border)"+";padding:8px 0";
     var sum=document.createElement("summary");sum.textContent=g[0];
     sum.style.cssText="font-weight:700;font-size:15px;cursor:pointer;padding:4px 0";det.appendChild(sum);
     g[1].forEach(function(it){

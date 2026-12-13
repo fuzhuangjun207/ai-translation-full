@@ -40,7 +40,7 @@ var s02Seq=0,s02Queue=Promise.resolve(),s02Active=null,s02Busy=0;
 function s02SessionGrant(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');return !!(v&&v.scope==='vision-free-fallback'&&v.mode==='session')}catch(e){return false}}
 function s02RecordSession(){try{sessionStorage.setItem(S02_KEY,JSON.stringify({scope:'vision-free-fallback',mode:'session',grantedAt:new Date().toISOString(),channels:['OVH']}));return s02SessionGrant()}catch(e){return false}}
 function s02ClearLegacyOnce(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');if(v&&v.mode==='once')sessionStorage.removeItem(S02_KEY)}catch(e){}}
-function s02Notice(msg){try{var n=document.createElement('div');n.id='s02notice';n.textContent=msg;n.style.cssText='position:fixed;left:14px;right:14px;bottom:76px;z-index:10021;background:#111;color:#fff;border-radius:12px;padding:12px 14px;line-height:1.5';document.body.appendChild(n);setTimeout(function(){if(n.parentNode)n.parentNode.removeChild(n)},6000)}catch(e){}}
+function s02Notice(msg){try{var n=document.createElement('div');n.id='s02notice';n.textContent=msg;n.style.cssText='position:fixed;left:14px;right:14px;bottom:76px;z-index:10021;background:var(--ui-text);color:var(--ui-bg);border-radius:12px;padding:12px 14px;line-height:1.5';document.body.appendChild(n);setTimeout(function(){if(n.parentNode)n.parentNode.removeChild(n)},6000)}catch(e){}}
 function s02Revoke(){try{sessionStorage.removeItem(S02_KEY)}catch(e){} s02SyncRevokeBtn();s02Notice('已撤销免费第三方授权：后续识图自带 Key 失败时将重新询问，不再自动发送给免费第三方。你的自带 Key 通道不受影响。')}
 function s02SyncRevokeBtn(){
  try{
@@ -48,7 +48,7 @@ function s02SyncRevokeBtn(){
   if(!s02SessionGrant()){if(old&&old.parentNode)old.parentNode.removeChild(old);return}
   if(old)return;
   var b=document.createElement('button');b.id='s02revoke';b.textContent='撤销免费第三方授权（本会话）';
-  b.style.cssText='position:fixed;left:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:10019;padding:10px 14px;border:1px solid #c0392b;border-radius:999px;background:#fff;color:#c0392b;font-weight:700';
+  b.style.cssText='position:fixed;left:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:10019;padding:10px 14px;border:1px solid var(--ui-err);border-radius:999px;background:var(--ui-surface);color:var(--ui-err);font-weight:700';
   b.onclick=s02Revoke;document.body.appendChild(b);
  }catch(e){}
 }
@@ -63,14 +63,14 @@ function s02AskConsent(ctx,reason){if(ctx&&reason)ctx.ownError=reason;
   var box=document.createElement('div');
   box.setAttribute('role','alertdialog');box.setAttribute('aria-label','免费通道授权确认');
   box.style.cssText='position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
-  box.innerHTML='<div style="background:#fff;color:#111;border-radius:16px;padding:20px;max-width:420px;width:100%">'
+  box.innerHTML='<div style="background:var(--ui-surface);color:var(--ui-text);border-radius:16px;padding:20px;max-width:420px;width:100%">'
    +'<h3 style="margin:0 0 10px">自带 Key 通道失败</h3>'
    +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败'+(ctx.ownError?'（'+esc(ctx.ownError)+'）':'')+'。是否改用免费第三方视觉通道（OVH）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
-   +'<p style="margin:0 0 16px;color:#555;line-height:1.6">「仅本次」只对当前这张照片有效；「本会话内允许」将覆盖本会话后续识图（关浏览器失效），生效后页面左下角有撤销按钮。不授权则立即停止。</p>'
+   +'<p style="margin:0 0 16px;color:var(--ui-muted);line-height:1.6">「仅本次」只对当前这张照片有效；「本会话内允许」将覆盖本会话后续识图（关浏览器失效），生效后页面左下角有撤销按钮。不授权则立即停止。</p>'
    +'<div style="display:flex;flex-direction:column;gap:10px">'
-   +'<button id="s02once" style="padding:12px;border:0;border-radius:999px;background:#0a7cff;color:#fff;font-weight:700">仅本次允许发送（只限当前照片）</button>'
-   +'<button id="s02session" style="padding:12px;border:1px solid #0a7cff;border-radius:999px;background:#fff;color:#0a7cff;font-weight:700">本会话内允许后续识图（关浏览器失效，可撤销）</button>'
-   +'<button id="s02no" style="padding:12px;border:1px solid #ccc;border-radius:999px;background:#fff;color:#111">不允许，停止识别</button>'
+   +'<button id="s02once" style="padding:12px;border:0;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);font-weight:700">仅本次允许发送（只限当前照片）</button>'
+   +'<button id="s02session" style="padding:12px;border:1px solid var(--ui-accent);border-radius:999px;background:var(--ui-surface);color:var(--ui-accent);font-weight:700">本会话内允许后续识图（关浏览器失效，可撤销）</button>'
+   +'<button id="s02no" style="padding:12px;border:1px solid var(--ui-border);border-radius:999px;background:var(--ui-surface);color:var(--ui-text)">不允许，停止识别</button>'
    +'</div></div>';
   document.body.appendChild(box);
   box.querySelector('#s02once').onclick=function(){ctx.once=true;finish(true)};
@@ -181,13 +181,13 @@ var btn=document.createElement('button');btn.textContent='📸 拍照识物翻�
 var panel=null,lastResult=null;
 function speak(text,lang){if(window.TTSManager){window.TTSManager.initFromGesture&&window.TTSManager.initFromGesture();window.TTSManager.speak(text,lang)}else if(window.speechSynthesis){var u=new SpeechSynthesisUtterance(text);u.lang=lang;speechSynthesis.speak(u)}}
 function open(){if(panel){panel.style.display='block';return}
- panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
- panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">📸 拍照识物翻译</h2><button id="b5close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
- +'<p style="color:#94a3b8">拍柜子、耳机、椅子等物体,识别出中文名并翻译。给外国人看就把目标语言切成中文。</p>'
- +'<label style="display:block;background:#0a7cff;color:#fff;text-align:center;border-radius:999px;padding:14px;font-weight:700">📷 拍照 / 选图片<input id="b5file" type="file" accept="image/*" capture="environment" style="display:none"></label>'
- +'<div style="margin:12px 0">翻译成:<select id="b5to" style="padding:10px;border-radius:10px;background:#111c30;color:#fff">'+LANGS.map(function(l){return '<option value="'+l[0]+'">'+l[1]+'</option>'}).join('')+'</select></div>'
- +'<div id="b5prog" style="height:10px;background:#1e293b;border-radius:99px;overflow:hidden"><div id="b5bar" style="height:100%;width:0;background:#0a7cff;transition:width .3s"></div></div>'
- +'<div id="b5status" style="margin:10px 0;color:#7dd3fc"></div><img id="b5img" style="max-width:100%;border-radius:14px"><div id="b5out"></div>';
+ panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
+ panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">📸 拍照识物翻译</h2><button id="b5close" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
+ +'<p style="color:var(--ui-muted)">拍柜子、耳机、椅子等物体,识别出中文名并翻译。给外国人看就把目标语言切成中文。</p>'
+ +'<label style="display:block;background:var(--ui-accent);color:var(--ui-on-accent);text-align:center;border-radius:999px;padding:14px;font-weight:700">📷 拍照 / 选图片<input id="b5file" type="file" accept="image/*" capture="environment" style="display:none"></label>'
+ +'<div style="margin:12px 0">翻译成:<select id="b5to" style="padding:10px;border-radius:10px;background:var(--ui-surface);color:var(--ui-text)">'+LANGS.map(function(l){return '<option value="'+l[0]+'">'+l[1]+'</option>'}).join('')+'</select></div>'
+ +'<div id="b5prog" style="height:10px;background:var(--ui-surface-2);border-radius:99px;overflow:hidden"><div id="b5bar" style="height:100%;width:0;background:var(--ui-accent);transition:width .3s"></div></div>'
+ +'<div id="b5status" style="margin:10px 0;color:var(--ui-accent)"></div><img id="b5img" style="max-width:100%;border-radius:14px"><div id="b5out"></div>';
  document.body.appendChild(panel);
  function $(id){return panel.querySelector('#'+id)}
  $('b5close').onclick=function(){panel.style.display='none'};
@@ -200,9 +200,9 @@ function open(){if(panel){panel.style.display='block';return}
   return p.then(function(target){
    $('b5out').innerHTML='<div style="text-align:center;padding:18px 0"><div style="font-size:40px;font-weight:800">'+esc(target)+'</div>'
    +'<div style="font-size:20px;margin-top:8px">中文:'+esc(r.zh)+(r.en?'　·　English: '+esc(r.en):'')+'</div>'
-   +(r.alt&&r.alt.length?'<div style="color:#94a3b8;margin-top:6px">也可能是:'+esc(r.alt.join('、'))+'</div>':'')
-   +'<div style="color:#64748b;font-size:12px;margin-top:6px">来源:'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
-   +'<button id="b5speak" style="margin-top:14px;background:#0a7cff;color:#fff;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700">🔊 朗读</button></div>';
+   +(r.alt&&r.alt.length?'<div style="color:var(--ui-muted);margin-top:6px">也可能是:'+esc(r.alt.join('、'))+'</div>':'')
+   +'<div style="color:var(--ui-muted);font-size:12px;margin-top:6px">来源:'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
+   +'<button id="b5speak" style="margin-top:14px;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700">🔊 朗读</button></div>';
    $('b5speak').onclick=function(){speak(target,to)};
   });
  }

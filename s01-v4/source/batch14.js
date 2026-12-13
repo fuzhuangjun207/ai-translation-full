@@ -25,19 +25,19 @@
     panel.id = "aboutAuthorPanel";
     panel.style.cssText =
       "position:fixed;inset:0;z-index:10002;overflow-y:auto;" +
-      "background:var(--bg,#e8f1f8);color:var(--text,#16324a);" +
+      "background:var(--ui-bg);color:var(--ui-text);" +
       "padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 96px;box-sizing:border-box";
 
     var head = el("div", null, "display:flex;justify-content:space-between;align-items:center;gap:12px");
     head.appendChild(el("h2", "ℹ️ 关于", "margin:0;font-size:22px"));
     var close = el("button", "关闭",
-      "background:#1e293b;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:15px;min-height:44px;cursor:pointer");
+      "background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:10px 18px;font-size:15px;min-height:44px;cursor:pointer");
     close.onclick = function () { panel.style.display = "none"; };
     head.appendChild(close);
     panel.appendChild(head);
 
     var card = el("div", null,
-      "background:var(--surface,#fff);border:1px solid var(--border,#dbe7f3);" +
+      "background:var(--ui-surface);border:1px solid var(--ui-border);" +
       "border-radius:20px;padding:22px 18px;margin-top:16px;text-align:center;" +
       "box-shadow:0 8px 28px rgba(22,50,74,.10)");
     var avatar = document.createElement("img");
@@ -45,7 +45,7 @@
     avatar.alt = "MR FU 作者头像";
     avatar.style.cssText =
       "width:88px;height:88px;margin:0 auto 12px;border-radius:50%;display:block;" +
-      "object-fit:cover;object-position:center 35%;border:3px solid var(--border,#dbe7f3);" +
+      "object-fit:cover;object-position:center 35%;border:3px solid var(--ui-border);" +
       "box-shadow:0 8px 24px rgba(22,50,74,.18)";
     card.appendChild(avatar);
     card.appendChild(el("div", "AI 全场景智能翻译", "font-size:21px;font-weight:800;line-height:1.35"));
@@ -62,7 +62,7 @@
     panel.appendChild(card);
 
     var info = el("div", null,
-      "background:var(--surface,#fff);border:1px solid var(--border,#dbe7f3);" +
+      "background:var(--ui-surface);border:1px solid var(--ui-border);" +
       "border-radius:16px;padding:6px 16px;margin-top:12px;font-size:14px;line-height:1.7");
     [
       ["作者", AUTHOR],
@@ -75,7 +75,7 @@
     ].forEach(function (r, i) {
       var row = el("div", null,
         "display:flex;justify-content:space-between;gap:16px;padding:10px 0;" +
-        (i ? "border-top:1px solid var(--border,#dbe7f3)" : ""));
+        (i ? "border-top:1px solid var(--ui-border)" : ""));
       row.appendChild(el("span", r[0], "opacity:.65;flex:none"));
       row.appendChild(el("span", r[1], "font-weight:700;text-align:right;word-break:break-all"));
       info.appendChild(row);
@@ -89,12 +89,12 @@
 
     var btns = el("div", null, "display:flex;gap:10px;margin-top:14px");
     var repoBtn = el("button", "打开 GitHub 仓库",
-      "flex:1;padding:13px 8px;border-radius:14px;border:0;background:#0284c7;color:#fff;" +
+      "flex:1;padding:13px 8px;border-radius:14px;border:0;background:var(--ui-accent);color:var(--ui-on-accent);" +
       "font-size:15px;font-weight:700;min-height:48px;cursor:pointer");
     repoBtn.onclick = function () { window.open(REPO, "_blank"); };
     var copyBtn = el("button", "复制署名",
-      "flex:1;padding:13px 8px;border-radius:14px;border:1px solid var(--border,#cbd5e1);" +
-      "background:var(--surface,#fff);color:var(--text,#16324a);" +
+      "flex:1;padding:13px 8px;border-radius:14px;border:1px solid var(--ui-border);" +
+      "background:var(--ui-surface);color:var(--ui-text);" +
       "font-size:15px;font-weight:700;min-height:48px;cursor:pointer");
     copyBtn.onclick = function () {
       var done = function () { copyBtn.textContent = "已复制 ✓"; setTimeout(function () { copyBtn.textContent = "复制署名"; }, 1600); };
@@ -106,7 +106,7 @@
     panel.appendChild(btns);
     var mailBtn = el("button", "✉️ 发邮件联系作者",
       "width:100%;margin-top:10px;padding:13px 8px;border-radius:14px;border:0;" +
-      "background:#0f766e;color:#fff;font-size:15px;font-weight:700;min-height:48px;cursor:pointer");
+      "background:#0f766e;color:var(--ui-on-accent);font-size:15px;font-weight:700;min-height:48px;cursor:pointer");
     mailBtn.onclick = function () { window.location.href = "mailto:207282103@qq.com?subject=" + encodeURIComponent("AI 全场景智能翻译 · 联系作者"); };
     panel.appendChild(mailBtn);
     panel.appendChild(el("div", SIGN_TEXT,
@@ -116,9 +116,9 @@
 
   function signCard(dark) {
     var card = el("div", null,
-      "background:" + (dark ? "#111c30" : "var(--surface,#fff)") +
-      ";border:1px solid " + (dark ? "#263650" : "var(--border,#dbe7f3)") +
-      ";border-radius:16px;padding:14px;margin-top:12px;color:" + (dark ? "#e2e8f0" : "var(--text,#16324a)"));
+      "background:" + "var(--ui-surface)" +
+      ";border:1px solid " + "var(--ui-border)" +
+      ";border-radius:16px;padding:14px;margin-top:12px;color:" + "var(--ui-text)");
     card.id = "authorSignCard";
     card.appendChild(el("div", "ℹ️ 关于作者", "font-weight:700;font-size:16px"));
     card.appendChild(el("div", "AI 全场景智能翻译 · 作者：" + AUTHOR,
@@ -126,8 +126,8 @@
     card.appendChild(el("div", "协助开发：小言 · © 2026 " + AUTHOR + " 版权所有 · 版本 v" + VERSION,
       "font-size:13px;opacity:.72;margin-top:4px;line-height:1.6"));
     var b = el("button", "打开关于页",
-      "margin-top:10px;padding:10px 18px;border-radius:999px;border:0;background:#0284c7;" +
-      "color:#fff;font-size:14px;font-weight:700;min-height:44px;cursor:pointer");
+      "margin-top:10px;padding:10px 18px;border-radius:999px;border:0;background:var(--ui-accent);" +
+      "color:var(--ui-on-accent);font-size:14px;font-weight:700;min-height:44px;cursor:pointer");
     b.onclick = openAbout;
     card.appendChild(b);
     return card;
@@ -138,7 +138,7 @@
     var menu = document.getElementById("moreMenu");
     if (menu && !menu.querySelector("#aboutAuthorItem")) {
       var item = el("button", "ℹ️ 关于作者",
-        "display:block;width:100%;text-align:left;background:none;border:0;color:#e2e8f0;" +
+        "display:block;width:100%;text-align:left;background:none;border:0;color:var(--ui-text);" +
         "padding:12px 14px;font-size:15px;border-radius:10px;min-height:44px;cursor:pointer");
       item.id = "aboutAuthorItem";
       item.onclick = function (e) {

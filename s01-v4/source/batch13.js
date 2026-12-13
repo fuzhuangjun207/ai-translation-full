@@ -52,8 +52,8 @@
     btn.style.cssText =
       "position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:6;" +
       "align-self:flex-start;display:inline-flex;align-items:center;" +
-      "margin:0 0 10px;background:rgba(30,41,59,.94);color:#fff;" +
-      "border:1px solid rgba(148,163,184,.45);border-radius:999px;" +
+      "margin:0 0 10px;background:var(--ui-surface);color:var(--ui-text);" +
+      "border:1px solid var(--ui-border);border-radius:999px;" +
       "padding:8px 16px 8px 12px;font-size:16px;font-weight:700;line-height:1.2;" +
       "min-height:44px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)";
     btn.addEventListener("click", function () {

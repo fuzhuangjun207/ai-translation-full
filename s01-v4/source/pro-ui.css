@@ -95,11 +95,14 @@
   --pro-ease: cubic-bezier(.22, .61, .21, 1);
   --pro-dur: 160ms;
   --pro-nav-h: 64px;
+  --ui-bg:#e8f2f8;--ui-surface:#fbfdfe;--ui-surface-2:#d8eaf4;--ui-card:#fbfdfe;--ui-text:#14304a;
+  --ui-muted:#41617e;--ui-border:rgba(45,105,150,.3);--ui-accent:#1f6fae;--ui-accent-bright:#2f8ac9;
+  --ui-on-accent:#fff;--ui-soft:#cfe7f5;--ui-overlay:rgba(20,48,74,.42);--ui-ok:#17805f;
+  --ui-warn:#9a5b13;--ui-warn-bg:#fdf3e0;--ui-err:#b3261e;--ui-err-bg:#fdecea;--ui-ok-bg:#e6f4ec;
 }
 
 /* 浅色：系统偏好（未强制深色时） */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]):not(.dark) {
+html[data-theme-mode="light"] {
     color-scheme: light;
     --pro-bg: #f4f7fa; --pro-bg-2: #eef3f8;
     --pro-surface: #ffffff; --pro-surface-2: #f2f6fa; --pro-surface-3: #e7eef5;
@@ -123,7 +126,7 @@
   }
 }
 /* 浅色：手动强制（与上同值，单独成块以便站点切 data-theme 时立即生效） */
-:root[data-theme="light"], :root.light {
+html[data-theme-mode="light"] {
   color-scheme: light;
   --pro-bg: #f4f7fa; --pro-bg-2: #eef3f8;
   --pro-surface: #ffffff; --pro-surface-2: #f2f6fa; --pro-surface-3: #e7eef5;

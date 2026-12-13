@@ -26,17 +26,17 @@ function yushanVoiceToMandarin(raw){
 function open(){
  if(document.getElementById("dialectPanel")){document.getElementById("dialectPanel").style.display="block";return}
  var p=document.createElement("div");p.id="dialectPanel";
- p.style.cssText="position:fixed;inset:0;z-index:10001;background:#0a0f1a;color:#e2e8f0;overflow:auto;padding:20px 16px 40px";
+ p.style.cssText="position:fixed;inset:0;z-index:10001;background:var(--ui-bg);color:var(--ui-text);overflow:auto;padding:20px 16px 40px";
  var seen={},opts=Object.keys(DIALECTS).filter(function(k){var n=DIALECTS[k][0];if(seen[n])return false;seen[n]=1;return true}).map(function(k){return '<option value="'+k+'">'+esc(DIALECTS[k][0])+" · "+esc(DIALECTS[k][1])+"</option>"}).join("");
- p.innerHTML='<div style="max-width:640px;margin:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:24px">方言翻译</h2><button id="dClose" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
- +'<p style="color:#94a3b8;font-size:13px;line-height:1.6">覆盖各省代表方言，玉山话为重点词库。方言没有官方翻译接口，本功能用常用词短句词库规则转换，英文互译经翻译接口辅助；未被词库覆盖的词会保留原文，不冒充全句精准翻译。</p>'
-+'<div style="background:#16233c;border:1px solid #2b4a73;border-radius:16px;padding:14px;margin:12px 0"><div style="font-weight:700;font-size:16px;margin-bottom:6px">🎙 说方言 → 转普通话</div><div style="color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:10px">先在下方选方言（如玉山话、郑州话、洛阳话），点开麦直接说，识别后自动转成普通话并朗读。方言没有专用识别模型，这里用中文识别听近似发音，再用玉山话词库纠正，口音重或生僻词可能不准，请以屏幕文字为准。</div><button id="dMic" style="background:#f59e0b;color:#451a03;border:0;border-radius:999px;padding:13px 24px;font-weight:800;font-size:16px">🎙 开麦说方言</button><div id="dMicStatus" style="color:#cbd5e1;font-size:14px;margin-top:10px;line-height:1.6">未开麦</div></div>'
- +'<label style="font-size:13px;color:#94a3b8">方言</label><select id="dLang" style="width:100%;padding:12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0 12px">'+opts+'</select>'
- +'<label style="font-size:13px;color:#94a3b8">方向</label><select id="dDir" style="width:100%;padding:12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0 12px"><option value="toDialect">普通话 → 方言</option><option value="toMandarin">方言 → 普通话</option><option value="dialectToEn">方言 → 英文</option><option value="enToDialect">英文 → 方言</option></select>'
- +'<textarea id="dIn" placeholder="输入要翻译的话，如：你好，吃饭了吗，多少钱" style="width:100%;box-sizing:border-box;min-height:110px;padding:14px;border-radius:16px;background:#111c30;color:#fff;border:1px solid #263650;font-size:17px"></textarea>'
- +'<div style="display:flex;gap:10px;margin:12px 0;flex-wrap:wrap"><button id="dGo" style="background:#38bdf8;color:#082f49;border:0;border-radius:999px;padding:12px 22px;font-weight:700">翻译</button><button id="dSpeak" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:12px 22px">朗读结果</button><button id="dSample" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:12px 22px">示例短句</button></div>'
- +'<div id="dOut" style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:16px;min-height:70px;font-size:19px;line-height:1.7;white-space:pre-wrap">译文会出现在这里</div>'
- +'<div id="dMeta" style="color:#94a3b8;font-size:13px;margin-top:10px;line-height:1.6"></div>'
+ p.innerHTML='<div style="max-width:640px;margin:auto"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:24px">方言翻译</h2><button id="dClose" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
+ +'<p style="color:var(--ui-muted);font-size:13px;line-height:1.6">覆盖各省代表方言，玉山话为重点词库。方言没有官方翻译接口，本功能用常用词短句词库规则转换，英文互译经翻译接口辅助；未被词库覆盖的词会保留原文，不冒充全句精准翻译。</p>'
++'<div style="background:var(--ui-surface-2);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:12px 0"><div style="font-weight:700;font-size:16px;margin-bottom:6px">🎙 说方言 → 转普通话</div><div style="color:var(--ui-muted);font-size:13px;line-height:1.6;margin-bottom:10px">先在下方选方言（如玉山话、郑州话、洛阳话），点开麦直接说，识别后自动转成普通话并朗读。方言没有专用识别模型，这里用中文识别听近似发音，再用玉山话词库纠正，口音重或生僻词可能不准，请以屏幕文字为准。</div><button id="dMic" style="background:#f59e0b;color:#451a03;border:0;border-radius:999px;padding:13px 24px;font-weight:800;font-size:16px">🎙 开麦说方言</button><div id="dMicStatus" style="color:var(--ui-muted);font-size:14px;margin-top:10px;line-height:1.6">未开麦</div></div>'
+ +'<label style="font-size:13px;color:var(--ui-muted)">方言</label><select id="dLang" style="width:100%;padding:12px;border-radius:12px;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);margin:6px 0 12px">'+opts+'</select>'
+ +'<label style="font-size:13px;color:var(--ui-muted)">方向</label><select id="dDir" style="width:100%;padding:12px;border-radius:12px;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);margin:6px 0 12px"><option value="toDialect">普通话 → 方言</option><option value="toMandarin">方言 → 普通话</option><option value="dialectToEn">方言 → 英文</option><option value="enToDialect">英文 → 方言</option></select>'
+ +'<textarea id="dIn" placeholder="输入要翻译的话，如：你好，吃饭了吗，多少钱" style="width:100%;box-sizing:border-box;min-height:110px;padding:14px;border-radius:16px;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);font-size:17px"></textarea>'
+ +'<div style="display:flex;gap:10px;margin:12px 0;flex-wrap:wrap"><button id="dGo" style="background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:12px 22px;font-weight:700">翻译</button><button id="dSpeak" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:12px 22px">朗读结果</button><button id="dSample" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:12px 22px">示例短句</button></div>'
+ +'<div id="dOut" style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:16px;min-height:70px;font-size:19px;line-height:1.7;white-space:pre-wrap">译文会出现在这里</div>'
+ +'<div id="dMeta" style="color:var(--ui-muted);font-size:13px;margin-top:10px;line-height:1.6"></div>'
  +'<div id="dWords" style="margin-top:16px"></div></div>';
  document.body.appendChild(p);
 
@@ -69,8 +69,8 @@ function open(){
   micRec.onend=function(){if(micOn){micOn=false;window.__forceZhRecog=false;var b=document.getElementById("dMic");if(b)b.textContent="🎙 开麦说方言"}};
   try{micRec.start()}catch(e){micStatus("开麦失败，请重试。");stopMic()}
  };
- function renderWords(){var k=document.getElementById("dLang").value;var d=DIALECTS[k];var words=Object.keys(d[2]).slice(0,60).map(function(w){return '<button class="dWord" data-w="'+esc(w)+'" style="background:#16233c;color:#cbd5e1;border:1px solid #263650;border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;font-size:14px">'+esc(w)+" → "+esc(d[2][w])+"</button>"}).join("");
-  document.getElementById("dWords").innerHTML='<div style="color:#94a3b8;font-size:13px;margin-bottom:8px">常用词（点选填入）· 共 '+Object.keys(d[2]).length+' 条</div>'+words;
+ function renderWords(){var k=document.getElementById("dLang").value;var d=DIALECTS[k];var words=Object.keys(d[2]).slice(0,60).map(function(w){return '<button class="dWord" data-w="'+esc(w)+'" style="background:var(--ui-surface-2);color:var(--ui-muted);border:1px solid var(--ui-border);border-radius:999px;padding:7px 12px;margin:0 6px 8px 0;font-size:14px">'+esc(w)+" → "+esc(d[2][w])+"</button>"}).join("");
+  document.getElementById("dWords").innerHTML='<div style="color:var(--ui-muted);font-size:13px;margin-bottom:8px">常用词（点选填入）· 共 '+Object.keys(d[2]).length+' 条</div>'+words;
   p.querySelectorAll(".dWord").forEach(function(b){b.onclick=function(){document.getElementById("dIn").value=b.dataset.w;document.getElementById("dGo").click();};});}
  renderWords();
  document.getElementById("dLang").onchange=renderWords;
@@ -89,7 +89,7 @@ function open(){
 function init(){
  if(document.getElementById("dialectBtn"))return;
  var b=document.createElement("button");b.id="dialectBtn";b.textContent="🗣 方言翻译";
- b.style.cssText="position:fixed;display:none;right:14px;top:calc(120px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px";
+ b.style.cssText="position:fixed;display:none;right:14px;top:calc(120px + env(safe-area-inset-top));z-index:9997;background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px";
  b.onclick=open;document.body.appendChild(b);
 }
 function voiceToMandarin(raw,key){key=key||"yushan";if(key==="yushan")return yushanVoiceToMandarin(raw);var t=String(raw||"").trim();var fix={"弄啥呢":"干什么","弄啥嘞":"干什么","弄啥哩":"干什么","做啥哩":"干什么","干啥嘞":"干什么","搞么事":"干什么","弄啥哩":"弄啥哩","中不中":"中不中","得劲儿":"得劲","小妮子":"小妮儿","孩儿们":"孩儿","玉蜀黍":"玉蜀黍","扁食":"扁食","喷空":"喷空","真嘞":"真的","假嘞":"假的"};Object.keys(fix).sort(function(a,b){return b.length-a.length}).forEach(function(k){t=t.split(k).join(fix[k])});var r=convert(t,key,"toMandarin");return{heard:raw,corrected:t,mandarin:r.text,hit:r.hit}}

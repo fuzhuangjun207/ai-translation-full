@@ -38,31 +38,31 @@ window.__batch2={sim:sim,recommend:recommend,quality:quality,diffWords:diffWords
 /*UI*/
 var btn=document.createElement('button');btn.textContent='🧠 记忆与质量';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null;
-function card(t,inner){return '<section style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:16px;margin:14px 0"><h3 style="margin:0 0 10px">'+t+'</h3>'+inner+'</section>'}
-function inp(id,ph){return '<input id="'+id+'" placeholder="'+ph+'" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #334155;background:#0a1220;color:#e2e8f0;margin:6px 0;font-size:16px">'}
-function ta(id,ph){return '<textarea id="'+id+'" placeholder="'+ph+'" rows="3" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #334155;background:#0a1220;color:#e2e8f0;margin:6px 0;font-size:16px"></textarea>'}
-function b(id,t){return '<button id="'+id+'" style="background:#0a7cff;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin:6px 6px 6px 0">'+t+'</button>'}
+function card(t,inner){return '<section style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:16px;margin:14px 0"><h3 style="margin:0 0 10px">'+t+'</h3>'+inner+'</section>'}
+function inp(id,ph){return '<input id="'+id+'" placeholder="'+ph+'" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-text);margin:6px 0;font-size:16px">'}
+function ta(id,ph){return '<textarea id="'+id+'" placeholder="'+ph+'" rows="3" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-text);margin:6px 0;font-size:16px"></textarea>'}
+function b(id,t){return '<button id="'+id+'" style="background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin:6px 6px 6px 0">'+t+'</button>'}
 function open(){if(panel){panel.style.display='block';return}panel=document.createElement('div');
-panel.style.cssText='position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
+panel.style.cssText='position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
 var st=stats(),src=aiSource();
-panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">🧠 记忆与质量</h2><button id="b2close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
-+'<p style="color:#94a3b8">全部本机处理,不上传。AI来源:'+esc(src.label)+'；规则检查会明确标注,不是AI。</p>'
+panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">🧠 记忆与质量</h2><button id="b2close" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
++'<p style="color:var(--ui-muted)">全部本机处理,不上传。AI来源:'+esc(src.label)+'；规则检查会明确标注,不是AI。</p>'
 +card('A1 智能翻译记忆库',inp('b2q','输入句子,查找相似历史译法')+b('b2rec','查找相似译法')+'<div id="b2recOut"></div>')
 +card('A2 翻译质量检查器(规则检查,非AI评分)',ta('b2src','原文')+ta('b2dst','译文')+b('b2qual','检查')+'<div id="b2qualOut"></div>')
-+card('B1 多引擎差异对比',ta('b2e1','引擎一译文')+ta('b2e2','引擎二译文')+b('b2diff','对比差异')+'<div id="b2diffOut"></div><p style="color:#94a3b8">红色=仅一边出现。无AI解释时只显示真实差异,不编造原因。</p>')
++card('B1 多引擎差异对比',ta('b2e1','引擎一译文')+ta('b2e2','引擎二译文')+b('b2diff','对比差异')+'<div id="b2diffOut"></div><p style="color:var(--ui-muted)">红色=仅一边出现。无AI解释时只显示真实差异,不编造原因。</p>')
 +card('B5 字幕批量编辑',inp('b2find','查找')+inp('b2repl','替换为')+b('b2brep','批量替换译文')+b('b2bundo','撤销上次批量修改')+b('b2bcheck','检查时间轴')+'<div id="b2cueOut">当前字幕 '+cues().length+' 条</div>')
-+card('B6 生词统计','<div>生词 '+st.vocab+' · 已掌握 '+st.mastered+' · 未掌握 '+st.unmastered+' · 历史 '+st.history+' · 收藏 '+st.favorites+' · 错题 '+st.wrong+'</div><p style="color:#94a3b8">掌握数来自生词本标记,不等同答题正确率。</p>')
++card('B6 生词统计','<div>生词 '+st.vocab+' · 已掌握 '+st.mastered+' · 未掌握 '+st.unmastered+' · 历史 '+st.history+' · 收藏 '+st.favorites+' · 错题 '+st.wrong+'</div><p style="color:var(--ui-muted)">掌握数来自生词本标记,不等同答题正确率。</p>')
 +card('B8 个性化学习(从真实历史提取)',b('b2ext','提取高频未掌握词')+'<div id="b2extOut"></div>');
 document.body.appendChild(panel);
 function $(id){return panel.querySelector('#'+id)}
 $('b2close').onclick=function(){panel.style.display='none'};
-$('b2rec').onclick=function(){var r=recommend($('b2q').value);$('b2recOut').innerHTML=r.length?r.map(function(x){return '<div style="padding:8px 0;border-top:1px solid #263650">相似度 '+Math.round(x.score*100)+'%<br>'+esc(x.h.sourceText)+'<br><b>'+esc(x.h.translatedText)+'</b></div>'}).join(''):'没有相似历史(先翻译几句再来)'};
+$('b2rec').onclick=function(){var r=recommend($('b2q').value);$('b2recOut').innerHTML=r.length?r.map(function(x){return '<div style="padding:8px 0;border-top:1px solid var(--ui-border)">相似度 '+Math.round(x.score*100)+'%<br>'+esc(x.h.sourceText)+'<br><b>'+esc(x.h.translatedText)+'</b></div>'}).join(''):'没有相似历史(先翻译几句再来)'};
 $('b2qual').onclick=function(){$('b2qualOut').innerHTML=quality($('b2src').value,$('b2dst').value).map(function(i){return '<div>'+esc(i.msg)+'</div>'}).join('')};
-$('b2diff').onclick=function(){var d=diffWords($('b2e1').value,$('b2e2').value);function render(p){return p.map(function(x){return x.same?esc(x.w):'<span style="color:#f87171">'+esc(x.w)+'</span>'}).join('')}$('b2diffOut').innerHTML='<div>引擎一:'+render(d.a)+'</div><div>引擎二:'+render(d.b)+'</div>'};
+$('b2diff').onclick=function(){var d=diffWords($('b2e1').value,$('b2e2').value);function render(p){return p.map(function(x){return x.same?esc(x.w):'<span style="color:var(--ui-err)">'+esc(x.w)+'</span>'}).join('')}$('b2diffOut').innerHTML='<div>引擎一:'+render(d.a)+'</div><div>引擎二:'+render(d.b)+'</div>'};
 $('b2brep').onclick=function(){var n=batchReplace($('b2find').value,$('b2repl').value,'translation');$('b2cueOut').textContent='已替换 '+n+' 条(已自动备份,可撤销)'};
 $('b2bundo').onclick=function(){var bk=jget('batch2.cuesBackup.v1',null);if(bk){jset('batch1.cues.v1',bk);$('b2cueOut').textContent='已撤销,恢复 '+bk.length+' 条'}else $('b2cueOut').textContent='没有可撤销的备份'};
 $('b2bcheck').onclick=function(){var iss=cueIssues();$('b2cueOut').innerHTML=iss.length?iss.map(esc).join('<br>'):'时间轴检查通过,共 '+cues().length+' 条'};
-$('b2ext').onclick=function(){var r=extract();$('b2extOut').innerHTML=r.length?r.map(function(x){return '<div style="padding:6px 0;border-top:1px solid #263650"><b>'+esc(x.word)+'</b> 出现'+x.count+'次<br><span style="color:#94a3b8">'+esc(x.context)+'</span></div>'}).join(''):'历史中暂无出现2次以上的未掌握英文词'};
+$('b2ext').onclick=function(){var r=extract();$('b2extOut').innerHTML=r.length?r.map(function(x){return '<div style="padding:6px 0;border-top:1px solid var(--ui-border)"><b>'+esc(x.word)+'</b> 出现'+x.count+'次<br><span style="color:var(--ui-muted)">'+esc(x.context)+'</span></div>'}).join(''):'历史中暂无出现2次以上的未掌握英文词'};
 }
 btn.onclick=open;
 function mount(){document.body.appendChild(btn)}

@@ -292,10 +292,9 @@
     ta.remove();
   }
 
-/* ---------------- 样式（作用域 pai-，跟随系统深/浅色） ---------------- */
+/* ---------------- 样式（作用域 pai-，跟随全站主题 token） ---------------- */
 var CSS = [
-'.pai{--pai-bg:transparent;--pai-card:#fff;--pai-text:#17202b;--pai-muted:#64748b;--pai-border:#dbe3ec;--pai-accent:#2563eb;--pai-accent-text:#fff;--pai-soft:#eef4ff;--pai-warn:#b45309;--pai-warn-bg:#fff7e6;--pai-err:#b91c1c;--pai-err-bg:#fef2f2;--pai-ok:#15803d;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--pai-text);max-width:920px;margin:0 auto;padding:12px;box-sizing:border-box}',
-'@media (prefers-color-scheme:dark){.pai{--pai-card:#151c26;--pai-text:#e6edf5;--pai-muted:#94a7bb;--pai-border:#2b3a4d;--pai-accent:#3b82f6;--pai-soft:#1b2a42;--pai-warn:#fbbf24;--pai-warn-bg:#2b2110;--pai-err:#f87171;--pai-err-bg:#2c1518;--pai-ok:#4ade80}}',
+'.pai{--pai-bg:transparent;--pai-card:var(--ui-card);--pai-text:var(--ui-text);--pai-muted:var(--ui-muted);--pai-border:var(--ui-border);--pai-accent:var(--ui-accent);--pai-accent-text:var(--ui-on-accent);--pai-soft:var(--ui-soft);--pai-warn:var(--ui-warn);--pai-warn-bg:var(--ui-warn-bg);--pai-err:var(--ui-err);--pai-err-bg:var(--ui-err-bg);--pai-ok:var(--ui-ok);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--pai-text);max-width:920px;margin:0 auto;padding:12px;box-sizing:border-box}',
 '.pai *{box-sizing:border-box}',
 '.pai-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}',
 '.pai-title{font-size:19px;font-weight:700;margin:0}',
@@ -1282,7 +1281,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     providerWrap.appendChild(providerLabel);
     var providerSel = document.createElement('select');
     providerSel.id = 'paiProviderSel'; providerSel.className = 'pai-provider-sel';
-    providerSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:44px;color:#17202b;background-color:#fff;-webkit-appearance:menulist;appearance:auto';
+    providerSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:44px;color:var(--ui-text);background-color:var(--ui-surface);-webkit-appearance:menulist;appearance:auto';
     Object.keys(PRESETS).forEach(function (k) {
       var o = el('option', null, PRESETS[k].label); o.value = k; providerSel.appendChild(o);
     });
@@ -1315,7 +1314,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     byokWrap.appendChild(modeLabel);
     var modeSel = document.createElement('select');
     modeSel.id = 'paiKeyModeSel'; modeSel.className = 'pai-key-mode-sel';
-    modeSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:48px;color:#17202b;background-color:#fff;-webkit-appearance:menulist;appearance:auto;font-size:16px';
+    modeSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:48px;color:var(--ui-text);background-color:var(--ui-surface);-webkit-appearance:menulist;appearance:auto;font-size:16px';
     [['session','▼ 仅当前会话（推荐，关闭浏览器后失效）'],['memory','▼ 仅内存（刷新页面即失效）'],['encrypted','▼ 口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
       var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
     });
@@ -1339,8 +1338,8 @@ function (e) { box.fail(e, runBtn, goSettings);});
     function showUnlockMsg(text, ok) {
       unlockMsg.textContent = text;
       unlockMsg.style.display = 'block';
-      unlockMsg.style.background = ok ? '#e8f7ee' : '#fef2f2';
-      unlockMsg.style.color = ok ? '#15803d' : '#b91c1c';
+      unlockMsg.style.background = ok ? 'var(--ui-ok-bg)' : 'var(--ui-err-bg)';
+      unlockMsg.style.color = ok ? 'var(--ui-ok)' : 'var(--ui-err)';
       unlockMsg.scrollIntoView({ block: 'center' });
     }
     function passValue() { return (passInput.value || '').trim(); }
@@ -1581,12 +1580,12 @@ function (e) { box.fail(e, runBtn, goSettings);});
           if (panel) { panel.style.display = 'block'; return; }
           panel = document.createElement('div');
           panel.id = 'proAiPanel';
-          panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#f4f8fb;color:#14304a;overflow-y:auto;padding:20px 16px 90px';
+          panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
           var bar = document.createElement('div');
           bar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px';
           var close = document.createElement('button');
           close.type = 'button'; close.textContent = '关闭';
-          close.style.cssText = 'background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px';
+          close.style.cssText = 'background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px';
           close.addEventListener('click', function () { panel.style.display = 'none'; });
           bar.appendChild(close); panel.appendChild(bar);
           var host = document.createElement('div'); panel.appendChild(host);
