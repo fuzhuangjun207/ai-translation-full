@@ -55,3 +55,20 @@ SHA256 6b79d7f00feff194ba887e8a6f277455b0cd8f9a46fb175734f5478064daddcb data/tow
 SHA256 95a82f7038f5db9b1612159ebff102dffb199e111f8a79807ce9471def4e1c1c data/historical_changes.json 2528695
 LEGAL-COLLECTION-V2 TEST 11/11 PASS
 exit=0
+
+--- 2026-12-13 stage1 review: real-browser selector test ---
+$ node dialect-stage1-v2/tests/test_selector_browser.cjs
+PASS 0浏览器加载无pageerror
+PASS 1省级选项真实数据 provinces=34
+PASS 2切省刷新市县乡镇 石家庄市/长安区
+PASS 3乡镇按县筛选(长安区16) townships=16 first=建北街道
+PASS 4切县刷新乡镇(桥西区17) townships=17
+PASS 5切市刷新县乡镇 唐山市/路南区 towns=11
+PASS 6切省刷新全部下级 北京市(直辖/省直辖)/东城区 towns=17
+PASS 7村级missing明示 行政村:missing(无可靠全国数据)
+SELECTOR BROWSER TEST 8/8 PASS
+exit=0
+$ python3 dialect-stage1-v2/tests/test_stage1.py -> STAGE1-V2 TEST 12/12 PASS exit=0
+$ python3 dialect-stage1-v2/tests/test_selector.py -> SELECTOR TEST 7/7 PASS exit=0
+$ python3 dialect-legal-collection-v2/tests/test_import_stats.py -> LEGAL-COLLECTION-V2 TEST 11/11 PASS exit=0
+失败用例: 本轮无新增失败;历史失败(来源追溯official_url为空、乡镇恒真式、SHA空哈希)已在3951a7c/70e9512修复并保留记录

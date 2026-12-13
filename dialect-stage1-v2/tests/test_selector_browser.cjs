@@ -1,0 +1,62 @@
+// Real-browser (Playwright Chromium) cascade test for selector.html
+// Serves dialect-stage1-v2 over local HTTP, drives actual <select> elements.
+const http=require('http'),fs=require('fs'),path=require('path');
+let chromium;
+try{({chromium}=require('playwright'));}catch(e){
+  const cands=[process.env.PLAYWRIGHT_PATH,path.join(process.env.HOME,'workspace/ui-tools/node_modules/playwright')].filter(Boolean);
+  let ok=false;for(const c of cands){try{({chromium}=require(c));ok=true;break;}catch(_){}}
+  if(!ok){console.error('FAIL playwright not found; set PLAYWRIGHT_PATH');process.exit(2);}
+}
+const root=path.join(__dirname,'..');
+const mime={'.html':'text/html','.json':'application/json','.gz':'application/gzip','.txt':'text/plain','.md':'text/plain'};
+const server=http.createServer((req,res)=>{
+  const p=path.join(root,decodeURIComponent(req.url.split('?')[0]));
+  if(!p.startsWith(root)||!fs.existsSync(p)||fs.statSync(p).isDirectory()){res.writeHead(404);return res.end('nf');}
+  res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'});
+  fs.createReadStream(p).pipe(res);
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const port=server.address().port;
+  const browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  const results=[];
+  const check=(n,c,d='')=>{results.push(c);console.log((c?'PASS':'FAIL'),n,d);};
+  const opts=async id=>page.$$eval('#'+id+' option',os=>os.map(o=>({v:o.value,t:o.textContent})));
+  const selText=async id=>page.$eval('#'+id,s=>s.options[s.selectedIndex]?.textContent||'');
+  await page.goto(`http://127.0.0.1:${port}/selector.html`);
+  await page.waitForFunction(()=>document.querySelectorAll('#t option').length>1&&document.querySelectorAll('#p option').length>1,{timeout:15000});
+  check('0浏览器加载无pageerror',errors.length===0,errors.join(';'));
+  const provs=await opts('p');
+  check('1省级选项真实数据',provs.length===34,'provinces='+provs.length);
+  // select Hebei by label
+  const hebei=provs.find(o=>o.t==='河北省');
+  await page.selectOption('#p',hebei.v);
+  await page.waitForFunction(()=>document.querySelectorAll('#t option').length>1);
+  check('2切省刷新市县乡镇',(await selText('c'))==='石家庄市'&&(await selText('k'))==='长安区',`${await selText('c')}/${await selText('k')}`);
+  let towns=await opts('t');
+  check('3乡镇按县筛选(长安区16)',towns.length===16&&towns[0].t==='建北街道','townships='+towns.length+' first='+(towns[0]||{}).t);
+  // switch county to next (桥西区)
+  const counties=await opts('k');
+  await page.selectOption('#k',counties[1].v);
+  towns=await opts('t');
+  check('4切县刷新乡镇(桥西区17)',(await selText('k'))==='桥西区'&&towns.length===17,'townships='+towns.length);
+  // switch city
+  const cities=await opts('c');
+  const beforeCounty=await selText('k');
+  await page.selectOption('#c',cities[1].v);
+  check('5切市刷新县乡镇',(await selText('k'))!==beforeCounty&&(await opts('t')).length>=1,`${cities[1].t}/${await selText('k')} towns=${(await opts('t')).length}`);
+  // switch province to Beijing
+  const beijing=provs.find(o=>o.t==='北京市');
+  await page.selectOption('#p',beijing.v);
+  towns=await opts('t');
+  check('6切省刷新全部下级',(await selText('k'))==='东城区'&&towns.length===17,`${await selText('c')}/${await selText('k')} towns=${towns.length}`);
+  const village=await selText('v');
+  const info=await page.$eval('#info',e=>e.textContent);
+  check('7村级missing明示',village.includes('missing')&&info.includes('missing'),village);
+  await page.screenshot({path:path.join(root,'selector-browser.png')});
+  console.log(`SELECTOR BROWSER TEST ${results.filter(Boolean).length}/${results.length}`,results.every(Boolean)?'PASS':'FAIL');
+  await browser.close();server.close();
+  process.exit(results.every(Boolean)?0:1);
+})().catch(e=>{console.error('FAIL',e);server.close();process.exit(1);});
