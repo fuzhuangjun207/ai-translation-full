@@ -1,0 +1,282 @@
+[
+  {
+    "name": "chromium ok",
+    "status": "PASS",
+    "detail": "mock 200 distinct output",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-429",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-500",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-badjson",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-empty",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-missing",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium fail-abort",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium recover-ok",
+    "status": "PASS",
+    "detail": "ok after failure series",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium clear-input",
+    "status": "PASS",
+    "detail": "empty input no stale main result",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium concurrent-old-late",
+    "status": "PASS",
+    "detail": "midSecond=true finalSecond=true oldOverwrote=false",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium rapid-final",
+    "status": "PASS",
+    "detail": "final result matches last input",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium timeout-clears-stale",
+    "status": "PASS",
+    "detail": "old result cleared while request pending",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium timeout-superseded",
+    "status": "PASS",
+    "detail": "new input supersedes hanging request (seq guard)",
+    "mock": true,
+    "realApi": false,
+    "env": "chromium-desktop-sw-blocked"
+  },
+  {
+    "name": "chromium tts-click-cancel",
+    "status": "PASS",
+    "detail": "clicked=朗读 speaking/pending=false audible=PENDING-device",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "chromium voice-trigger-stop",
+    "status": "PASS",
+    "detail": "clicked=语音输入 state=正在听… realMic=PENDING-device",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "chromium pageerrors",
+    "status": "PASS",
+    "detail": "none"
+  },
+  {
+    "name": "chromium pwa-sw-v84",
+    "status": "PASS",
+    "detail": "{\"active\":true,\"caches\":[\"ai-translation-shell-v84\"]}",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "chromium pwa-offline",
+    "status": "PASS",
+    "detail": "offline shell reload",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "chromium pwa-recover",
+    "status": "PASS",
+    "detail": "back online reload; iOS home-screen=PENDING-device",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "webkit ok",
+    "status": "PASS",
+    "detail": "mock 200 distinct output",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-429",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-500",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-badjson",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-empty",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-missing",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit fail-abort",
+    "status": "PASS",
+    "detail": "staleMain=false errShown=true retryBtn=true",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit recover-ok",
+    "status": "PASS",
+    "detail": "ok after failure series",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit clear-input",
+    "status": "PASS",
+    "detail": "empty input no stale main result",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit concurrent-old-late",
+    "status": "PASS",
+    "detail": "midSecond=true finalSecond=true oldOverwrote=false",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit rapid-final",
+    "status": "PASS",
+    "detail": "final result matches last input",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit timeout",
+    "status": "PENDING",
+    "detail": "same static-api timeout code; not re-run 15s+ in webkit",
+    "mock": true,
+    "realApi": false,
+    "env": "webkit-desktop-sw-blocked"
+  },
+  {
+    "name": "webkit tts-click-cancel",
+    "status": "PASS",
+    "detail": "clicked=朗读 speaking/pending=false audible=PENDING-device",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "webkit voice-trigger-stop",
+    "status": "PASS",
+    "detail": "clicked=语音输入 state=不支持语音识别和录音，请直接打字输入。 realMic=PENDING-device",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "webkit pageerrors",
+    "status": "PASS",
+    "detail": "none"
+  },
+  {
+    "name": "webkit pwa-sw-v84",
+    "status": "PASS",
+    "detail": "{\"active\":true,\"caches\":[\"ai-translation-shell-v84\"]}",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "webkit pwa-offline",
+    "status": "PASS",
+    "detail": "offline shell reload",
+    "mock": false,
+    "realApi": false
+  },
+  {
+    "name": "webkit pwa-recover",
+    "status": "PASS",
+    "detail": "back online reload; iOS home-screen=PENDING-device",
+    "mock": false,
+    "realApi": false
+  }
+]
