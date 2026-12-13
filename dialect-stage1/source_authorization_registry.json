@@ -1,0 +1,61 @@
+[
+  {
+    "id": "yubao",
+    "name": "语保工程",
+    "class": "C",
+    "code_license": "无",
+    "audio_license": "知识产权共有须授权",
+    "note": "仅公开元数据索引,不抓音视频"
+  },
+  {
+    "id": "wenet_chuan",
+    "name": "WenetSpeech-Chuan",
+    "class": "C",
+    "code_license": "Apache-2.0(代码/模型)",
+    "audio_license": "原始音频未清"
+  },
+  {
+    "id": "wenet_wu",
+    "name": "WenetSpeech-Wu",
+    "class": "C",
+    "code_license": "Apache-2.0(代码/模型)",
+    "audio_license": "原始音频未清"
+  },
+  {
+    "id": "wenet_yue",
+    "name": "WenetSpeech-Yue",
+    "class": "C",
+    "code_license": "Apache-2.0(代码/模型)",
+    "audio_license": "原始音频未清"
+  },
+  {
+    "id": "fun_asr_nano",
+    "name": "Fun-ASR-Nano",
+    "class": "A",
+    "note": "7方言与26口音分开,固定revision与模型卡,须署名"
+  },
+  {
+    "id": "common_voice",
+    "name": "Common Voice",
+    "class": "A",
+    "license": "CC0",
+    "restrictions": [
+      "禁止识别说话人",
+      "禁止重新托管",
+      "守平台条款"
+    ]
+  },
+  {
+    "id": "cosyvoice",
+    "name": "CosyVoice 3.0",
+    "class": "A",
+    "license": "Apache-2.0",
+    "note": "方言能力逐个试听验证前标未验证"
+  },
+  {
+    "id": "dialectmap",
+    "name": "DialectMap",
+    "class": "C",
+    "note": "无授权不抓取"
+  }
+]

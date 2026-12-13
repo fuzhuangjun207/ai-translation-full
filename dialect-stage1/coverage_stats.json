@@ -1,0 +1,56 @@
+{
+  "division_year": 2024,
+  "levels": [
+    {
+      "level": 1,
+      "name": "省级",
+      "total": 34,
+      "skeleton": "可建",
+      "dialect_point_coverage": "34省区市均有语保点"
+    },
+    {
+      "level": 2,
+      "name": "地级",
+      "total": 333,
+      "skeleton": "可建",
+      "dialect_point_coverage": "部分,逐市待授权清单"
+    },
+    {
+      "level": 3,
+      "name": "县级",
+      "total": 2846,
+      "skeleton": "可建",
+      "dialect_point_coverage": "语保汉语方言点1171约四成"
+    },
+    {
+      "level": 4,
+      "name": "乡级",
+      "total": 38712,
+      "skeleton": "可建",
+      "dialect_point_coverage": "无全国公开方言库,missing"
+    },
+    {
+      "level": 5,
+      "name": "行政村",
+      "total": 489000,
+      "total_note": "约48.9万(2022)",
+      "skeleton": "年度版本导入",
+      "dialect_point_coverage": "missing"
+    },
+    {
+      "level": 6,
+      "name": "自然村",
+      "total": null,
+      "total_note": "无全国统一公开总数,单独统计",
+      "skeleton": "自采登记",
+      "dialect_point_coverage": "missing"
+    }
+  ],
+  "yubao_points": {
+    "total": 1802,
+    "han_dialect": 1171,
+    "minority": 324,
+    "endangered": 205,
+    "culture": 102
+  }
+}

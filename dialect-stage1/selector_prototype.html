@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><title>方言选择器原型(阶段1,未部署)</title>
+<h1>选择地区(原型演示数据)</h1>
+<select id=p><option>江西省</option><option>河南省</option></select>
+<select id=c><option>上饶市</option><option>郑州市</option></select>
+<select id=x><option>玉山县</option><option>金水区</option></select>
+<select id=t><option>乡镇/街道(待导入)</option></select>
+<select id=v><option>行政村/自然村(待建设)</option></select>
+<p id=out>覆盖状态: 玉山话词库规则部分覆盖; 乡镇村级真实方言数据缺失,已标注待建设,不会编造。</p>
+<script>document.querySelectorAll('select').forEach(s=>s.onchange=()=>out.textContent='已选:'+[...document.querySelectorAll('select')].map(e=>e.value).join(' / ')+' | 缺失层级如实标注待建设')</script>
