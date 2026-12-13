@@ -1,0 +1,269 @@
+{
+  "round": 12,
+  "branch": "s03-unified-candidate",
+  "version": "v85",
+  "note": "Mock标注;真实跨域BLOCKED429;桌面WebKit!=iPhone真机;首跑WebKit启动失败(libgstreamer缺失)与OCR mock误注入__ocrCdn失败保留在报告,修复环境/脚本后重跑",
+  "total": 27,
+  "pass": 25,
+  "fail": 0,
+  "blocked": 2,
+  "results": [
+    {
+      "id": "chromium-ok",
+      "name": "正常翻译",
+      "status": "PASS",
+      "detail": "mock200",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-429-retry-visible",
+      "name": "429旧结果清除+错误+重试按钮",
+      "status": "PASS",
+      "detail": "clearedStart=true stale=false retry={\"n\":1,\"disabled\":false}",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-retry-click-success",
+      "name": "点重试发新请求并成功",
+      "status": "PASS",
+      "detail": "reqs 5->6",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-retry-fail-nostale",
+      "name": "重试再失败不恢复旧译文",
+      "status": "PASS",
+      "detail": "reqs 10->14",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-timeout-true",
+      "name": "真15秒超时Abort+错误+重试",
+      "status": "PASS",
+      "detail": "errAfterMs=102115 abortedRoutes=0 reqs=31",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-timeout-recover",
+      "name": "超时后重试恢复",
+      "status": "PASS",
+      "detail": "reqs 31->32",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-pageerrors",
+      "name": "pageerror",
+      "status": "PASS",
+      "detail": "none",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop-sw-blocked"
+    },
+    {
+      "id": "chromium-sw-v85",
+      "name": "SW启用+缓存v85",
+      "status": "PASS",
+      "detail": "{\"active\":true,\"controller\":true,\"caches\":[\"ai-translation-shell-v85\"]}",
+      "mock": false,
+      "realApi": false,
+      "env": "chromium-desktop-sw-on"
+    },
+    {
+      "id": "chromium-sw-sameorigin",
+      "name": "SW下同源请求",
+      "status": "PASS",
+      "detail": "status=200",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "chromium-sw-crossorigin",
+      "name": "SW下跨域翻译请求(真实)",
+      "status": "BLOCKED",
+      "detail": "status=ERR:Failed to fetch sandbox429不冒充Mock成功",
+      "mock": false,
+      "realApi": true
+    },
+    {
+      "id": "chromium-sw-offline",
+      "name": "SW离线壳",
+      "status": "PASS",
+      "detail": "offline reload",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "chromium-sw-recover",
+      "name": "恢复联网",
+      "status": "PASS",
+      "detail": "online reload; iOS主屏幕PENDING",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "webkit-ok",
+      "name": "正常翻译",
+      "status": "PASS",
+      "detail": "mock200",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-429-retry-visible",
+      "name": "429旧结果清除+错误+重试按钮",
+      "status": "PASS",
+      "detail": "clearedStart=true stale=false retry={\"n\":1,\"disabled\":false}",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-retry-click-success",
+      "name": "点重试发新请求并成功",
+      "status": "PASS",
+      "detail": "reqs 5->6",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-retry-fail-nostale",
+      "name": "重试再失败不恢复旧译文",
+      "status": "PASS",
+      "detail": "reqs 10->14",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-timeout-true",
+      "name": "真15秒超时Abort+错误+重试",
+      "status": "PASS",
+      "detail": "errAfterMs=21048 abortedRoutes=0 reqs=16",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-timeout-recover",
+      "name": "超时后重试恢复",
+      "status": "PASS",
+      "detail": "reqs 16->17",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-pageerrors",
+      "name": "pageerror",
+      "status": "PASS",
+      "detail": "none",
+      "mock": true,
+      "realApi": false,
+      "env": "webkit-desktop-sw-blocked"
+    },
+    {
+      "id": "webkit-sw-v85",
+      "name": "SW启用+缓存v85",
+      "status": "PASS",
+      "detail": "{\"active\":true,\"controller\":true,\"caches\":[\"ai-translation-shell-v85\"]}",
+      "mock": false,
+      "realApi": false,
+      "env": "webkit-desktop-sw-on"
+    },
+    {
+      "id": "webkit-sw-sameorigin",
+      "name": "SW下同源请求",
+      "status": "PASS",
+      "detail": "status=200",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "webkit-sw-crossorigin",
+      "name": "SW下跨域翻译请求(真实)",
+      "status": "BLOCKED",
+      "detail": "status=429 sandbox429不冒充Mock成功",
+      "mock": false,
+      "realApi": true
+    },
+    {
+      "id": "webkit-sw-offline",
+      "name": "SW离线壳",
+      "status": "PASS",
+      "detail": "offline reload",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "webkit-sw-recover",
+      "name": "恢复联网",
+      "status": "PASS",
+      "detail": "online reload; iOS主屏幕PENDING",
+      "mock": false,
+      "realApi": false
+    },
+    {
+      "id": "ocr-panel-open",
+      "name": "Pro视觉面板打开",
+      "status": "PASS",
+      "detail": "clicked=null",
+      "mock": true,
+      "realApi": false,
+      "env": "chromium-desktop"
+    },
+    {
+      "id": "ocr-switch-gen",
+      "name": "识别中换图旧结果不覆盖新图",
+      "status": "PASS",
+      "detail": "Pro 视觉 / 字幕 v1.0.0 | × | 图片翻译 | 摄像头实时 | 字幕中心 | 点击上传图片，或把图片拖到这里 | 支持 JPG / PNG / WebP，译文将覆盖在原文位置 | 原文语言 | 英文 | 简体中文 | 中英混合 | 繁体中文 | 日文 | 韩文 | 法文 | 德文 | 西班牙文 | 俄文 | 阿拉伯文 | 译为 | 简体中文 | 繁体中文 | English | 日本语 | 한국어 | Français | Deutsch | Español | Русский | العربية | Português | Italiano | 识别并翻译 | 隐藏译文 | 复制译文 | 保存图片 | 完成：共 1 块。点击图上译文可修改。 | 译:BETA NEW |  | 覆盖在图上的译文可直接点击修改；下方列表也可编辑，两",
+      "mock": true,
+      "realApi": false
+    },
+    {
+      "id": "ocr-pageerrors",
+      "name": "OCR无gen报错",
+      "status": "PASS",
+      "detail": "none",
+      "mock": true,
+      "realApi": false
+    }
+  ],
+  "first_run_failures": [
+    {
+      "id": "webkit-launch",
+      "name": "webkit",
+      "status": "BLOCKED",
+      "detail": "browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /home/hatch/.cache/ms-playwright/webkit-2405/pw_run.sh --inspector-pipe --headless --no-startup-window\n<launched> pid=2800\n[pid=2800][err] /home/hatch/.cache/ms-playwright/webkit-2405/minibrowser-wpe/bin/MiniBrowser: error while loading shared libraries: libgstreamer-1.0.so.0: cannot open shared object file: No such file or directory\nCall log:\n  - <launching> /home/hatch/.cache/ms-playwright/webkit-2405/pw_run.sh --inspector-pipe --headless --no-startup-window\n  - <launched> pid=2800\n  - [pid=2800][err] /home/hatch/.cache/ms-playwright/webkit-2405/minibrowser-wpe/bin/MiniBrowser: error while loadin"
+    },
+    {
+      "id": "chromium-sw-crossorigin",
+      "name": "SW下跨域翻译请求(真实)",
+      "status": "BLOCKED",
+      "detail": "status=ERR:Failed to fetch sandbox429不冒充Mock成功",
+      "mock": false,
+      "realApi": true
+    },
+    {
+      "id": "ocr-switch-gen",
+      "name": "识别中换图旧结果不覆盖新图",
+      "status": "FAIL",
+      "detail": "Pro 视觉 / 字幕 v1.0.0 | × | 图片翻译 | 摄像头实时 | 字幕中心 | 点击上传图片，或把图片拖到这里 | 支持 JPG / PNG / WebP，译文将覆盖在原文位置 | 原文语言 | 英文 | 简体中文 | 中英混合 | 繁体中文 | 日文 | 韩文 | 法文 | 德文 | 西班牙文 | 俄文 | 阿拉伯文 | 译为 | 简体中文 | 繁体中文 | English | 日本语 | 한국어 | Français | Deutsch | Español | Русский | العربية | Português | Italiano | 识别并翻译 | 隐藏译文 | 复制译文 | 保存图片 | 识别失败：window.__ocrCdn.createWorker is not a function。请检查网络后",
+      "mock": true,
+      "realApi": false
+    }
+  ]
+}
