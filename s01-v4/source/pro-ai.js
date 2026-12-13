@@ -1240,12 +1240,20 @@ function (e) { box.fail(e, runBtn, goSettings);});
       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
       'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认只保存在当前浏览器会话，关闭浏览器后失效；也可选择仅内存或口令加密长期保存。'));
 
-    card.appendChild(el('label', null, '服务商'));
+    var providerWrap = el('div', 'pai-provider-wrap');
+    providerWrap.style.cssText = 'display:block;visibility:visible;opacity:1';
+    var providerLabel = el('label', null, '服务商');
+    providerLabel.htmlFor = 'paiProviderSel';
+    providerLabel.style.cssText = 'display:block;visibility:visible;opacity:1';
+    providerWrap.appendChild(providerLabel);
     var providerSel = document.createElement('select');
+    providerSel.id = 'paiProviderSel'; providerSel.className = 'pai-provider-sel';
+    providerSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:44px;color:#17202b;background-color:#fff;-webkit-appearance:menulist;appearance:auto';
     Object.keys(PRESETS).forEach(function (k) {
       var o = el('option', null, PRESETS[k].label); o.value = k; providerSel.appendChild(o);
     });
-    card.appendChild(providerSel);
+    providerWrap.appendChild(providerSel);
+    card.appendChild(providerWrap);
 
     var byokWrap = el('div');
     byokWrap.appendChild(el('label', null, 'baseURL（OpenAI 兼容接口根地址）'));
@@ -1322,6 +1330,8 @@ function (e) { box.fail(e, runBtn, goSettings);});
       else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
     }
     function syncVisibility() {
+      providerWrap.style.display = 'block'; providerWrap.style.visibility = 'visible'; providerWrap.style.opacity = '1';
+      providerSel.style.display = 'block'; providerSel.style.visibility = 'visible'; providerSel.style.opacity = '1';
       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
       freeWrap.style.display = providerSel.value === 'free' ? '' : 'none';
     }

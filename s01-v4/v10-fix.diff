@@ -1,0 +1,61 @@
+diff --git a/s01-v4/source/pro-ai.js b/s01-v4/source/pro-ai.js
+index 4e2f0f9..f3c7d94 100644
+--- a/s01-v4/source/pro-ai.js
++++ b/s01-v4/source/pro-ai.js
+@@ -1240,12 +1240,20 @@ function (e) { box.fail(e, runBtn, goSettings);});
+       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
+       'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认只保存在当前浏览器会话，关闭浏览器后失效；也可选择仅内存或口令加密长期保存。'));
+ 
+-    card.appendChild(el('label', null, '服务商'));
++    var providerWrap = el('div', 'pai-provider-wrap');
++    providerWrap.style.cssText = 'display:block;visibility:visible;opacity:1';
++    var providerLabel = el('label', null, '服务商');
++    providerLabel.htmlFor = 'paiProviderSel';
++    providerLabel.style.cssText = 'display:block;visibility:visible;opacity:1';
++    providerWrap.appendChild(providerLabel);
+     var providerSel = document.createElement('select');
++    providerSel.id = 'paiProviderSel'; providerSel.className = 'pai-provider-sel';
++    providerSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:44px;color:#17202b;background-color:#fff;-webkit-appearance:menulist;appearance:auto';
+     Object.keys(PRESETS).forEach(function (k) {
+       var o = el('option', null, PRESETS[k].label); o.value = k; providerSel.appendChild(o);
+     });
+-    card.appendChild(providerSel);
++    providerWrap.appendChild(providerSel);
++    card.appendChild(providerWrap);
+ 
+     var byokWrap = el('div');
+     byokWrap.appendChild(el('label', null, 'baseURL（OpenAI 兼容接口根地址）'));
+@@ -1322,6 +1330,8 @@ function (e) { box.fail(e, runBtn, goSettings);});
+       else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
+     }
+     function syncVisibility() {
++      providerWrap.style.display = 'block'; providerWrap.style.visibility = 'visible'; providerWrap.style.opacity = '1';
++      providerSel.style.display = 'block'; providerSel.style.visibility = 'visible'; providerSel.style.opacity = '1';
+       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
+       freeWrap.style.display = providerSel.value === 'free' ? '' : 'none';
+     }
+diff --git a/s01-v4/tests/s01-old41-gap.cjs b/s01-v4/tests/s01-old41-gap.cjs
+index fb2bab4..569f063 100644
+--- a/s01-v4/tests/s01-old41-gap.cjs
++++ b/s01-v4/tests/s01-old41-gap.cjs
+@@ -61,6 +61,20 @@ for(const txt of checks){
+ const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const m=[...card.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,w:r.width,h:r.height};});
+ assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0,'真实路径Key保存方式不可见: '+JSON.stringify(mode));
+ assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
++
++await t('3d移动端服务商始终可见切换显示BYOK',async()=>{const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
++await pg.goto(url);await pg.waitForSelector('#moreBtn',{state:'visible',timeout:15000});await pg.click('#moreBtn');
++await pg.locator('#moreMenu button',{hasText:'AI 助手'}).first().click();
++await pg.waitForSelector('#proAiPanel',{state:'visible',timeout:15000});
++await pg.locator('#proAiPanel [data-tab="settings"]').click();await pg.waitForTimeout(300);
++const probe=()=>pg.evaluate(()=>{const sel=document.querySelector('#paiProviderSel');const lab=document.querySelector('label[for="paiProviderSel"]');const info=el=>{if(!el)return null;const r=el.getBoundingClientRect(),cs=getComputedStyle(el);let anc=el,hidden=false;while(anc){const a=getComputedStyle(anc);if(a.display==='none'||a.visibility==='hidden'||Number(a.opacity)===0)hidden=true;anc=anc.parentElement;}return{text:el.textContent.trim(),value:el.value,display:cs.display,visibility:cs.visibility,opacity:cs.opacity,color:cs.color,bg:cs.backgroundColor,w:r.width,h:r.height,hidden};};
++const byok=[...document.querySelectorAll('#proAiPanel label')].find(l=>l.textContent.includes('baseURL'));
++return{sel:info(sel),lab:info(lab),byokVisible:!!byok&&byok.getBoundingClientRect().height>0&&getComputedStyle(byok.parentElement).display!=='none'};});
++let v=await probe();assert(v.sel&&v.sel.value==='free'&&v.sel.w>200&&v.sel.h>=40&&!v.sel.hidden&&v.lab&&v.lab.text==='服务商'&&v.lab.h>0&&!v.byokVisible,'默认免费服务商应可见BYOK隐藏 '+JSON.stringify(v));
++for(const val of ['gemini','openai','deepseek','qwen','custom']){await pg.selectOption('#paiProviderSel',val);await pg.waitForTimeout(100);v=await probe();assert(v.sel.value===val&&v.sel.w>200&&v.sel.h>=40&&!v.sel.hidden&&v.byokVisible,val+' 服务商/BYOK应可见 '+JSON.stringify(v));}
++await pg.selectOption('#paiProviderSel','free');await pg.waitForTimeout(100);v=await probe();assert(v.sel.value==='free'&&!v.sel.hidden&&!v.byokVisible,'切回免费服务商仍可见');
++assert.strictEqual(errs.length,0,'pageerror '+errs.join(';'));await ctx.close();});
++
+ await browser.close();srv.close();
+ console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
+ })();

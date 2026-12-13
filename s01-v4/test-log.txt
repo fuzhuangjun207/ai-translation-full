@@ -132,3 +132,10 @@ INFO localStorage出现=0 sessionStorage=0 sourceMappingURL=0
 NOTE assets为React预构建压缩bundle,无sourcemap,无法逐行对应源码;正则扫描不能证明无运行时拼接键名/编码还原。
 ASSETS SCAN PASS
 exit=0
+
+== provider visibility fix (iPhone report) ==
+deployed pro-ai.js sha256 56faac79448beb25eb1f36a4eb82599a4c7c6618eb39b2b6921f9a7a4f6be3c0 == d7d375f s01-v4/source/pro-ai.js
+Chromium iPhone viewport: providerSel in DOM 324x41 display inline-block visibility visible (before screenshot provider-before-mobile.png)
+Fix: providerWrap/label/select explicit display block visibility visible opacity 1 min-height44 color/bg appearance menulist; syncVisibility re-asserts provider visible, BYOK only non-free.
+node tests/s01-old41-gap.cjs -> TOTAL 10 PASS 0 FAIL exit=0 (3d mobile provider always visible)
+All: D4 PASS, fixture FAIL correct, matrix20, regression15, integration5, gap10, smoke PASS, assets PASS exit=0
