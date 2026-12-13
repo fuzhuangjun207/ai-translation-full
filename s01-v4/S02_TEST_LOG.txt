@@ -37,3 +37,45 @@ PASS browser: after revoke dialog asks again
 PASS browser: new tab (session cleared) asks again, 0 free requests
 S02 BROWSER TEST 9/9 PASS
 exit=0
+
+=== S02 Gemini flow 2026-12-13T14:11:48Z ===
+PASS own-key attempted first
+PASS no free-channel request without consent
+PASS stop wording: 未发送给免费第三方，识别已停止
+PASS consent dialog shown once per sequence
+PASS after one-time consent free channel used
+PASS one-time grant expired after sequence
+PASS one-time grant NOT persisted in sessionStorage
+PASS next recognition asks again
+PASS concurrent: both eventually recognized
+PASS concurrent: one-time grant did NOT cover second photo (dialogs=2)
+PASS concurrent: second photo denied stops
+PASS concurrent: denied photo made 0 free requests (total free=1 from first)
+PASS session grant covers subsequent recognition
+PASS session mode recorded
+PASS sessionGrant true
+PASS revoke button visible in UI after session grant
+PASS revoke clears grant immediately
+PASS revoke button removed after revoke
+PASS after revoke next recognition asks again
+PASS storage unavailable: current photo still allowed once
+PASS storage unavailable: grant NOT claimed saved
+PASS storage unavailable: explicit downgrade notice
+PASS storage unavailable: next recognition asks again
+PASS before close: session grant active
+PASS after browser close (session cleared): asks again, 0 free requests
+PASS deny then next photo re-asks and one-time succeeds (no denied residue)
+PASS free all-429: own-key once, free requests exactly 2 then stop (no retry burn) (ownCalls=1, freeCalls=2)
+PASS gemini own-key success returns result
+PASS gemini success: exactly 1 request to Gemini endpoint
+PASS gemini request: model+Authorization+image_url part present
+PASS gemini success: OVH/free calls=0, no consent dialog
+PASS gemini fail + deny: consent asked, free calls=0
+PASS gemini fail + once: re-asked, free requests capped at 2
+PASS quota exhausted: explicit message, stopped, no infinite retry
+PASS gemini selected but no key: explicit incomplete error
+PASS gemini incomplete: zero network requests (photo not sent anywhere)
+PASS provider=free: free chain only, leftover key not used
+PASS providers retained: gemini/openai/deepseek/qwen/custom presets
+S02 TEST 38/38 PASS
+exit=0

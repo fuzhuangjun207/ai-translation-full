@@ -30,7 +30,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
 var S02_KEY='s02.freeFallbackConsent.v1';
 var s02Seq=0,s02Queue=Promise.resolve(),s02Active=null,s02Busy=0;
 function s02SessionGrant(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');return !!(v&&v.scope==='vision-free-fallback'&&v.mode==='session')}catch(e){return false}}
-function s02RecordSession(){try{sessionStorage.setItem(S02_KEY,JSON.stringify({scope:'vision-free-fallback',mode:'session',grantedAt:new Date().toISOString(),channels:['OVH','Pollinations']}));return s02SessionGrant()}catch(e){return false}}
+function s02RecordSession(){try{sessionStorage.setItem(S02_KEY,JSON.stringify({scope:'vision-free-fallback',mode:'session',grantedAt:new Date().toISOString(),channels:['OVH']}));return s02SessionGrant()}catch(e){return false}}
 function s02ClearLegacyOnce(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');if(v&&v.mode==='once')sessionStorage.removeItem(S02_KEY)}catch(e){}}
 function s02Notice(msg){try{var n=document.createElement('div');n.id='s02notice';n.textContent=msg;n.style.cssText='position:fixed;left:14px;right:14px;bottom:76px;z-index:10021;background:#111;color:#fff;border-radius:12px;padding:12px 14px;line-height:1.5';document.body.appendChild(n);setTimeout(function(){if(n.parentNode)n.parentNode.removeChild(n)},6000)}catch(e){}}
 function s02Revoke(){try{sessionStorage.removeItem(S02_KEY)}catch(e){} s02SyncRevokeBtn();s02Notice('已撤销免费第三方授权：后续识图自带 Key 失败时将重新询问，不再自动发送给免费第三方。你的自带 Key 通道不受影响。')}
@@ -57,7 +57,7 @@ function s02AskConsent(ctx,reason){if(ctx&&reason)ctx.ownError=reason;
   box.style.cssText='position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
   box.innerHTML='<div style="background:#fff;color:#111;border-radius:16px;padding:20px;max-width:420px;width:100%">'
    +'<h3 style="margin:0 0 10px">自带 Key 通道失败</h3>'
-   +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败'+(ctx.ownError?'（'+esc(ctx.ownError)+'）':'')+'。是否改用免费第三方视觉通道（OVH / Pollinations）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
+   +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败'+(ctx.ownError?'（'+esc(ctx.ownError)+'）':'')+'。是否改用免费第三方视觉通道（OVH）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
    +'<p style="margin:0 0 16px;color:#555;line-height:1.6">「仅本次」只对当前这张照片有效；「本会话内允许」将覆盖本会话后续识图（关浏览器失效），生效后页面左下角有撤销按钮。不授权则立即停止。</p>'
    +'<div style="display:flex;flex-direction:column;gap:10px">'
    +'<button id="s02once" style="padding:12px;border:0;border-radius:999px;background:#0a7cff;color:#fff;font-weight:700">仅本次允许发送（只限当前照片）</button>'
@@ -75,8 +75,14 @@ function s02AskConsent(ctx,reason){if(ctx&&reason)ctx.ownError=reason;
  return ctx.pending;
 }
 function visionLLMRaw(dataUrl,limit,ctx){
- var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
- if(!own)return freeChain(dataUrl,limit,ctx);
+ var s=settings();
+ // 通道选择以provider为准:选了自带Key服务商(Gemini/OpenAI/DeepSeek/通义/自定义)就绝不静默改走免费第三方;
+ // 配置不全(Key为空/加密未解锁/baseURL或model缺失)时明确报错停止,照片不外发。选免费通道才直走免费链。
+ // 旧设置无provider字段但有Key时按自带Key处理(兼容)。
+ var ownIntent=(s.provider&&s.provider!=='free')||(!s.provider&&!!s.apiKey);
+ var own=!!(s.apiKey&&s.baseURL&&s.model);
+ if(!ownIntent)return freeChain(dataUrl,limit,ctx);
+ if(!own){var e0=new Error('自带Key通道未配置完成(baseURL/model/API Key有未填写项,或加密Key未解锁)。未发送给免费第三方，识别已停止。请在AI助手设置里补全/解锁,或切回免费通道。');e0.s02Stop=true;return Promise.reject(e0)}
  if(ctx&&ctx.ownFailed){ // 本任务自带Key已失败过:重试轮次不再重复调用(假Key单次约13秒,重复调用是弹窗迟到/总耗时过长主因)
   return s02AskConsent(ctx,ctx.ownError).then(function(granted){
    if(!granted){var e2=new Error('自带Key通道失败。未发送给免费第三方，识别已停止。');e2.s02Stop=true;throw e2}
@@ -133,7 +139,7 @@ function visionRetryInner(dataUrl,ctx){
  function diag(e){
   var errs=(ctx&&ctx.freeErrors)||[];
   var rl=errs.filter(function(x){return x.indexOf('HTTP 429')>=0}).length;
-  if(rl)return new Error('免费视觉通道限流(HTTP 429)。OVH网关原始响应头显示匿名限额为每个出口IP每个模型每年1次、剩余0次,等几分钟不会恢复(运营商移动数据共享公网出口,同出口额度可能已被用掉)。已停止继续请求。长期稳定请在AI助手设置里填自己的免费Gemini Key;换一个网络出口IP可能有未用额度但不保证。通道记录:'+errs.join('; '));
+  if(rl)return new Error('免费视觉通道额度已耗尽/限流(HTTP 429)。OVH网关原始响应头显示匿名限额为每个出口IP每个模型每年1次、剩余0次,等几分钟不会恢复(运营商移动数据共享公网出口,同出口额度可能已被用掉)。已停止继续请求。长期稳定请在AI助手设置里填自己的免费Gemini Key;换一个网络出口IP可能有未用额度但不保证。通道记录:'+errs.join('; '));
   return new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试。通道记录:'+(errs.join('; ')||String(e&&e.message||e)));
  }
  return attempt(dataUrl).catch(function(e){

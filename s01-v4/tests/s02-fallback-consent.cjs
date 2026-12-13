@@ -5,7 +5,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'..','source','batch5.js'),'utf8');
 let pass=0,fail=0;function ok(c,n){if(c){pass++;console.log('PASS',n)}else{fail++;console.log('FAIL',n)}}
 function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队列(逐个弹窗)
-  const calls=[],notices=[];let dialogs=0;const queue=Array.isArray(choice)?choice.slice():null;
+  const calls=[],notices=[],reqs=[];let dialogs=0;const queue=Array.isArray(choice)?choice.slice():null;
   const store=opts.store||{};
   const session={getItem:k=>store[k]??null,
     setItem:(k,v)=>{if(opts.storageFail)throw new Error('storage unavailable');store[k]=String(v)},
@@ -23,17 +23,22 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
     if(c.innerHTML&&String(c.innerHTML).includes('s02once')){dialogs++;
       const ch=queue?(queue.shift()||'no'):choice;
       setTimeout(()=>{const b=c.querySelector(ch==='no'?'#s02no':ch==='once'?'#s02once':'#s02session');b.onclick&&b.onclick()},0)}};
-  const fetchMock=(url)=>{calls.push(String(url));
-    if(String(url).includes('own.example'))return Promise.resolve({ok:false,status:401,json:()=>Promise.resolve({})});
+  const fetchMock=(url,init)=>{calls.push(String(url));
+    let body=null;try{body=JSON.parse(init&&init.body||'null')}catch(e){}
+    reqs.push({url:String(url),model:body&&body.model,auth:!!(init&&init.headers&&init.headers.Authorization),
+      hasImage:!!(body&&body.messages&&JSON.stringify(body.messages).includes('image_url'))});
+    if(String(url).includes('own.example')||String(url).includes('generativelanguage.googleapis.com')){
+      if(opts.ownOk)return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})});
+      return Promise.resolve({ok:false,status:opts.ownStatus||401,headers:{get:()=>null},text:()=>Promise.resolve('{"error":{"message":"API key not valid"}}'),json:()=>Promise.resolve({})});}
     if(opts.freeFail)return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({})});
     return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})})};
-  const window={__s02WaitMs:10,__keyStore:{getSettings:()=>({apiKey:'sk-fake',baseURL:'https://own.example/v1',model:'m'})}};
+  const window={__s02WaitMs:10,__keyStore:{getSettings:()=>opts.settings||({provider:'custom',apiKey:'sk-fake',baseURL:'https://own.example/v1',model:'m'})}};
   const sandbox={window,document,fetch:fetchMock,sessionStorage:session,localStorage:{getItem:()=>null,setItem(){}},
     console,setTimeout,clearTimeout,AbortController,Image:class{set src(v){setTimeout(()=>this.onerror&&this.onerror(),0)}},createImageBitmap:()=>Promise.reject(new Error('x'))};
   sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(src,sandbox);
-  return{calls,window,store,notices,body,dialogs:()=>dialogs,
+  return{calls,reqs,window,store,notices,body,dialogs:()=>dialogs,
     freeCalls:()=>calls.filter(u=>u.includes('ovh.net')||u.includes('pollinations')).length,
-    ownCalls:()=>calls.filter(u=>u.includes('own.example')).length,
+    ownCalls:()=>calls.filter(u=>u.includes('own.example')||u.includes('generativelanguage.googleapis.com')).length,
     revokeBtn:()=>body.children.find(c=>c.id==='s02revoke')||null};
 }
 (async()=>{
@@ -104,5 +109,33 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   env=makeEnv('once',{freeFail:true});
   let e9=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e9=e}
   ok(!!e9&&env.ownCalls()===1&&env.freeCalls()===2&&/429/.test(e9.message),'free all-429: own-key once, free requests exactly 2 then stop (no retry burn) (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
+
+  // 10 自带Gemini成功:只请求Gemini OpenAI兼容端点,绝不调用OVH,不弹窗
+  const gem={provider:'gemini',apiKey:'sk-fake-gemini',baseURL:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash'};
+  env=makeEnv('no',{settings:gem,ownOk:true});
+  const rg=await env.window.__batch5.visionLLM('data:image/jpeg;base64,x');
+  ok(rg.zh==='柜子'&&rg.en==='cabinet','gemini own-key success returns result');
+  ok(env.calls.length===1&&env.calls[0]==='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions','gemini success: exactly 1 request to Gemini endpoint');
+  ok(env.reqs[0].model==='gemini-2.5-flash'&&env.reqs[0].auth&&env.reqs[0].hasImage,'gemini request: model+Authorization+image_url part present');
+  ok(env.freeCalls()===0&&env.dialogs()===0,'gemini success: OVH/free calls=0, no consent dialog');
+  // 11 自带Gemini失败(HTTP400假Key):拒绝->免费0;仅本次->免费尝试且额度耗尽明确提示后停止
+  env=makeEnv(['no','once'],{settings:gem,ownStatus:400,freeFail:true});
+  let eg=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){eg=e}
+  ok(!!eg&&env.freeCalls()===0&&env.dialogs()===1,'gemini fail + deny: consent asked, free calls=0');
+  let eg2=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){eg2=e}
+  ok(env.dialogs()===2&&env.freeCalls()===2,'gemini fail + once: re-asked, free requests capped at 2');
+  ok(!!eg2&&/额度已耗尽/.test(eg2.message)&&/已停止继续请求/.test(eg2.message),'quota exhausted: explicit message, stopped, no infinite retry');
+  // 12 选了Gemini但Key为空/加密未解锁:不得静默发图给OVH,零请求明确报错
+  env=makeEnv('once',{settings:{provider:'gemini',apiKey:'',baseURL:gem.baseURL,model:gem.model}});
+  let e12=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e12=e}
+  ok(!!e12&&/未配置完成/.test(e12.message)&&/未发送给免费第三方/.test(e12.message),'gemini selected but no key: explicit incomplete error');
+  ok(env.calls.length===0&&env.dialogs()===0,'gemini incomplete: zero network requests (photo not sent anywhere)');
+  // 13 选免费通道(即使残留旧Key):按用户选择走免费,不误用自带Key
+  env=makeEnv('no',{settings:{provider:'free',apiKey:'sk-old',baseURL:gem.baseURL,model:gem.model}});
+  const r13=await env.window.__batch5.visionLLM('data:image/jpeg;base64,x');
+  ok(r13.zh==='柜子'&&env.ownCalls()===0&&env.freeCalls()>=1,'provider=free: free chain only, leftover key not used');
+  // 14 其他视觉服务商保留:pro-ai预设含Gemini/OpenAI/DeepSeek/通义/自定义
+  const proai=fs.readFileSync(path.join(__dirname,'..','source','pro-ai.js'),'utf8');
+  ok(['gemini:','openai:','deepseek:','qwen:','custom:'].every(k=>proai.includes(k))&&proai.includes('generativelanguage.googleapis.com/v1beta/openai'),'providers retained: gemini/openai/deepseek/qwen/custom presets');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
