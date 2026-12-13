@@ -1,0 +1,22 @@
+{
+  "suite": "v24_regression",
+  "run_id": "run-c975c4eb5a7d4aba882b7efc6ffd2e22",
+  "commit_sha": "1d22680c8c99762752bd306921b493d14eae0e67",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "name": "01_v24_full_regression_in_copy",
+      "result": "PASS",
+      "detail": "v24 suites=7 total=112 passed=112"
+    },
+    {
+      "name": "02_historical_tree_untouched",
+      "result": "PASS",
+      "detail": "historical v21-v24 tree untouched"
+    }
+  ],
+  "note": "fixtures synthetic/labelled; production real data = 0"
+}
