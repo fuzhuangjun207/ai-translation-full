@@ -1,0 +1,184 @@
+{
+ "baseline": "706ec6976b1907663523f96471e4bb75ac600e79",
+ "source": "dab7d34 v83",
+ "ghPages": "853ef7499a53b64f6c7134401d36a51ae410230e unchanged",
+ "candidateV79": "7a9cf84b968229401a32782a6037f293607b25bf unchanged",
+ "summary": {
+  "total": 24,
+  "pass": 20,
+  "fail": 4
+ },
+ "realApi": {
+  "google": "429 BLOCKED",
+  "mymemory": "429 quota BLOCKED",
+  "gemini": "BLOCKED no isolated key"
+ },
+ "results": [
+  {
+   "name": "chromium translate-mock-ok",
+   "status": "PASS",
+   "detail": "Mock google/mymemory 200",
+   "mock": true,
+   "realApi": false,
+   "env": "chromium-desktop"
+  },
+  {
+   "name": "chromium translate-429-stale",
+   "status": "FAIL",
+   "detail": "staleOldTranslationVisible=true net=429 https://api.mymemory.translated.net/get?q=goodbye%20now&langpair=en%7Czh-CN | 429 https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=goodb | 429 https://api.mymemory.translated.net/get?q=goodbye%20now&langpair=en%7Czh-CN | 429 https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=goodb text=翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾  已识别为英语，译为中文  场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测 11 字 粘贴翻译 语音输入 朗读 复制 AI 润色 语法纠错 地道表达 中文 翻译失败  你好世界  翻译失败，服务暂时不可用，请稍后重试。  重试",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "chromium translate-invalid-response",
+   "status": "FAIL",
+   "detail": "bogusJsonShownAsTranslation=false staleExactCount>1=true",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "chromium translate-concurrent-slow",
+   "status": "PASS",
+   "detail": "slow2.5s route, text changed mid-flight",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "chromium tts-click",
+   "status": "PASS",
+   "detail": "clicked=朗读 speechSynthesis.speaking/pending=false (desktop, no audible verification)",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium voice-trigger",
+   "status": "PASS",
+   "detail": "clicked=语音输入 state=正在听…\n\n正在听你说话…\n\n11 字\n粘贴翻译\n停止\n朗读\n复制\nAI 润色\n语法纠错\n地道表达\n中文\n翻译完成\n\n你好世界\n\n朗读\n复制\n收藏\n分享\n\n这条译文怎么样？\n\n准确\n不准确\n语气不自然\n专业词汇错误\n复制\n朗读\n分享\n反向\n收藏\n快捷场景\n👥\n面对面\n双人对话\n🎙\n会议\n记录摘要\n🎬\n视频字幕\n双语字幕\n📄\n文档\n导入翻译\n📚\n学习\n词典复习\n📞\n通话\n实时翻译\n最近使用\nhello world\n你好世界\nAI 查词\n查词\n翻译\n对话\n拍照\n我的\nv83 · dev未盖章\n引擎：本机段缓存 · 源语言：e",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium dialect-panel",
+   "status": "PASS",
+   "detail": "more=☰ 更多 dialect=🗣 方言翻译 snippet=翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾ 场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测 0 字 粘贴翻译 语音输入 朗读 AI 润色 语法纠错 地道表达 译文  译文会显示在这里 切换语气或场景，还能对比多个译文版本  快捷场景 👥 面对面 双人对话 🎙 会议 记录摘要 🎬 视频字幕 双语字幕 📄",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium pwa-sw-cache",
+   "status": "PASS",
+   "detail": "{\"active\":true,\"scope\":\"http://127.0.0.1:42629/\",\"caches\":[\"ai-translation-shell-v83\"]}",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium pwa-offline-shell",
+   "status": "PASS",
+   "detail": "bodyHas翻译=true",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium pwa-recover-online",
+   "status": "PASS",
+   "detail": "after setOffline(false) reload",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium key-settings-visible",
+   "status": "PASS",
+   "detail": "翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾ 场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测 0 字 粘贴翻译 语音输入 朗读 AI 润色 语法纠错 地道表达 译文  译文会显示在这里 切换语气或场景，还能对比多个译文版本  快捷场景 👥 面对面 双人对话 🎙 会议 记录摘要 🎬 视频字幕 双语字幕 📄 文档 导入翻译 📚 学习 词典复习 ",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "chromium pageerrors",
+   "status": "PASS",
+   "detail": "none"
+  },
+  {
+   "name": "webkit translate-mock-ok",
+   "status": "FAIL",
+   "detail": "Mock google/mymemory 200",
+   "mock": true,
+   "realApi": false,
+   "env": "webkit-desktop"
+  },
+  {
+   "name": "webkit translate-429-stale",
+   "status": "PASS",
+   "detail": "staleOldTranslationVisible=false net=429 https://api.mymemory.translated.net/get?q=hello%20world&langpair=en%7Czh-CN | 429 https://api.mymemory.translated.net/get?q=hello%20world&langpair=en%7Czh-CN | 429 https://api.mymemory.translated.net/get?q=goodbye%20now&langpair=en%7Czh-CN | 429 https://api.mymemory.translated.net/get?q=goodbye%20now&langpair=en%7Czh-CN text=翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾ 场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测  11 字 粘贴翻译 语音输入 朗读 复制 AI 润色 语法纠错 地道表达 译文 翻译失败  译文会显示在这里 切换语气或场景，还能对比多个译文版本  网络连接失败，可能是当前离",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "webkit translate-invalid-response",
+   "status": "PASS",
+   "detail": "bogusJsonShownAsTranslation=false staleExactCount>1=false",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "webkit translate-concurrent-slow",
+   "status": "FAIL",
+   "detail": "slow2.5s route, text changed mid-flight",
+   "mock": true,
+   "realApi": false
+  },
+  {
+   "name": "webkit tts-click",
+   "status": "PASS",
+   "detail": "clicked=朗读 speechSynthesis.speaking/pending=false (desktop, no audible verification)",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit voice-trigger",
+   "status": "PASS",
+   "detail": "clicked=语音输入 state=不支持语音识别和录音，请直接打字输入。\n\nAI 润色\n语法纠错\n地道表达\n译文\n翻译失败\n\n译文会显示在这里\n切换语气或场景，还能对比多个译文版本\n\n网络连接失败，可能是当前离线。恢复联网后会自动重试。\n\n重试\n快捷场景\n👥\n面对面\n双人对话\n🎙\n会议\n记录摘要\n🎬\n视频字幕\n双语字幕\n📄\n文档\n导入翻译\n📚\n学习\n词典复习\n📞\n通话\n实时翻译\n最近使用\n还没有翻译记录，译完一句会出现在这里，点一下就能再用。\nAI 查词\n查词\n翻译\n对话\n拍照\n我的\nv83 · dev未盖章☰ 更多朗读重试中…",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit dialect-panel",
+   "status": "PASS",
+   "detail": "more=☰ 更多 dialect=🗣 方言翻译 snippet=翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾ 场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测  0 字 粘贴翻译 语音输入 朗读 AI 润色 语法纠错 地道表达 译文  译文会显示在这里 切换语气或场景，还能对比多个译文版本  快捷场景 👥 面对面 双人对话 🎙 会议 记录摘要 🎬 视频字幕 双语字幕 ",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit pwa-sw-cache",
+   "status": "PASS",
+   "detail": "{\"active\":true,\"scope\":\"http://127.0.0.1:42629/\",\"caches\":[\"ai-translation-shell-v83\"]}",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit pwa-offline-shell",
+   "status": "PASS",
+   "detail": "bodyHas翻译=true",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit pwa-recover-online",
+   "status": "PASS",
+   "detail": "after setOffline(false) reload",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit key-settings-visible",
+   "status": "PASS",
+   "detail": "翻译  全球 113 种语言互译 · 打字即译 · AI 理解上下文  自动检测▾ 自动检测▾ 场景 日常聊天 商务沟通 旅游出行 工作交流 学术论文 社交聊天 留学学习 语气 自然 正式 礼貌 随意 逐句对照 自动检测  0 字 粘贴翻译 语音输入 朗读 AI 润色 语法纠错 地道表达 译文  译文会显示在这里 切换语气或场景，还能对比多个译文版本  快捷场景 👥 面对面 双人对话 🎙 会议 记录摘要 🎬 视频字幕 双语字幕 📄 文档 导入翻译 📚 学习 词典复习",
+   "mock": false,
+   "realApi": false
+  },
+  {
+   "name": "webkit pageerrors",
+   "status": "PASS",
+   "detail": "none"
+  }
+ ]
+}
