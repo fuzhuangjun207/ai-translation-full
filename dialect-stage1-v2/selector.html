@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>方言地区选择器(阶段1整改)</title>
-<h2>省/市/县/乡镇/行政村选择</h2>
-<div><input id="q" type="search" placeholder="搜索省/市/县/乡镇/行政村名称" style="width:70%;padding:8px;font-size:16px"><button id="searchBtn" style="padding:8px 14px">搜索</button></div>
-<ul id="results"></ul><p id="searchInfo"></p>
+<h2>省/市/县/乡镇选择（行政村/自然村:missing）</h2>
+<div><input id="q" type="search" placeholder="搜索省/市/县/乡镇名称（行政村未收录:missing）" style="width:70%;padding:8px;font-size:16px"><button id="searchBtn" style="padding:8px 14px">搜索</button></div>
+<p id="searchScope">搜索范围:仅省/市/县/乡镇;行政村/自然村无可靠全国数据,未收录(missing),搜村名将明确提示missing,不编造。</p><ul id="results"></ul><p id="searchInfo"></p>
 <select id="p"></select><select id="c"></select><select id="k"></select>
 <select id="t"><option value="">乡镇:加载中…</option></select>
 <select id="v"><option value="">行政村:missing(无可靠全国数据)</option></select>
@@ -54,12 +54,41 @@ function gotoResult(r){
   if(r.town){$('t').value=r.town;}
   $('searchInfo').textContent='已定位:'+r.path+'(行政村/方言资料:missing,未收录可靠数据)';
 }
+// True fuzzy matching (not plain includes): exact > prefix > substring >
+// subsequence (chars in order, non-contiguous, e.g. 长区->长安区) >
+// edit-distance typo tolerance (e.g. 石家装->石家庄市, distance 1).
+function editDistance(a,b,cap){
+  if(Math.abs(a.length-b.length)>cap)return cap+1;
+  let prev=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){const cur=[i];let rowMin=i;
+    for(let j=1;j<=b.length;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));rowMin=Math.min(rowMin,cur[j]);}
+    if(rowMin>cap)return cap+1;prev=cur;}
+  return prev[b.length];
+}
+function isSubsequence(q,name){let i=0;for(const ch of name){if(ch===q[i])i++;if(i===q.length)return true;}return i===q.length;}
+function fuzzyScore(q,name){
+  if(name===q)return 0;
+  if(name.startsWith(q))return 1;
+  if(name.includes(q))return 2;
+  if(q.length>=2&&isSubsequence(q,name))return 3;
+  // typo tolerance against full name and name without admin suffix
+  const core=name.replace(/(省|市|区|县|镇|乡|街道|自治州|自治县|地区)$/,'');
+  const cap=q.length>=4?2:1;
+  const d=Math.min(editDistance(q,name,cap),core&&core!==name?editDistance(q,core,cap):cap+1);
+  if(d<=cap)return 4+d;
+  return -1;
+}
 function doSearch(){
   const q=$('q').value.trim();const ul=$('results');ul.innerHTML='';
-  if(!q){$('searchInfo').textContent='请输入关键词';return;}
-  const hits=INDEX.filter(x=>x.name.includes(q)).slice(0,50);
+  if(!q){$('searchInfo').textContent='请输入关键词(仅搜索省/市/县/乡镇)';return;}
+  if(/村$/.test(q)){$('searchInfo').textContent='未收录:行政村/自然村无可靠全国数据,标记missing,不编造结果(搜索范围仅省/市/县/乡镇)';return;}
+  const scored=[];
+  for(const x of INDEX){const sc=fuzzyScore(q,x.name);if(sc>=0)scored.push({x,sc});}
+  const lvl={'省':0,'市':1,'县':2,'乡镇':3};
+  scored.sort((a,b)=>a.sc-b.sc||lvl[a.x.level]-lvl[b.x.level]||a.x.name.length-b.x.name.length);
+  const hits=scored.slice(0,50).map(o=>o.x);
   if(!hits.length){$('searchInfo').textContent='未收录:未找到“'+q+'”(行政村/自然村无可靠全国数据,标记missing,不编造)';return;}
-  $('searchInfo').textContent='找到'+hits.length+'条(最多显示50条),点击联动选择器';
+  $('searchInfo').textContent='模糊搜索找到'+scored.length+'条(显示前'+hits.length+'条),点击联动选择器;行政村missing';
   for(const r of hits){const li=document.createElement('li');const b=document.createElement('button');
     b.textContent='['+r.level+'] '+r.path;b.style.cssText='display:block;width:100%;text-align:left;padding:8px;margin:4px 0';
     b.onclick=()=>gotoResult(r);li.appendChild(b);ul.appendChild(li);}

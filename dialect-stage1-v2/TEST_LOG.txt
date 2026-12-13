@@ -95,3 +95,16 @@ STAGE1-V2 TEST 12/12 PASS exit=0
 SELECTOR TEST 7/7 PASS exit=0
 SELECTOR BROWSER TEST 15/15 PASS exit=0 (新增11搜索乡镇完整路径/12搜索联动/13不存在未收录missing/14搜索龙港县乡镇missing/15刷新正常;首跑14 FAIL因龙港同名街道排前,测试改点[县]龙港市后通过)
 方言资料库 data/dialect_database.json: verified0 pending0 村/语保missing
+
+=== 2026-12-13 真模糊搜索整改 ===
+$ node dialect-stage1-v2/tests/test_selector_browser.cjs
+PASS 16搜索框说明仅省市县乡镇村missing
+PASS 17模糊错字石家装->石家庄市完整路径
+PASS 18模糊子序列长区->长安区
+PASS 19模糊结果联动选择器 河北省/石家庄市/长安区 towns=16
+PASS 20搜行政村missing无编造结果 results=0
+SELECTOR BROWSER TEST 20/20 PASS exit=0 (含原0-15项,pageerror=0)
+截图 selector-fuzzy.png selector-search.png selector-missing.png selector-browser.png (Chromium模拟视口,非iPhone真机)
+$ python3 tests/test_stage1.py 12/12 exit=0; test_selector.py 7/7 exit=0; test_import_stats.py 11/11 exit=0
+失败用例: 本轮无新增失败
+已核实方言记录0,村/语保missing,五项核心完整通过0项,如实保留

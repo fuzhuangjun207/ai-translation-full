@@ -82,6 +82,25 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>{const b=[...document.querySelectorAll('#results button')].find(x=>x.textContent.includes('[县]')&&x.textContent.includes('龙港市'));if(b)b.click();});towns=await opts('t');
   check('14搜索县联动乡镇missing',(await selText('k'))==='龙港市'&&towns[0].t.includes('missing'),towns.map(o=>o.t).join(','));
   await page.screenshot({path:path.join(root,'selector-search.png')});
+  // true fuzzy: placeholder scope, typo, subsequence, village missing
+  const ph=await page.$eval('#q',e=>e.placeholder);
+  const scope=await page.$eval('#searchScope',e=>e.textContent);
+  check('16搜索框说明仅省市县乡镇村missing',ph.includes('省/市/县/乡镇')&&ph.includes('missing')&&scope.includes('missing'),ph+' | '+scope);
+  await page.fill('#q','石家装');await page.click('#searchBtn');
+  await page.waitForFunction(()=>document.querySelectorAll('#results button').length>0);
+  let fr=await page.$eval('#results',e=>e.textContent);
+  check('17模糊错字石家装->石家庄市完整路径',fr.includes('河北省 / 石家庄市'),fr.slice(0,120));
+  await page.fill('#q','长区');await page.click('#searchBtn');
+  await page.waitForFunction(()=>[...document.querySelectorAll('#results button')].some(b=>b.textContent.includes('长安区')));
+  fr=await page.$eval('#results',e=>e.textContent);
+  check('18模糊子序列长区->长安区',fr.includes('河北省 / 石家庄市 / 长安区'),fr.slice(0,160));
+  await page.evaluate(()=>{const b=[...document.querySelectorAll('#results button')].find(x=>x.textContent.includes('[县]')&&x.textContent.includes('长安区'));if(b)b.click();});
+  check('19模糊结果联动选择器',(await selText('p'))==='河北省'&&(await selText('c'))==='石家庄市'&&(await selText('k'))==='长安区'&&(await opts('t')).length===16,`${await selText('p')}/${await selText('c')}/${await selText('k')} towns=${(await opts('t')).length}`);
+  await page.screenshot({path:path.join(root,'selector-fuzzy.png')});
+  await page.fill('#q','张家村');await page.click('#searchBtn');
+  const vinfo=await page.$eval('#searchInfo',e=>e.textContent);
+  const vcount=await page.$$eval('#results button',bs=>bs.length);
+  check('20搜行政村missing无编造结果',vinfo.includes('missing')&&vcount===0,vinfo+' results='+vcount);
   await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#p option').length>1&&document.querySelectorAll('#t option').length>1,{timeout:15000});
   check('15刷新后状态正常',(await opts('p')).length===34,'provinces='+(await opts('p')).length);
   check('10全部切换结束后无pageerror',errors.length===0,errors.join(';'));

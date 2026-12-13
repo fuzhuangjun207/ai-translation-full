@@ -5,3 +5,10 @@
 - 不复制省级资料到县村,不把一县标单一方言;一县多方言/一乡多口音由多条记录+point_dialect_link支持。
 - 来源清单见 dialect_database.json source_candidates 与 DATA_SOURCE_EVIDENCE.md/UPSTREAM_EVIDENCE.md;Wenet C类、Common Voice CC0+平台限制、语保需授权。
 - iPhone Safari 真机待用户在独立测试站执行:搜索省市县乡镇、不存在地点、完整路径、联动、missing、刷新。Chromium 模拟不冒充真机。
+
+## 2026-12-13 真模糊搜索整改(GPT审查后)
+- 原实现仅 name.includes(q) 子串匹配,已改为真模糊:fuzzyScore 排序 exact(0)>prefix(1)>substring(2)>子序列(3,如「长区」->长安区)>编辑距离容错(4+d,如错字「石家装」->石家庄市,distance=1;4字以上容忍2,含去行政后缀核心名比对)。
+- 搜索框 placeholder 与范围说明明确:仅搜索省/市/县/乡镇,行政村/自然村未收录 missing;以「村」结尾的查询直接提示 missing 且零结果,不编造村级结果。
+- 结果继续显示完整行政路径 [层级] 省 / 市 / 县 / 乡镇,点击联动省/市/县/乡镇选择器。
+- 已核实方言记录仍为 0,行政村/自然村/语保逐点仍 missing,五项核心功能完整通过 0 项;行政区划不冒充方言资料,不复制省级到县乡村。
+- 浏览器测试新增 16-20 项(范围说明/错字/子序列/联动/村missing),共 20/20 PASS,截图 selector-fuzzy.png(Chromium 模拟视口,非 iPhone 真机);iPhone Safari 真机搜索记录待用户执行,不冒充。
