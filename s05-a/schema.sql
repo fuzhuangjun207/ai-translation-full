@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS resources(
  source_evidence TEXT, authorization_status TEXT, gate_state TEXT,
  authenticity_status TEXT, verification_status TEXT, data_origin TEXT,
  dedup_fingerprint TEXT, file_sha256 TEXT, legal_acquisition_basis TEXT,
- access_method TEXT, submitted_by TEXT, created_at TEXT, updated_at TEXT);
+ access_method TEXT, submitted_by TEXT, created_at TEXT, updated_at TEXT,
+ creator_identity_status TEXT DEFAULT 'unknown', original_source_ref TEXT,
+ repost_of_resource_id TEXT, identity_basis TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_res_norm_url ON resources(normalized_url);
 CREATE TABLE IF NOT EXISTS resource_speakers(
  id TEXT PRIMARY KEY, resource_id TEXT, speaker_label TEXT,
@@ -42,7 +44,8 @@ CREATE TABLE IF NOT EXISTS evidence_files(
  id TEXT PRIMARY KEY, resource_id TEXT, kind TEXT, sha256 TEXT,
  size_bytes INTEGER, storage_ref TEXT, submitted_by TEXT,
  verification_method TEXT, review_status TEXT, reviewer TEXT,
- created_at TEXT, reviewed_at TEXT, review_note TEXT);
+ created_at TEXT, reviewed_at TEXT, review_note TEXT,
+ grantor_type TEXT, grantor_label TEXT, covered_scopes TEXT);
 CREATE TABLE IF NOT EXISTS reviews(
  id TEXT PRIMARY KEY, resource_id TEXT, review_type TEXT, reviewer TEXT,
  decision TEXT, note TEXT, created_at TEXT);
@@ -53,7 +56,10 @@ CREATE TABLE IF NOT EXISTS license_checks(
  ai_training_allowed INTEGER, attribution_required INTEGER,
  speaker_consent_separately_required INTEGER, conclusion TEXT,
  submitted_by TEXT, reviewer TEXT, review_status TEXT, created_at TEXT,
- gated INTEGER DEFAULT 0, gated_terms_accepted INTEGER DEFAULT 0);
+ gated INTEGER DEFAULT 0, gated_terms_accepted INTEGER DEFAULT 0,
+ permissions_json TEXT, manual_review_required INTEGER DEFAULT 0,
+ manual_review_reasons TEXT, contains_third_party_voice INTEGER DEFAULT 0,
+ conditions_acknowledged INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS download_records(
  id TEXT PRIMARY KEY, resource_id TEXT, original_url TEXT,
  downloaded_at TEXT, file_size_bytes INTEGER, file_sha256 TEXT,
@@ -68,7 +74,21 @@ CREATE TABLE IF NOT EXISTS cross_validations(
  resource_ids TEXT, independence TEXT, independent_source_count INTEGER,
  consistency TEXT, conflicts TEXT, conclusion TEXT, basis TEXT,
  submitted_by TEXT, reviewer TEXT, status TEXT, created_at TEXT,
- reviewed_at TEXT);
+ reviewed_at TEXT, metadata_consistency TEXT, speech_consistency TEXT,
+ verification_level TEXT, confidence REAL, evidence_sources TEXT,
+ source_analysis TEXT);
+CREATE TABLE IF NOT EXISTS cross_validation_items(
+ id TEXT PRIMARY KEY, cross_validation_id TEXT, resource_id TEXT,
+ original_source_ref TEXT, independence_basis TEXT,
+ identity_status TEXT, is_original INTEGER, repost_of_resource_id TEXT,
+ created_at TEXT);
+CREATE TABLE IF NOT EXISTS speech_comparisons(
+ id TEXT PRIMARY KEY, cross_validation_id TEXT, comparison_type TEXT,
+ resource_a_id TEXT, resource_b_id TEXT, original_source_a TEXT,
+ original_source_b TEXT, independence_basis TEXT, evidence_ids TEXT,
+ result TEXT, similarity REAL, confidence REAL, method TEXT,
+ evidence_source TEXT, data_origin TEXT, submitted_by TEXT,
+ created_at TEXT);
 CREATE TABLE IF NOT EXISTS audit_log(
  seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, actor TEXT, action TEXT,
  resource_id TEXT, detail TEXT, prev_hash TEXT, entry_hash TEXT);

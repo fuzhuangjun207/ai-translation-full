@@ -10,18 +10,33 @@ ALL_SCOPES = ["browse","download_save","audio_extraction","transcription",
  "manual_annotation","ai_training","commercial_use","public_display",
  "redistribution"]
 
-def approved_evidence(reg, rid, kind, submitter="registrar"):
+SPEAKER_SCOPES = ["personal_info_processing","ai_training",
+ "audio_extraction","transcription","commercial_use","public_display",
+ "redistribution","browse"]
+
+def approved_evidence(reg, rid, kind, submitter="registrar",
+                      grantor_type=None, grantor_label=None,
+                      covered_scopes=None):
+    # S05-A.1: authorization evidence declares grantor + covered
+    # scopes so the binding can be validated.
     ev = reg.submit_evidence(rid, kind, submitter,
-                             data=f"fixture-{kind}-{rid}".encode())
+                             data=f"fixture-{kind}-{rid}".encode(),
+                             grantor_type=grantor_type,
+                             grantor_label=grantor_label,
+                             covered_scopes=covered_scopes)
     reg.review_evidence(ev["id"], "reviewer1", "approved")
     return ev["id"]
 
 def authorize_all(reg, rid, valid_until=None):
     ids = {}
+    # S05-A.1: speaker grants each split scope explicitly (personal
+    # information alone no longer suffices for gate D).
     for gt, scopes in (("creator", ALL_SCOPES),
-                       ("speaker", ["personal_info_processing","browse"]),
+                       ("speaker", SPEAKER_SCOPES),
                        ("third_party", [])):
-        ev = approved_evidence(reg, rid, f"auth_{gt}")
+        ev = approved_evidence(reg, rid, f"auth_{gt}", grantor_type=gt,
+                               grantor_label=f"{gt}-fixture",
+                               covered_scopes=scopes)
         ids[gt] = reg.record_authorization(
             rid, gt, f"{gt}-fixture", scopes, "registrar", evidence_id=ev,
             valid_until=valid_until,
@@ -48,7 +63,9 @@ def main():
         r = reg.register_resource(url="https://example.org/gate/2",
             channel_id="bilibili", title="创作者授权不能代替说话人",
             data_origin="synthetic_fixture")
-        ev = approved_evidence(reg, r["id"], "auth_creator")
+        ev = approved_evidence(reg, r["id"], "auth_creator",
+            grantor_type="creator", grantor_label="creator",
+            covered_scopes=ALL_SCOPES + ["personal_info_processing"])
         reg.record_authorization(r["id"], "creator", "creator",
             ALL_SCOPES + ["personal_info_processing"], "registrar",
             evidence_id=ev)
@@ -185,7 +202,8 @@ def main():
     def t09():
         rid, chk = github_resource("nolicense-repo", "none")
         reg.review_evidence(chk["evidence_id"], "reviewer1", "approved")
-        reg.review_license_check(chk["id"], "reviewer1", "approved")
+        reg.review_license_check(chk["id"], "reviewer1", "approved",
+                                 conditions_acknowledged=True)
         expect_raises(lambda: reg.register_download_record(rid,
             file_bytes=b"x", download_basis="none", recorded_by="registrar"),
             "license_forbids_download")
@@ -196,8 +214,13 @@ def main():
 
     def t10():
         rid, chk = github_resource("nc-repo", "CC-BY-NC-4.0")
+        assert chk["manual_review_required"]
         reg.review_evidence(chk["evidence_id"], "reviewer1", "approved")
-        reg.review_license_check(chk["id"], "reviewer1", "approved")
+        expect_raises(lambda: reg.review_license_check(
+            chk["id"], "reviewer1", "approved"),
+            "manual_review_conditions_must_be_acknowledged")
+        reg.review_license_check(chk["id"], "reviewer1", "approved",
+                                 conditions_acknowledged=True)
         expect_raises(lambda: reg.assert_commercial_use_allowed(rid),
                       "commercial_use_not_authorized")
         expect_raises(lambda: reg.register_download_record(rid,
@@ -226,7 +249,8 @@ def main():
         rid2, chk2 = github_resource("hf-nolicense", "unknown",
                                      channel="huggingface_datasets")
         reg.review_evidence(chk2["evidence_id"], "reviewer1", "approved")
-        reg.review_license_check(chk2["id"], "reviewer1", "approved")
+        reg.review_license_check(chk2["id"], "reviewer1", "approved",
+                                 conditions_acknowledged=True)
         expect_raises(lambda: reg.register_download_record(rid2,
             file_bytes=b"x", download_basis="hf", recorded_by="registrar"),
             "license_forbids_download")
@@ -243,8 +267,16 @@ def main():
             download_basis="HF CC-BY dataset card fixture",
             recorded_by="registrar")
         assert dl["file_sha256"] == hashlib.sha256(blob).hexdigest()
+        # S05-A.1: license does not prove speaker authority.
+        expect_raises(lambda: reg.assert_commercial_use_allowed(rid),
+                      "speaker_commercial_use_not_authorized")
+        ev = approved_evidence(reg, rid, "auth_speaker",
+            grantor_type="speaker", grantor_label="speaker-fixture",
+            covered_scopes=["commercial_use"])
+        reg.record_authorization(rid, "speaker", "speaker-fixture",
+            ["commercial_use"], "registrar", evidence_id=ev)
         assert reg.assert_commercial_use_allowed(rid)
-        return "HF explicit license reviewed -> download SHA record"
+        return "HF explicit license + speaker commercial auth -> ok"
     check("12_hf_explicit_license_download_sha", t12)
 
     def t13():

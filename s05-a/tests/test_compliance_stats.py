@@ -78,7 +78,9 @@ def main():
         schema = (root/"schema.sql").read_text(encoding="utf-8")
         for tbl in ("channels","search_tasks","resources","resource_speakers",
                     "authorizations","evidence_files","license_checks",
-                    "download_records","cross_validations","audit_log"):
+                    "download_records","cross_validations",
+                    "cross_validation_items","speech_comparisons",
+                    "audit_log"):
             assert f"CREATE TABLE IF NOT EXISTS {tbl}" in schema, tbl
         assert "NOT stage-2 schema v7" in schema
         return "schema.sql standalone, not schema v7"

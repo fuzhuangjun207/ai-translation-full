@@ -79,6 +79,10 @@ def main():
         out = reg.review_cross_validation(xv["id"], "reviewer1",
                                           "confirm_consistent", "fixture basis")
         assert out["status"] == "confirmed"
+        # S05-A.1: no speech evidence -> metadata only, never
+        # speech_verified.
+        assert out["conclusion"] == "metadata_consistent", out
+        assert out["verification_level"] == "metadata_consistent"
         expect_raises(lambda: reg.review_cross_validation(
             xv["id"], "registrar", "confirm_consistent"), "self_review")
         ids["ind_a"], ids["ind_b"] = a["id"], b["id"]
@@ -184,8 +188,12 @@ def main():
         xv = reg.create_cross_validation([a["id"], b["id"]], "speaker",
                                          "同一说话人", "registrar")
         assert any("speaker_region_conflict" in c for c in xv["conflicts"])
-        assert xv["independent_source_count"] == 1
-        return "same speaker cross-resource linked, region conflict"
+        # S05-A.1: same speaker = one source, and with unknown creator
+        # identity it is not a *confirmed* independent source (0).
+        assert xv["source_analysis"]["pair_relationship_counts"][
+            "same_speaker"] == 1
+        assert xv["independent_source_count"] == 0
+        return "same speaker linked, unknown identity not confirmed"
     check("11_same_speaker_cross_resource_conflict", t11)
     return finish("registry_dedup_xval")
 
