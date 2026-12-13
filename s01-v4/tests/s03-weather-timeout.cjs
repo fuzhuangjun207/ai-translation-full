@@ -49,7 +49,7 @@ const abortEvidence=(failed,st)=>failed.some(f=>/ABORT|cancel/i.test(f))||st.abo
 
 async function scenarios(eng,browser,origin){
  const M={mock:true,realApi:false,env:eng+'-desktop-sw-blocked'};
- const jobs=[];const run=fn=>jobs.push(fn().catch(e=>log(eng+'-scenario-error',fn.name,'FAIL',e.stack||e,M)));
+ const jobs=[];const run=fn=>jobs.push(fn); // sequential per engine: parallel WebKit contexts starve timers (evidence first runs)
  run(async function geocodeTimeout(){
   const mode={delay:{geocode:10000}};const {ctx,pg,errs,failed,st}=await mockPage(browser,origin,mode);
   const r=await query(pg,'北京天气怎么样');await pg.waitForTimeout(700);
@@ -192,7 +192,7 @@ async function scenarios(eng,browser,origin){
    `r=${JSON.stringify(r)} reqs=${reqAtErr}->${JSON.stringify(st.reqs)} failed=${JSON.stringify(failed)} diag=${JSON.stringify(d)}`,{...M,scaled:false});
   await pg.screenshot({path:`${OUT}/${eng}-real-total.png`});await ctx.close();
  });
- await Promise.all(jobs);
+ for(const fn of jobs){try{await fn()}catch(e){log(eng+'-scenario-error',fn.name,'FAIL',e.stack||e,M)}}
 }
 (async()=>{
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));
