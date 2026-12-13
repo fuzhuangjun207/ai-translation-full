@@ -122,12 +122,14 @@ CREATE TABLE corpus_record (
   missing_fields TEXT NOT NULL DEFAULT '[]',
   created_at    TEXT NOT NULL,
   updated_at    TEXT NOT NULL,
-  -- 硬约束: A 级必须当地核验+授权齐全+有发音人或明确来源
+  -- 硬约束: A 级必须当地核验+授权齐全+明确方言点与来源
   CHECK (authenticity_grade <> 'A' OR (verification_status='locally_verified'
-         AND authorization_status='granted')),
-  -- B 级必须有来源与授权
-  CHECK (authenticity_grade <> 'B' OR (source_id IS NOT NULL
-         AND authorization_status='granted')),
+         AND (authorization_status='granted' OR withdrawn=1) AND point_id IS NOT NULL AND source_id IS NOT NULL)),
+  -- B 级必须有来源、方言点与授权
+  CHECK (authenticity_grade <> 'B' OR (source_id IS NOT NULL AND point_id IS NOT NULL
+         AND (authorization_status='granted' OR withdrawn=1))),
+  -- C 级定义为来源明确但未当地核验: 无来源不得冒充 C; 未授权由 usable_corpus 排除
+  CHECK (authenticity_grade <> 'C' OR (source_id IS NOT NULL AND point_id IS NOT NULL)),
   -- D 级永远不得标为已核验
   CHECK (authenticity_grade <> 'D' OR verification_status <> 'locally_verified')
 );
@@ -145,7 +147,13 @@ CREATE TABLE audio_file (
   quality_status TEXT NOT NULL DEFAULT 'unchecked'
                 CHECK (quality_status IN ('unchecked','pass','fail')),
   consent_id    TEXT REFERENCES consent_record(consent_id),
-  withdrawn     INTEGER NOT NULL DEFAULT 0
+  withdrawn     INTEGER NOT NULL DEFAULT 0,
+  deletion_status TEXT NOT NULL DEFAULT 'active'
+                CHECK (deletion_status IN ('active','withdrawal_pending_delete','deleted')),
+  deleted_at    TEXT,
+  deletion_verified_by TEXT,
+  CHECK (deletion_status <> 'deleted' OR (withdrawn=1 AND deleted_at IS NOT NULL)),
+  CHECK (withdrawn=0 OR deletion_status <> 'active')
 );
 
 -- 9. 当地核验记录
@@ -171,12 +179,72 @@ CREATE TABLE record_version_log (
   snapshot_json TEXT                           -- 变更前快照
 );
 
+
+-- 删除/撤回墓碑日志: 物理删除与备份清理的审计依据, 恢复备份时必须先重放墓碑
+CREATE TABLE data_deletion_log (
+  deletion_id   TEXT PRIMARY KEY,
+  entity_type   TEXT NOT NULL CHECK (entity_type IN ('corpus_record','audio_file','speaker','consent_record')),
+  entity_id     TEXT NOT NULL,
+  reason        TEXT NOT NULL CHECK (reason IN ('consent_withdrawn','retention_expired','legal_request','duplicate','other')),
+  requested_at  TEXT NOT NULL,
+  primary_deleted_at TEXT,
+  backup_purged_at TEXT,
+  verified_by   TEXT,
+  status        TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','primary_deleted','backup_purged','verified'))
+);
+
+-- ===== 数据库层硬约束触发器 (不依赖 Python 检查器) =====
+-- A 不得直接 INSERT 伪造: 必须先以 B/C 入库, 写入当地核验记录, 再经升级触发器转 A
+CREATE TRIGGER trg_corpus_no_direct_A BEFORE INSERT ON corpus_record
+WHEN NEW.authenticity_grade='A'
+BEGIN SELECT RAISE(ABORT,'A grade requires prior verification_record; insert as B/C then promote'); END;
+-- B 必须指向带授权证明的来源
+CREATE TRIGGER trg_corpus_B_proof BEFORE INSERT ON corpus_record
+WHEN NEW.authenticity_grade='B' AND NOT EXISTS (
+  SELECT 1 FROM data_source WHERE source_id=NEW.source_id
+    AND authorization_proof IS NOT NULL AND TRIM(authorization_proof)<>'')
+BEGIN SELECT RAISE(ABORT,'B grade requires data_source.authorization_proof'); END;
+-- 等级升级: 仅 B/C -> A, 且已有 correct 核验记录 + 授权 granted; D/E 永不得升级/改级
+CREATE TRIGGER trg_corpus_grade_change BEFORE UPDATE OF authenticity_grade ON corpus_record
+WHEN NEW.authenticity_grade <> OLD.authenticity_grade AND NOT (
+  OLD.authenticity_grade IN ('B','C') AND NEW.authenticity_grade='A'
+  AND NEW.verification_status='locally_verified' AND NEW.authorization_status='granted'
+  AND EXISTS (SELECT 1 FROM verification_record v WHERE v.record_id=OLD.record_id AND v.verdict='correct'))
+BEGIN SELECT RAISE(ABORT,'grade change forbidden except B/C->A with correct verification_record'); END;
+-- 撤回终局: withdrawn 与 authorization withdrawn 均不可逆, 不得经 UPDATE 回到可用集
+CREATE TRIGGER trg_corpus_withdraw_terminal BEFORE UPDATE ON corpus_record
+WHEN (OLD.withdrawn=1 AND NEW.withdrawn=0)
+  OR (OLD.authorization_status='withdrawn' AND NEW.authorization_status<>'withdrawn')
+  OR (OLD.withdrawn=1 AND NEW.authorization_status='granted')
+BEGIN SELECT RAISE(ABORT,'withdrawal is terminal'); END;
+-- 音频撤回/删除终局, 删除状态不可回退
+CREATE TRIGGER trg_audio_withdraw_terminal BEFORE UPDATE ON audio_file
+WHEN (OLD.withdrawn=1 AND NEW.withdrawn=0)
+  OR (OLD.deletion_status='deleted' AND NEW.deletion_status<>'deleted')
+  OR (OLD.deletion_status='withdrawal_pending_delete' AND NEW.deletion_status='active')
+BEGIN SELECT RAISE(ABORT,'audio withdrawal/deletion is terminal'); END;
+-- 同意撤回不可逆
+CREATE TRIGGER trg_consent_withdraw_terminal BEFORE UPDATE ON consent_record
+WHEN OLD.withdrawn_at IS NOT NULL AND NEW.withdrawn_at IS NULL
+BEGIN SELECT RAISE(ABORT,'consent withdrawal is terminal'); END;
+
 -- 可用集视图: 撤回/授权撤回/未授权(A/B/C)一律退出; D/E 永不进已验证结果
 CREATE VIEW usable_corpus AS
-SELECT * FROM corpus_record
-WHERE withdrawn = 0
-  AND authorization_status = 'granted'
-  AND authenticity_grade IN ('A','B','C');
+SELECT c.* FROM corpus_record c
+WHERE c.withdrawn = 0
+  AND c.authorization_status = 'granted'
+  AND c.authenticity_grade IN ('A','B','C')
+  -- 发音人同意已撤回时, 即使语料行授权字段未同步, 也不得进入可用集
+  AND NOT EXISTS (SELECT 1 FROM consent_record k
+                  WHERE k.speaker_id=c.speaker_id AND k.withdrawn_at IS NOT NULL);
+
+CREATE VIEW usable_audio AS
+SELECT a.* FROM audio_file a
+JOIN usable_corpus c ON c.record_id=a.record_id
+WHERE a.withdrawn=0 AND a.deletion_status='active' AND a.quality_status='pass'
+  AND NOT EXISTS (SELECT 1 FROM consent_record k
+                  WHERE k.consent_id=a.consent_id AND k.withdrawn_at IS NOT NULL);
 
 CREATE VIEW verified_corpus AS
 SELECT * FROM usable_corpus
@@ -198,6 +266,20 @@ SELECT p.point_id, p.point_name, p.survey_status,
   (SELECT COUNT(*) FROM corpus_record c WHERE c.point_id=p.point_id
      AND c.withdrawn=0 AND c.authenticity_grade='A'
      AND c.verification_status='locally_verified') AS verified_records,
-  (SELECT COUNT(*) FROM audio_file a JOIN corpus_record c ON a.record_id=c.record_id
-     WHERE c.point_id=p.point_id AND a.withdrawn=0 AND a.quality_status='pass') AS audio_records
+  (SELECT COUNT(*) FROM usable_audio a JOIN corpus_record c ON a.record_id=c.record_id
+     WHERE c.point_id=p.point_id) AS audio_records
 FROM dialect_point p;
+
+-- 真实覆盖率汇总: 按 DISTINCT 方言点统计, 同点多条语料只算 1 个点
+CREATE VIEW coverage_summary AS
+SELECT
+  (SELECT COUNT(*) FROM dialect_point) AS total_points,
+  (SELECT COUNT(DISTINCT c.point_id) FROM usable_corpus c
+     WHERE c.authenticity_grade IN ('A','B') AND c.point_id IS NOT NULL) AS real_corpus_points_AB,
+  (SELECT COUNT(DISTINCT c.point_id) FROM verified_corpus c
+     WHERE c.point_id IS NOT NULL) AS locally_verified_points_A,
+  (SELECT COUNT(DISTINCT c.point_id) FROM usable_audio a
+     JOIN corpus_record c ON c.record_id=a.record_id
+     WHERE c.point_id IS NOT NULL) AS audio_points,
+  (SELECT COUNT(DISTINCT c.point_id) FROM usable_corpus c
+     WHERE c.authenticity_grade='C' AND c.point_id IS NOT NULL) AS unverified_authorized_points_C;

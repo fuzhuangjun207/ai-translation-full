@@ -23,7 +23,7 @@ db.executemany("INSERT INTO dialect_point(point_id,admin_code,point_name,granula
 expect("同县多方言点并存", db.execute(
     "SELECT COUNT(*) FROM dialect_point WHERE admin_code='361123'").fetchone()[0] == 2)
 
-db.execute("INSERT INTO data_source(source_id,name,source_type,commercial_use,redistribution) VALUES('S-TEST','合成测试来源','field_collection','unknown','unknown')")
+db.execute("INSERT INTO data_source(source_id,name,source_type,commercial_use,redistribution,authorization_proof) VALUES('S-TEST','合成测试来源','field_collection','unknown','unknown','synthetic-proof-ref')")
 db.execute("INSERT INTO speaker(speaker_id,point_id,age_band) VALUES('SP-TEST','P-TEST-1','45-59')")
 db.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_text,scope_audio,document_ref) VALUES('C-TEST','SP-TEST','2026-12-14',1,1,'test-only')")
 
@@ -33,7 +33,9 @@ def rec(rid, grade, verif, auth, m="测试词", d="合成表达", point="P-TEST-
       created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
       (rid,"word",point,m,d,"SP-TEST","S-TEST",grade,auth,verif,"2026-12-14","2026-12-14"))
 
-rec("R-A","A","locally_verified","granted")
+rec("R-A","C","unverified","granted")
+db.execute("INSERT INTO verification_record VALUES('V-A','R-A','local_user','VERIFIER-TEST','correct','synthetic','2026-12-14')")
+db.execute("UPDATE corpus_record SET authenticity_grade='A',verification_status='locally_verified' WHERE record_id='R-A'")
 rec("R-B","B","unverified","granted", m="测试词二", d="合成表达二")
 rec("R-D","D","unverified","pending", m="测试词三", d="AI草稿表达")
 rec("R-E","E","unverified","not_applicable_legacy", m="旧词", d="旧表达")
@@ -53,6 +55,8 @@ db.execute("UPDATE corpus_record SET withdrawn=1 WHERE record_id='R-B'")
 expect("撤回后退出可用集", "R-B" not in {r[0] for r in db.execute("SELECT record_id FROM usable_corpus")})
 cov = db.execute("SELECT real_records,verified_records FROM point_coverage WHERE point_id='P-TEST-1'").fetchone()
 expect("覆盖分子只认A/B授权且撤回不计", cov == (1, 1))
+summ = db.execute("SELECT total_points,real_corpus_points_AB,locally_verified_points_A FROM coverage_summary").fetchone()
+expect("覆盖汇总按DISTINCT方言点", summ == (2, 1, 1))
 
 # 质量检查器: 合成问题集
 fixture = [
