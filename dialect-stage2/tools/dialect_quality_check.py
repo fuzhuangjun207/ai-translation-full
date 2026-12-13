@@ -188,6 +188,25 @@ def check_db(path):
         issues["audit_unattributed"] = unattributed
     pending_reviews = one("SELECT COUNT(*) FROM authorization_review_queue "
                           "WHERE status IN ('pending','in_review')")
+    binding = rows("""
+        SELECT record_id, 'speaker_without_consent_id' AS problem FROM corpus_record
+         WHERE speaker_id IS NOT NULL AND consent_id IS NULL
+        UNION ALL SELECT record_id, 'granted_or_B_without_source_authorization_id' FROM corpus_record
+         WHERE (authenticity_grade='B' OR authorization_status='granted')
+           AND source_authorization_id IS NULL
+        UNION ALL SELECT c.record_id, 'consent_speaker_mismatch' FROM corpus_record c
+         JOIN consent_record k ON k.consent_id=c.consent_id WHERE k.speaker_id<>c.speaker_id
+        UNION ALL SELECT c.record_id, 'auth_source_mismatch' FROM corpus_record c
+         JOIN source_authorization sa ON sa.auth_id=c.source_authorization_id
+         WHERE sa.source_id<>c.source_id""")
+    if binding:
+        issues["exact_binding_violations"] = binding
+    pending_rights = {
+        "data_source": one("SELECT COUNT(*) FROM data_source WHERE pending_text+pending_audio+"
+                           "pending_commercial+pending_ai_training+pending_redistribution>0"),
+        "source_authorization": one("SELECT COUNT(*) FROM source_authorization WHERE pending_text+"
+                                    "pending_audio+pending_commercial+pending_ai_training+"
+                                    "pending_redistribution>0")}
     # 用途集成员若已因撤回/撤销退出可用集, 必须清理(成员表本身不自动删)
     stale = rows("""
         SELECT membership_id, purpose, record_id, audio_id FROM dataset_membership m
@@ -200,7 +219,7 @@ def check_db(path):
         issues["stale_dataset_membership"] = stale
     db.close()
     return {"mode": "db", "coverage_summary_points": summary, "counts_records_vs_points": counts,
-            "pending_authorization_reviews": pending_reviews,
+            "pending_authorization_reviews": pending_reviews, "pending_rights_entities": pending_rights,
             "issues": issues, "issue_counts": {k: (len(v) if isinstance(v, list) else v)
                                                for k, v in issues.items()}}
 

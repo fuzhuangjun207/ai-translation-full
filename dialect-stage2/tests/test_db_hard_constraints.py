@@ -37,9 +37,9 @@ db.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_tex
 db.commit()
 def rec(rid, grade, verif, auth, point="P1", speaker="SP1", source="S1", m=None):
     db.execute("""INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,
-      speaker_id,consent_id,source_id,authenticity_grade,authorization_status,verification_status,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-      (rid,"word",point,m or rid,"合成表达-"+rid,speaker,("K1" if speaker=="SP1" else "K2" if speaker=="SP2" else None),source,grade,auth,verif,"2026-12-14","2026-12-14"))
+      corpus_origin,speaker_id,consent_id,source_id,source_authorization_id,authenticity_grade,authorization_status,verification_status,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+      (rid,"word",point,m or rid,"合成表达-"+rid,("speaker_field" if speaker else "public_dataset"),speaker,("K1" if speaker=="SP1" else "K2" if speaker=="SP2" else None),source,("AUTH-S1" if source=="S1" else None),grade,auth,verif,"2026-12-14","2026-12-14"))
 
 # A-E 插入/授权/核验
 rejected("A直接插入伪造被拒", lambda: rec("BAD-A-DIRECT","A","locally_verified","granted"))

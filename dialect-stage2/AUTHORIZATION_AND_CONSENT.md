@@ -71,3 +71,18 @@
   `backup_restore_log` 后才可开放。已墓碑 ID 重新插入被拒，防复活。
 - 局限：拥有数据库文件写权限者可绕过触发器。生产须最小权限、审计
   外送/WORM、备份加密与双人审批，本 schema 不宣称防特权篡改。
+
+## 第二轮补充: 精确绑定与权利变更失效 (v3)
+
+- 有发音人语料必须绑定自己的 consent_id, granted/B 语料必须绑定
+  自己的 source_authorization_id; 空绑定不得借用同一发音人/同一来源
+  的其他同意/授权记录 (视图与触发器均只认精确 ID)。C 级候选可暂无
+  授权记录, 但永不进可用集, 置 granted/升级前必须补绑。
+- 来源 license/proof/rights_status/有效期/撤销变更 -> 五用途全部
+  pending 退出; commercial_use/redistribution/scope_* 变更 -> 只退
+  出对应用途。复审批准逐用途清除 pending 后才恢复, 且恢复后仍须
+  满足该用途的实际授权范围 (批准不等于授权)。
+- speaker 墓碑: 视图层立即排除全部关联语料/音频;
+  tombstone_violations 检出未传播关联; 备份重放传播到全部
+  consent/corpus/audio 并逐实体建墓碑; 已墓碑发音人不得以同 ID、
+  新同意、新语料或换绑方式复活。

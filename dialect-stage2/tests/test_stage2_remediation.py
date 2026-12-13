@@ -103,12 +103,17 @@ rejected("同意范围全空登记被拒", lambda: db.execute(
     "VALUES('K-EMPTY','SP-EMPTY',?,'synthetic-doc')", (NOW,)))
 
 def rec(rid, grade, auth_status, point="P1", speaker=None, consent=None, source_id="S-FULL",
-        auth_id=None, verif="unverified"):
+        auth_id="auto", verif="unverified"):
+    if auth_id == "auto":  # 精确绑定: 默认绑该来源自己的授权记录(无授权记录的来源为 None, 仅候选)
+        row = db.execute("SELECT auth_id FROM source_authorization WHERE source_id=? "
+                         "ORDER BY auth_id LIMIT 1", (source_id,)).fetchone()
+        auth_id = row[0] if row else None
     db.execute("INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,"
-               "speaker_id,consent_id,source_id,source_authorization_id,authenticity_grade,"
+               "corpus_origin,speaker_id,consent_id,source_id,source_authorization_id,authenticity_grade,"
                "authorization_status,verification_status,created_at,updated_at) "
-               "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-               (rid, "word", point, "合成词-" + rid, "合成表达-" + rid, speaker, consent,
+               "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+               (rid, "word", point, "合成词-" + rid, "合成表达-" + rid,
+                "speaker_field" if speaker else "public_dataset", speaker, consent,
                 source_id, auth_id, grade, auth_status, verif, NOW, NOW))
 
 def audio(aid, rid, sp, quality="pass"):
@@ -203,10 +208,9 @@ for rid, sp, view, purpose in (
     rejected(f"同意无{purpose}范围入用途集被拒",
              lambda rid=rid, purpose=purpose: member("M-BAD-" + rid, purpose, rid=rid))
 
-rec("R-NOCONSENT", "C", "pending", speaker="SP-NOCONSENT"); db.commit()
+rejected("有发音人无consent_id入库被拒(精确绑定)", lambda: rec(
+    "R-NOCONSENT", "C", "pending", speaker="SP-NOCONSENT"))
 check_("同意不存在不进文字可用集", "R-NOCONSENT" not in ids("usable_text_corpus"))
-rejected("同意不存在手动granted被拒", lambda: db.execute(
-    "UPDATE corpus_record SET authorization_status='granted',version=version+1 WHERE record_id='R-NOCONSENT'"))
 rejected("同意不存在登记音频被拒(FK/触发器)", lambda: db.execute(
     "INSERT INTO audio_file(audio_id,record_id,speaker_id,file_ref,sha256,quality_status,consent_id) "
     "VALUES('AU-NOCONSENT','R-NOCONSENT','SP-NOCONSENT','synthetic://x',?,'pass','K-NONEXIST')", ("0" * 64,)))
@@ -284,15 +288,18 @@ actor("rights-admin-2", "commercial scope confirmed by new proof synthetic")
 db.execute("UPDATE data_source SET commercial_use='allowed' WHERE source_id='S-CHANGE'")
 db.execute("UPDATE source_authorization SET scope_commercial='allowed' WHERE auth_id='AUTH-CHANGE'")
 db.commit()
-check_("授权范围变更后复审通过前不生效(fail-closed退出可用集)",
-       "R-CHANGE" not in ids("usable_text_corpus")
-       and db.execute("SELECT review_status FROM source_authorization WHERE auth_id='AUTH-CHANGE'").fetchone()[0] == "pending_review")
+check_("商业范围变更后复审前商业不生效, 文字用途不受无关变更影响(分用途失效)",
+       "R-CHANGE" in ids("usable_text_corpus")
+       and "R-CHANGE" not in ids("usable_commercial_corpus")
+       and db.execute("SELECT pending_commercial FROM source_authorization WHERE auth_id='AUTH-CHANGE'").fetchone()[0] == 1
+       and db.execute("SELECT pending_commercial FROM data_source WHERE source_id='S-CHANGE'").fetchone()[0] == 1)
 check_("授权变更前后值入审计", db.execute(
     "SELECT COUNT(*) FROM audit_log WHERE entity_type='source_authorization' AND entity_id='AUTH-CHANGE' "
     "AND before_json LIKE '%\"scope_commercial\":\"unknown\"%' "
     "AND after_json LIKE '%\"scope_commercial\":\"allowed\"%'").fetchone()[0] == 1)
 actor("reviewer-1", "re-review approved synthetic")
-db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id='AUTH-CHANGE'"); db.commit()
+db.execute("UPDATE source_authorization SET pending_commercial=0 WHERE auth_id='AUTH-CHANGE'")
+db.execute("UPDATE data_source SET pending_commercial=0 WHERE source_id='S-CHANGE'"); db.commit()
 check_("复审通过后新商业范围生效",
        "R-CHANGE" in ids("usable_commercial_corpus")
        and db.execute("SELECT COUNT(*) FROM authorization_review_queue WHERE auth_id='AUTH-CHANGE' "
@@ -380,9 +387,9 @@ bdb.execute("INSERT INTO source_authorization(auth_id,source_id,license_name,pro
 bdb.execute("INSERT INTO speaker(speaker_id,point_id) VALUES('SP1','P1')")
 bdb.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_text,scope_audio,scope_commercial,"
             "scope_ai_training,scope_redistribution,document_ref) VALUES('K1','SP1',?,1,1,1,1,1,'doc')", (NOW,))
-bdb.execute("INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,speaker_id,"
-            "consent_id,source_id,authenticity_grade,authorization_status,created_at,updated_at) "
-            "VALUES('RB1','word','P1','合成','合成表达','SP1','K1','S1','B','granted',?,?)", (NOW, NOW))
+bdb.execute("INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,corpus_origin,speaker_id,"
+            "consent_id,source_id,source_authorization_id,authenticity_grade,authorization_status,created_at,updated_at) "
+            "VALUES('RB1','word','P1','合成','合成表达','speaker_field','SP1','K1','S1','AUTH1','B','granted',?,?)", (NOW, NOW))
 bdb.execute("INSERT INTO audio_file(audio_id,record_id,speaker_id,file_ref,sha256,quality_status,consent_id) "
             "VALUES('AUB1','RB1','SP1','synthetic://b',?,'pass','K1')", ("0" * 64,))
 bdb.commit()

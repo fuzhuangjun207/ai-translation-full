@@ -85,13 +85,33 @@ def replay_tombstones(db_path, tombstones, actor, basis="backup restore tombston
             cur = db.execute(
                 "UPDATE source_authorization SET status='revoked', revoked_at=COALESCE(revoked_at,?) "
                 "WHERE auth_id=? AND status<>'revoked'", (req, ei))
-        else:  # speaker 等无直接状态列: 墓碑入册即阻断同 ID 复活, 关联同意须另有墓碑
+        elif et == "speaker":
+            # 发音人墓碑完整传播: 全部同意撤回 + 全部语料/音频退出 + 逐实体墓碑
+            for (cid,) in db.execute("SELECT consent_id FROM consent_record WHERE speaker_id=?", (ei,)):
+                if not db.execute("SELECT 1 FROM data_deletion_log WHERE entity_type='consent_record' AND entity_id=?", (cid,)).fetchone():
+                    db.execute("INSERT INTO data_deletion_log(deletion_id,entity_type,entity_id,reason,requested_at,status) VALUES(?,?,?,?,?,'pending')",
+                               ("DEL-" + uuid.uuid4().hex[:16], "consent_record", cid, t.get("reason") or "other", req))
+            for (rid,) in db.execute("SELECT record_id FROM corpus_record WHERE speaker_id=?", (ei,)):
+                if not db.execute("SELECT 1 FROM data_deletion_log WHERE entity_type='corpus_record' AND entity_id=?", (rid,)).fetchone():
+                    db.execute("INSERT INTO data_deletion_log(deletion_id,entity_type,entity_id,reason,requested_at,status) VALUES(?,?,?,?,?,'pending')",
+                               ("DEL-" + uuid.uuid4().hex[:16], "corpus_record", rid, t.get("reason") or "other", req))
+            for (aid,) in db.execute("SELECT audio_id FROM audio_file WHERE speaker_id=?", (ei,)):
+                if not db.execute("SELECT 1 FROM data_deletion_log WHERE entity_type='audio_file' AND entity_id=?", (aid,)).fetchone():
+                    db.execute("INSERT INTO data_deletion_log(deletion_id,entity_type,entity_id,reason,requested_at,status) VALUES(?,?,?,?,?,'pending')",
+                               ("DEL-" + uuid.uuid4().hex[:16], "audio_file", aid, t.get("reason") or "other", req))
+            n = 0
+            n += db.execute("UPDATE consent_record SET withdrawn_at=COALESCE(withdrawn_at,?) WHERE speaker_id=?", (req, ei)).rowcount
+            n += db.execute("UPDATE corpus_record SET withdrawn=1, authorization_status='withdrawn', version=version+1 WHERE speaker_id=? AND withdrawn=0", (ei,)).rowcount
+            n += db.execute("UPDATE audio_file SET withdrawn=1, deletion_status='withdrawal_pending_delete' WHERE speaker_id=? AND deletion_status='active'", (ei,)).rowcount
+            class C: rowcount = n
+            cur = C()
+        else:
             cur = db.execute("SELECT 0")
         applied += max(cur.rowcount, 0)
-    # 同意撤回传播: 关联语料/音频一并退出(视图本已排除, 这里落状态+墓碑)
+    # 同意撤回传播: 只传播到绑定该 consent_id 的语料/音频(精确绑定, 不借用同发音人其他同意)
     db.execute(
         "UPDATE corpus_record SET withdrawn=1, authorization_status='withdrawn', version=version+1 "
-        "WHERE withdrawn=0 AND speaker_id IN (SELECT speaker_id FROM consent_record "
+        "WHERE withdrawn=0 AND consent_id IN (SELECT consent_id FROM consent_record "
         "WHERE withdrawn_at IS NOT NULL)")
     db.execute(
         "UPDATE audio_file SET withdrawn=1, deletion_status='withdrawal_pending_delete' "
@@ -100,9 +120,18 @@ def replay_tombstones(db_path, tombstones, actor, basis="backup restore tombston
     violations = db.execute("SELECT COUNT(*) FROM tombstone_violations").fetchone()[0]
     usable_left = db.execute(
         "SELECT (SELECT COUNT(*) FROM usable_text_corpus c JOIN data_deletion_log t "
-        "        ON t.entity_type='corpus_record' AND t.entity_id=c.record_id) + "
+        "        ON (t.entity_type='corpus_record' AND t.entity_id=c.record_id) "
+        "        OR (t.entity_type='speaker' AND t.entity_id=c.speaker_id) "
+        "        OR (t.entity_type='consent_record' AND t.entity_id=c.consent_id)) + "
+        "       (SELECT COUNT(*) FROM usable_commercial_corpus c JOIN data_deletion_log t "
+        "        ON t.entity_type='speaker' AND t.entity_id=c.speaker_id) + "
+        "       (SELECT COUNT(*) FROM usable_training_corpus c JOIN data_deletion_log t "
+        "        ON t.entity_type='speaker' AND t.entity_id=c.speaker_id) + "
+        "       (SELECT COUNT(*) FROM usable_export_corpus c JOIN data_deletion_log t "
+        "        ON t.entity_type='speaker' AND t.entity_id=c.speaker_id) + "
         "       (SELECT COUNT(*) FROM usable_audio a JOIN data_deletion_log t "
-        "        ON t.entity_type='audio_file' AND t.entity_id=a.audio_id)").fetchone()[0]
+        "        ON (t.entity_type='audio_file' AND t.entity_id=a.audio_id) "
+        "        OR (t.entity_type='speaker' AND t.entity_id=a.speaker_id))").fetchone()[0]
     db.execute(
         "INSERT INTO backup_restore_log(restore_id,backup_ref,tombstones_replayed,"
         "violations_after_replay,performed_by,basis) VALUES(?,?,?,?,?,?)",

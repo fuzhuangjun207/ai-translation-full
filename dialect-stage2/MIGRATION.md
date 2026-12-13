@@ -65,3 +65,20 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   候选冒充真实覆盖。
 - 审计时间 UTC；`actor='unattributed'` 的审计行须在质量检查中清零
   （授权类变更无操作者已被触发器拒绝）。
+
+## Schema v2 -> v3 (第二轮补充整改, dialect-stage2-fix2)
+
+- 新增列: `data_source.pending_*` / `source_authorization.pending_*`
+  (五用途复审待定标记, 默认 0)、`corpus_record.corpus_origin`
+  (默认 public_dataset; 有发音人须 speaker_field, 无发音人须
+  public_dataset/legacy/ai_draft 显式类型)、
+  `authorization_review_queue.affected_scopes`。
+- 存量库迁移: 先备份并导出墓碑; 加列后逐条回填 corpus_origin
+  (speaker_id 非空 -> speaker_field); 检查精确绑定违规
+  (speaker 无 consent_id、granted/B 无 source_authorization_id、
+  consent/auth 与 speaker/source 不匹配) —— 违规行不得靠借用同主体
+  其他记录修复, 须补绑真实对应记录或撤回; 再重建视图/触发器
+  (以 v3 schema.sql 为准), 重放墓碑, 跑质量检查器与四套测试。
+- 权利变更语义: 来源/授权实质权利字段变更按受影响用途置 pending,
+  对应用途立即退出可用集; 复审批准是单独一步清除 pending
+  (须操作者+依据), 拒绝则不清除。商业字段变更不撤销文字等无关用途。

@@ -31,9 +31,9 @@ db.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_tex
 
 def rec(rid, grade, verif, auth, m="测试词", d="合成表达", point="P-TEST-1"):
     db.execute("""INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,
-      speaker_id,consent_id,source_id,authenticity_grade,authorization_status,verification_status,
-      created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-      (rid,"word",point,m,d,"SP-TEST","C-TEST","S-TEST",grade,auth,verif,"2026-12-14","2026-12-14"))
+      corpus_origin,speaker_id,consent_id,source_id,source_authorization_id,authenticity_grade,authorization_status,verification_status,
+      created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+      (rid,"word",point,m,d,"speaker_field","SP-TEST","C-TEST","S-TEST","AUTH-TEST",grade,auth,verif,"2026-12-14","2026-12-14"))
 
 rec("R-A","C","unverified","granted")
 db.execute("INSERT INTO verification_record VALUES('V-A','R-A','local_user','VERIFIER-TEST','correct','synthetic','2026-12-14')")

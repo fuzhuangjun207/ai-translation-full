@@ -1,4 +1,4 @@
--- 全国方言数据库 Schema v2 (SQLite; S04 第二阶段整改)
+-- 全国方言数据库 Schema v3 (SQLite; S04 第二阶段第二轮补充整改)
 -- 原则(数据库层强制, 不依赖应用/检查器自觉):
 --  * 来源"已知" != 权利"已确认": 无有效 source_authorization 记录(许可+证明+范围+
 --    有效期+复审通过)一律不进任何可用集; authorization_proof 非空本身不构成授权。
@@ -22,7 +22,7 @@ CREATE TABLE schema_version (
   applied_at TEXT NOT NULL DEFAULT (datetime('now')),
   note TEXT
 );
-INSERT INTO schema_version(version, note) VALUES (2, 'S04 stage2 remediation: source authorization + 5-scope consent + audit');
+INSERT INTO schema_version(version, note) VALUES (3, 'S04 stage2 fix2: per-purpose rights-change invalidation + exact consent/auth binding + speaker tombstone propagation');
 
 CREATE TABLE session_context (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -91,6 +91,11 @@ CREATE TABLE data_source (
     CHECK (rights_status IN ('unknown','confirmed','forbidden','needs_application','revoked','expired')),
   revoked_at TEXT,
   expires_at TEXT,
+  pending_text INTEGER NOT NULL DEFAULT 0 CHECK (pending_text IN (0,1)),
+  pending_audio INTEGER NOT NULL DEFAULT 0 CHECK (pending_audio IN (0,1)),
+  pending_commercial INTEGER NOT NULL DEFAULT 0 CHECK (pending_commercial IN (0,1)),
+  pending_ai_training INTEGER NOT NULL DEFAULT 0 CHECK (pending_ai_training IN (0,1)),
+  pending_redistribution INTEGER NOT NULL DEFAULT 0 CHECK (pending_redistribution IN (0,1)),
   obtained_at TEXT,
   notes TEXT,
   CHECK (revoked_at IS NULL OR rights_status = 'revoked')
@@ -121,6 +126,11 @@ CREATE TABLE source_authorization (
   granted_by TEXT,
   basis TEXT,
   supersedes_auth_id TEXT REFERENCES source_authorization(auth_id),
+  pending_text INTEGER NOT NULL DEFAULT 0 CHECK (pending_text IN (0,1)),
+  pending_audio INTEGER NOT NULL DEFAULT 0 CHECK (pending_audio IN (0,1)),
+  pending_commercial INTEGER NOT NULL DEFAULT 0 CHECK (pending_commercial IN (0,1)),
+  pending_ai_training INTEGER NOT NULL DEFAULT 0 CHECK (pending_ai_training IN (0,1)),
+  pending_redistribution INTEGER NOT NULL DEFAULT 0 CHECK (pending_redistribution IN (0,1)),
   revoked_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to >= valid_from),
@@ -174,6 +184,8 @@ CREATE TABLE corpus_record (
   context TEXT,
   ipa TEXT,
   tone TEXT,
+  corpus_origin TEXT NOT NULL DEFAULT 'public_dataset'
+    CHECK (corpus_origin IN ('speaker_field','public_dataset','legacy','ai_draft')),
   speaker_id TEXT REFERENCES speaker(speaker_id),
   consent_id TEXT REFERENCES consent_record(consent_id),
   collected_at TEXT,
@@ -199,7 +211,11 @@ CREATE TABLE corpus_record (
   CHECK (authenticity_grade <> 'C' OR (source_id IS NOT NULL AND point_id IS NOT NULL)),
   CHECK (authenticity_grade <> 'D' OR verification_status <> 'locally_verified'),
   CHECK (authenticity_grade NOT IN ('D','E') OR authorization_status <> 'granted'),
-  CHECK (withdrawn = 0 OR authorization_status <> 'granted')
+  CHECK (withdrawn = 0 OR authorization_status <> 'granted'),
+  CHECK (speaker_id IS NULL OR corpus_origin = 'speaker_field'),
+  CHECK (speaker_id IS NOT NULL OR corpus_origin IN ('public_dataset','legacy','ai_draft')),
+  CHECK (consent_id IS NULL OR speaker_id IS NOT NULL),
+  CHECK (source_authorization_id IS NULL OR source_id IS NOT NULL)
 );
 CREATE INDEX idx_corpus_point ON corpus_record(point_id, authenticity_grade);
 CREATE INDEX idx_corpus_mandarin ON corpus_record(mandarin_text);
@@ -268,6 +284,7 @@ CREATE TABLE authorization_review_queue (
   source_id TEXT NOT NULL,
   auth_id TEXT,
   reason TEXT NOT NULL,
+  affected_scopes TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','in_review','resolved','rejected')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -328,11 +345,17 @@ WHERE c.withdrawn = 0
   AND c.authenticity_grade IN ('A','B','C')
   AND ds.license IS NOT NULL AND TRIM(ds.license) <> ''
   AND ds.rights_status = 'confirmed'
-  AND ds.revoked_at IS NULL
+  AND ds.revoked_at IS NULL AND ds.pending_text = 0
   AND (ds.expires_at IS NULL OR ds.expires_at >= date('now'))
+  AND NOT EXISTS (SELECT 1 FROM data_deletion_log t WHERE
+      (t.entity_type='corpus_record' AND t.entity_id=c.record_id)
+      OR (t.entity_type='speaker' AND t.entity_id=c.speaker_id)
+      OR (t.entity_type='consent_record' AND t.entity_id=c.consent_id)
+      OR (t.entity_type='data_source' AND t.entity_id=c.source_id)
+      OR (t.entity_type='source_authorization' AND t.entity_id=c.source_authorization_id))
   AND EXISTS (SELECT 1 FROM source_authorization sa
-              WHERE sa.source_id = c.source_id
-                AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+              WHERE sa.source_id = c.source_id AND sa.pending_text = 0
+                AND sa.auth_id = c.source_authorization_id
                 AND sa.status = 'granted' AND sa.review_status = 'approved'
                 AND sa.revoked_at IS NULL
                 AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
@@ -340,7 +363,7 @@ WHERE c.withdrawn = 0
                 AND sa.scope_text = 'allowed')
   AND (c.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
               WHERE k.speaker_id = c.speaker_id
-                AND (c.consent_id IS NULL OR k.consent_id = c.consent_id)
+                AND k.consent_id = c.consent_id
                 AND k.withdrawn_at IS NULL
                 AND (k.expires_at IS NULL OR k.expires_at >= date('now'))
                 AND k.scope_text = 1));
@@ -349,50 +372,51 @@ CREATE VIEW usable_corpus AS SELECT * FROM usable_text_corpus;
 
 CREATE VIEW usable_commercial_corpus AS
 SELECT c.* FROM usable_text_corpus c
-JOIN data_source ds ON ds.source_id = c.source_id AND ds.commercial_use = 'allowed'
+JOIN data_source ds ON ds.source_id = c.source_id AND ds.commercial_use = 'allowed' AND ds.pending_commercial = 0
 WHERE EXISTS (SELECT 1 FROM source_authorization sa
               WHERE sa.source_id = c.source_id
-                AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+                AND sa.auth_id = c.source_authorization_id
                 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
                 AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
                 AND (sa.valid_to IS NULL OR sa.valid_to >= date('now'))
-                AND sa.scope_commercial = 'allowed')
+                AND sa.scope_commercial = 'allowed' AND sa.pending_commercial = 0)
   AND (c.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
               WHERE k.speaker_id = c.speaker_id
-                AND (c.consent_id IS NULL OR k.consent_id = c.consent_id)
+                AND k.consent_id = c.consent_id
                 AND k.withdrawn_at IS NULL
                 AND (k.expires_at IS NULL OR k.expires_at >= date('now'))
                 AND k.scope_commercial = 1));
 
 CREATE VIEW usable_training_corpus AS
 SELECT c.* FROM usable_text_corpus c
+JOIN data_source ds ON ds.source_id = c.source_id AND ds.pending_ai_training = 0
 WHERE EXISTS (SELECT 1 FROM source_authorization sa
               WHERE sa.source_id = c.source_id
-                AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+                AND sa.auth_id = c.source_authorization_id
                 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
                 AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
                 AND (sa.valid_to IS NULL OR sa.valid_to >= date('now'))
-                AND sa.scope_ai_training = 'allowed')
+                AND sa.scope_ai_training = 'allowed' AND sa.pending_ai_training = 0)
   AND (c.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
               WHERE k.speaker_id = c.speaker_id
-                AND (c.consent_id IS NULL OR k.consent_id = c.consent_id)
+                AND k.consent_id = c.consent_id
                 AND k.withdrawn_at IS NULL
                 AND (k.expires_at IS NULL OR k.expires_at >= date('now'))
                 AND k.scope_ai_training = 1));
 
 CREATE VIEW usable_export_corpus AS
 SELECT c.* FROM usable_text_corpus c
-JOIN data_source ds ON ds.source_id = c.source_id AND ds.redistribution = 'allowed'
+JOIN data_source ds ON ds.source_id = c.source_id AND ds.redistribution = 'allowed' AND ds.pending_redistribution = 0
 WHERE EXISTS (SELECT 1 FROM source_authorization sa
               WHERE sa.source_id = c.source_id
-                AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+                AND sa.auth_id = c.source_authorization_id
                 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
                 AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
                 AND (sa.valid_to IS NULL OR sa.valid_to >= date('now'))
-                AND sa.scope_redistribution = 'allowed')
+                AND sa.scope_redistribution = 'allowed' AND sa.pending_redistribution = 0)
   AND (c.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
               WHERE k.speaker_id = c.speaker_id
-                AND (c.consent_id IS NULL OR k.consent_id = c.consent_id)
+                AND k.consent_id = c.consent_id
                 AND k.withdrawn_at IS NULL
                 AND (k.expires_at IS NULL OR k.expires_at >= date('now'))
                 AND k.scope_redistribution = 1));
@@ -407,15 +431,22 @@ WHERE a.withdrawn = 0 AND a.deletion_status = 'active' AND a.quality_status = 'p
   AND k.speaker_id = a.speaker_id AND k.scope_audio = 1 AND k.withdrawn_at IS NULL
   AND (k.expires_at IS NULL OR k.expires_at >= date('now'))
   AND ds.license IS NOT NULL AND TRIM(ds.license) <> ''
-  AND ds.rights_status = 'confirmed' AND ds.revoked_at IS NULL
+  AND ds.rights_status = 'confirmed' AND ds.revoked_at IS NULL AND ds.pending_audio = 0
   AND (ds.expires_at IS NULL OR ds.expires_at >= date('now'))
+  AND NOT EXISTS (SELECT 1 FROM data_deletion_log t WHERE
+      (t.entity_type='audio_file' AND t.entity_id=a.audio_id)
+      OR (t.entity_type='corpus_record' AND t.entity_id=c.record_id)
+      OR (t.entity_type='speaker' AND t.entity_id=a.speaker_id)
+      OR (t.entity_type='consent_record' AND t.entity_id=a.consent_id)
+      OR (t.entity_type='data_source' AND t.entity_id=c.source_id)
+      OR (t.entity_type='source_authorization' AND t.entity_id=c.source_authorization_id))
   AND EXISTS (SELECT 1 FROM source_authorization sa
               WHERE sa.source_id = c.source_id
-                AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+                AND sa.auth_id = c.source_authorization_id
                 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
                 AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
                 AND (sa.valid_to IS NULL OR sa.valid_to >= date('now'))
-                AND sa.scope_audio = 'allowed');
+                AND sa.scope_audio = 'allowed' AND sa.pending_audio = 0);
 
 CREATE VIEW verified_corpus AS
 SELECT * FROM usable_text_corpus
@@ -432,12 +463,12 @@ SELECT c.record_id, c.authenticity_grade,
   CASE WHEN c.source_id IS NOT NULL THEN 1 ELSE 0 END AS source_known,
   CASE WHEN EXISTS (SELECT 1 FROM source_authorization sa
                     WHERE sa.source_id = c.source_id
-                      AND (c.source_authorization_id IS NULL OR sa.auth_id = c.source_authorization_id)
+                      AND sa.auth_id = c.source_authorization_id
                       AND sa.status='granted' AND sa.review_status='approved'
                       AND sa.revoked_at IS NULL
                       AND (sa.valid_from IS NULL OR sa.valid_from <= date('now'))
                       AND (sa.valid_to IS NULL OR sa.valid_to >= date('now'))
-                      AND sa.scope_text='allowed')
+                      AND sa.scope_text='allowed' AND sa.pending_text=0)
        THEN 1 ELSE 0 END AS rights_confirmed_text,
   CASE WHEN c.record_id IN (SELECT record_id FROM usable_text_corpus) THEN 1 ELSE 0 END AS in_usable_text
 FROM corpus_record c;
@@ -494,7 +525,18 @@ SELECT 'consent_record', k.consent_id FROM consent_record k
 UNION ALL
 SELECT 'data_source', ds.source_id FROM data_source ds
   JOIN data_deletion_log t ON t.entity_type='data_source' AND t.entity_id=ds.source_id
-  WHERE ds.revoked_at IS NULL;
+  WHERE ds.revoked_at IS NULL
+UNION ALL
+SELECT 'source_authorization', sa.auth_id FROM source_authorization sa
+  JOIN data_deletion_log t ON t.entity_type='source_authorization' AND t.entity_id=sa.auth_id
+  WHERE sa.status = 'granted'
+UNION ALL
+SELECT 'speaker', sp.speaker_id FROM speaker sp
+  JOIN data_deletion_log t ON t.entity_type='speaker' AND t.entity_id=sp.speaker_id
+  WHERE EXISTS (SELECT 1 FROM consent_record k WHERE k.speaker_id=sp.speaker_id AND k.withdrawn_at IS NULL)
+     OR EXISTS (SELECT 1 FROM corpus_record c WHERE c.speaker_id=sp.speaker_id AND c.withdrawn=0)
+     OR EXISTS (SELECT 1 FROM audio_file a WHERE a.speaker_id=sp.speaker_id
+                AND (a.withdrawn=0 OR a.deletion_status='active'));
 
 -- ===== 审计防篡改 =====
 CREATE TRIGGER trg_audit_no_update BEFORE UPDATE ON audit_log
@@ -579,11 +621,41 @@ BEGIN
       'scope_ai_training',NEW.scope_ai_training,'scope_redistribution',NEW.scope_redistribution,
       'status',NEW.status,'review_status',NEW.review_status,'valid_from',NEW.valid_from,'valid_to',NEW.valid_to));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason)
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
   VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
-          'source authorization changed; re-review required before it takes effect');
-  UPDATE source_authorization SET review_status='pending_review'
-   WHERE auth_id=NEW.auth_id AND NEW.status='granted';
+          'source authorization rights changed; affected purposes exit usable sets until re-review',
+          TRIM(CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+                     OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+                     OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+                    THEN 'text,audio,commercial,ai_training,redistribution'
+                    ELSE TRIM((CASE WHEN NEW.scope_text<>OLD.scope_text THEN 'text,' ELSE '' END)
+                            ||(CASE WHEN NEW.scope_audio<>OLD.scope_audio THEN 'audio,' ELSE '' END)
+                            ||(CASE WHEN NEW.scope_commercial<>OLD.scope_commercial THEN 'commercial,' ELSE '' END)
+                            ||(CASE WHEN NEW.scope_ai_training<>OLD.scope_ai_training THEN 'ai_training,' ELSE '' END)
+                            ||(CASE WHEN NEW.scope_redistribution<>OLD.scope_redistribution THEN 'redistribution' ELSE '' END),',')
+               END));
+  UPDATE source_authorization SET
+    pending_text=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+        OR NEW.scope_text<>OLD.scope_text THEN 1 ELSE pending_text END,
+    pending_audio=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+        OR NEW.scope_audio<>OLD.scope_audio THEN 1 ELSE pending_audio END,
+    pending_commercial=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+        OR NEW.scope_commercial<>OLD.scope_commercial THEN 1 ELSE pending_commercial END,
+    pending_ai_training=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+        OR NEW.scope_ai_training<>OLD.scope_ai_training THEN 1 ELSE pending_ai_training END,
+    pending_redistribution=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
+        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+        OR NEW.scope_redistribution<>OLD.scope_redistribution THEN 1 ELSE pending_redistribution END
+   WHERE auth_id=NEW.auth_id;
 END;
 CREATE TRIGGER trg_source_auth_review AFTER UPDATE OF review_status ON source_authorization
 WHEN NEW.review_status <> OLD.review_status AND NEW.review_status IN ('approved','rejected')
@@ -633,16 +705,147 @@ BEGIN
     json_object('license',NEW.license,'commercial_use',NEW.commercial_use,'redistribution',NEW.redistribution,
       'rights_status',NEW.rights_status,'revoked_at',NEW.revoked_at,'expires_at',NEW.expires_at));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason)
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
   VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
-          'data_source rights changed; re-review required');
+          'data_source rights changed; affected purposes exit usable sets until re-review',
+          CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+                 OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+                 OR NEW.authorization_proof IS NOT OLD.authorization_proof
+               THEN 'text,audio,commercial,ai_training,redistribution'
+               ELSE TRIM((CASE WHEN NEW.commercial_use<>OLD.commercial_use THEN 'commercial,' ELSE '' END)
+                       ||(CASE WHEN NEW.redistribution<>OLD.redistribution THEN 'redistribution' ELSE '' END),',')
+          END);
+  UPDATE data_source SET
+    pending_text=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_text END,
+    pending_audio=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_audio END,
+    pending_commercial=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+        OR NEW.authorization_proof IS NOT OLD.authorization_proof
+        OR NEW.commercial_use<>OLD.commercial_use THEN 1 ELSE pending_commercial END,
+    pending_ai_training=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_ai_training END,
+    pending_redistribution=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
+        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+        OR NEW.authorization_proof IS NOT OLD.authorization_proof
+        OR NEW.redistribution<>OLD.redistribution THEN 1 ELSE pending_redistribution END
+   WHERE source_id=NEW.source_id;
+END;
+
+-- 复审批准 = 单独一步清除 pending(须操作者+依据, 不得与权利变更同批清除);
+-- 复审拒绝 = 不清除 pending(用途继续退出), 队列标 rejected 留痕.
+CREATE TRIGGER trg_source_pending_clear_guard BEFORE UPDATE ON data_source
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
+  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
+  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
+  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+BEGIN
+  SELECT RAISE(ABORT,'clearing rights pending (re-review approval) requires session actor and basis')
+   WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
+      OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
+  SELECT RAISE(ABORT,'rights change and re-review approval must be separate steps')
+   WHERE NEW.license IS NOT OLD.license OR NEW.commercial_use<>OLD.commercial_use
+      OR NEW.redistribution<>OLD.redistribution OR NEW.rights_status<>OLD.rights_status
+      OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
+      OR NEW.authorization_proof IS NOT OLD.authorization_proof;
+END;
+CREATE TRIGGER trg_source_auth_pending_clear_guard BEFORE UPDATE ON source_authorization
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
+  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
+  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
+  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+BEGIN
+  SELECT RAISE(ABORT,'clearing rights pending (re-review approval) requires session actor and basis')
+   WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
+      OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
+  SELECT RAISE(ABORT,'rights change and re-review approval must be separate steps')
+   WHERE NEW.license_name<>OLD.license_name OR NEW.proof_ref<>OLD.proof_ref
+      OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio
+      OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training
+      OR NEW.scope_redistribution<>OLD.scope_redistribution OR NEW.status<>OLD.status
+      OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to
+      OR NEW.revoked_at IS NOT OLD.revoked_at;
+END;
+CREATE TRIGGER trg_source_pending_clear_audit AFTER UPDATE ON data_source
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
+  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
+  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
+  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+BEGIN
+  UPDATE session_context SET internal_audit_write=1 WHERE id=1;
+  INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
+  VALUES ('data_source',NEW.source_id,'rights_rereview_approved',
+    (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
+    json_object('pending_text',OLD.pending_text,'pending_audio',OLD.pending_audio,
+      'pending_commercial',OLD.pending_commercial,'pending_ai_training',OLD.pending_ai_training,
+      'pending_redistribution',OLD.pending_redistribution),
+    json_object('pending_text',NEW.pending_text,'pending_audio',NEW.pending_audio,
+      'pending_commercial',NEW.pending_commercial,'pending_ai_training',NEW.pending_ai_training,
+      'pending_redistribution',NEW.pending_redistribution));
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
+  UPDATE authorization_review_queue SET status='resolved',
+    resolved_by=(SELECT actor FROM session_context WHERE id=1), resolved_at=datetime('now'),
+    resolution_basis=(SELECT basis FROM session_context WHERE id=1)
+   WHERE source_id=NEW.source_id AND auth_id IS NULL AND status IN ('pending','in_review')
+     AND affected_scopes IS NOT NULL
+     AND (affected_scopes NOT LIKE '%text%' OR NEW.pending_text=0)
+     AND (affected_scopes NOT LIKE '%audio%' OR NEW.pending_audio=0)
+     AND (affected_scopes NOT LIKE '%commercial%' OR NEW.pending_commercial=0)
+     AND (affected_scopes NOT LIKE '%ai_training%' OR NEW.pending_ai_training=0)
+     AND (affected_scopes NOT LIKE '%redistribution%' OR NEW.pending_redistribution=0);
+END;
+CREATE TRIGGER trg_source_auth_pending_clear_audit AFTER UPDATE ON source_authorization
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
+  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
+  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
+  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+BEGIN
+  UPDATE session_context SET internal_audit_write=1 WHERE id=1;
+  INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
+  VALUES ('source_authorization',NEW.auth_id,'rights_rereview_approved',
+    (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
+    json_object('pending_text',OLD.pending_text,'pending_audio',OLD.pending_audio,
+      'pending_commercial',OLD.pending_commercial,'pending_ai_training',OLD.pending_ai_training,
+      'pending_redistribution',OLD.pending_redistribution),
+    json_object('pending_text',NEW.pending_text,'pending_audio',NEW.pending_audio,
+      'pending_commercial',NEW.pending_commercial,'pending_ai_training',NEW.pending_ai_training,
+      'pending_redistribution',NEW.pending_redistribution));
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
+  UPDATE authorization_review_queue SET status='resolved',
+    resolved_by=(SELECT actor FROM session_context WHERE id=1), resolved_at=datetime('now'),
+    resolution_basis=(SELECT basis FROM session_context WHERE id=1)
+   WHERE auth_id=NEW.auth_id AND status IN ('pending','in_review')
+     AND affected_scopes IS NOT NULL
+     AND (affected_scopes NOT LIKE '%text%' OR NEW.pending_text=0)
+     AND (affected_scopes NOT LIKE '%audio%' OR NEW.pending_audio=0)
+     AND (affected_scopes NOT LIKE '%commercial%' OR NEW.pending_commercial=0)
+     AND (affected_scopes NOT LIKE '%ai_training%' OR NEW.pending_ai_training=0)
+     AND (affected_scopes NOT LIKE '%redistribution%' OR NEW.pending_redistribution=0);
 END;
 
 -- ===== 同意五范围 =====
 CREATE TRIGGER trg_consent_tombstoned BEFORE INSERT ON consent_record
 WHEN EXISTS (SELECT 1 FROM data_deletion_log t
-             WHERE t.entity_type='consent_record' AND t.entity_id=NEW.consent_id)
-BEGIN SELECT RAISE(ABORT,'consent_id tombstoned; resurrection forbidden'); END;
+             WHERE (t.entity_type='consent_record' AND t.entity_id=NEW.consent_id)
+                OR (t.entity_type='speaker' AND t.entity_id=NEW.speaker_id))
+BEGIN SELECT RAISE(ABORT,'consent/speaker tombstoned; resurrection forbidden'); END;
+CREATE TRIGGER trg_speaker_tombstoned BEFORE INSERT ON speaker
+WHEN EXISTS (SELECT 1 FROM data_deletion_log t
+             WHERE t.entity_type='speaker' AND t.entity_id=NEW.speaker_id)
+BEGIN SELECT RAISE(ABORT,'speaker_id tombstoned; resurrection forbidden'); END;
+CREATE TRIGGER trg_source_tombstoned BEFORE INSERT ON data_source
+WHEN EXISTS (SELECT 1 FROM data_deletion_log t
+             WHERE t.entity_type='data_source' AND t.entity_id=NEW.source_id)
+BEGIN SELECT RAISE(ABORT,'source_id tombstoned; resurrection forbidden'); END;
+CREATE TRIGGER trg_source_auth_tombstoned BEFORE INSERT ON source_authorization
+WHEN EXISTS (SELECT 1 FROM data_deletion_log t
+             WHERE (t.entity_type='source_authorization' AND t.entity_id=NEW.auth_id)
+                OR (t.entity_type='data_source' AND t.entity_id=NEW.source_id))
+BEGIN SELECT RAISE(ABORT,'source authorization tombstoned; resurrection forbidden'); END;
 CREATE TRIGGER trg_consent_audit_insert AFTER INSERT ON consent_record
 BEGIN
   UPDATE session_context SET internal_audit_write=1 WHERE id=1;
@@ -704,25 +907,41 @@ WHEN EXISTS (SELECT 1 FROM data_deletion_log t
              WHERE t.entity_type='corpus_record' AND t.entity_id=NEW.record_id)
 BEGIN SELECT RAISE(ABORT,'record_id tombstoned; resurrection forbidden'); END;
 CREATE TRIGGER trg_corpus_linkage_insert BEFORE INSERT ON corpus_record
-WHEN (NEW.consent_id IS NOT NULL AND NOT EXISTS
+WHEN (NEW.speaker_id IS NOT NULL AND NEW.consent_id IS NULL)
+  OR (NEW.consent_id IS NOT NULL AND NOT EXISTS
         (SELECT 1 FROM consent_record k WHERE k.consent_id=NEW.consent_id AND k.speaker_id=NEW.speaker_id))
+  OR ((NEW.authenticity_grade='B' OR NEW.authorization_status='granted')
+      AND NEW.source_authorization_id IS NULL)
   OR (NEW.source_authorization_id IS NOT NULL AND NOT EXISTS
         (SELECT 1 FROM source_authorization sa WHERE sa.auth_id=NEW.source_authorization_id AND sa.source_id=NEW.source_id))
-BEGIN SELECT RAISE(ABORT,'consent/source_authorization linkage mismatch'); END;
+  OR EXISTS (SELECT 1 FROM data_deletion_log t WHERE
+        (t.entity_type='speaker' AND t.entity_id=NEW.speaker_id)
+        OR (t.entity_type='consent_record' AND t.entity_id=NEW.consent_id)
+        OR (t.entity_type='data_source' AND t.entity_id=NEW.source_id)
+        OR (t.entity_type='source_authorization' AND t.entity_id=NEW.source_authorization_id))
+BEGIN SELECT RAISE(ABORT,'exact binding required: speaker corpus needs its own consent_id, granted/B corpus needs its own source_authorization_id, mismatched/tombstoned linkage forbidden (no borrowing other records)'); END;
 CREATE TRIGGER trg_corpus_linkage_update BEFORE UPDATE ON corpus_record
-WHEN (NEW.consent_id IS NOT NULL AND NOT EXISTS
+WHEN NEW.withdrawn=0 AND ((NEW.speaker_id IS NOT NULL AND NEW.consent_id IS NULL)
+  OR (NEW.consent_id IS NOT NULL AND NOT EXISTS
         (SELECT 1 FROM consent_record k WHERE k.consent_id=NEW.consent_id AND k.speaker_id=NEW.speaker_id))
+  OR ((NEW.authenticity_grade='B' OR NEW.authorization_status='granted')
+      AND NEW.source_authorization_id IS NULL)
   OR (NEW.source_authorization_id IS NOT NULL AND NOT EXISTS
         (SELECT 1 FROM source_authorization sa WHERE sa.auth_id=NEW.source_authorization_id AND sa.source_id=NEW.source_id))
-BEGIN SELECT RAISE(ABORT,'consent/source_authorization linkage mismatch'); END;
+  OR EXISTS (SELECT 1 FROM data_deletion_log t WHERE
+        (t.entity_type='speaker' AND t.entity_id=NEW.speaker_id)
+        OR (t.entity_type='consent_record' AND t.entity_id=NEW.consent_id)
+        OR (t.entity_type='data_source' AND t.entity_id=NEW.source_id)
+        OR (t.entity_type='source_authorization' AND t.entity_id=NEW.source_authorization_id)))
+BEGIN SELECT RAISE(ABORT,'exact binding required: speaker corpus needs its own consent_id, granted/B corpus needs its own source_authorization_id, mismatched/tombstoned linkage forbidden (no borrowing other records)'); END;
 CREATE TRIGGER trg_corpus_B_rights BEFORE INSERT ON corpus_record
 WHEN NEW.authenticity_grade='B' AND NOT EXISTS (
   SELECT 1 FROM data_source ds JOIN source_authorization sa ON sa.source_id=ds.source_id
   WHERE ds.source_id=NEW.source_id
-    AND (NEW.source_authorization_id IS NULL OR sa.auth_id=NEW.source_authorization_id)
+    AND sa.auth_id=NEW.source_authorization_id
     AND ds.license IS NOT NULL AND TRIM(ds.license)<>'' AND ds.rights_status='confirmed'
-    AND ds.revoked_at IS NULL AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
-    AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
+    AND ds.revoked_at IS NULL AND ds.pending_text=0 AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
+    AND sa.pending_text=0 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
     AND (sa.valid_from IS NULL OR sa.valid_from<=date('now'))
     AND (sa.valid_to IS NULL OR sa.valid_to>=date('now'))
     AND sa.scope_text='allowed')
@@ -731,16 +950,16 @@ CREATE TRIGGER trg_corpus_granted_insert BEFORE INSERT ON corpus_record
 WHEN NEW.authorization_status='granted' AND NOT (
   EXISTS (SELECT 1 FROM data_source ds JOIN source_authorization sa ON sa.source_id=ds.source_id
           WHERE ds.source_id=NEW.source_id
-            AND (NEW.source_authorization_id IS NULL OR sa.auth_id=NEW.source_authorization_id)
+            AND sa.auth_id=NEW.source_authorization_id
             AND ds.license IS NOT NULL AND TRIM(ds.license)<>'' AND ds.rights_status='confirmed'
-            AND ds.revoked_at IS NULL AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
-            AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
+            AND ds.revoked_at IS NULL AND ds.pending_text=0 AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
+            AND sa.pending_text=0 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
             AND (sa.valid_from IS NULL OR sa.valid_from<=date('now'))
             AND (sa.valid_to IS NULL OR sa.valid_to>=date('now'))
             AND sa.scope_text='allowed')
   AND (NEW.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
           WHERE k.speaker_id=NEW.speaker_id
-            AND (NEW.consent_id IS NULL OR k.consent_id=NEW.consent_id)
+            AND k.consent_id=NEW.consent_id
             AND k.withdrawn_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>=date('now'))
             AND k.scope_text=1)))
 BEGIN SELECT RAISE(ABORT,'granted requires effective source authorization scope_text + speaker consent scope_text'); END;
@@ -748,16 +967,16 @@ CREATE TRIGGER trg_corpus_granted_update BEFORE UPDATE ON corpus_record
 WHEN NEW.authorization_status='granted' AND OLD.authorization_status<>'granted' AND NOT (
   EXISTS (SELECT 1 FROM data_source ds JOIN source_authorization sa ON sa.source_id=ds.source_id
           WHERE ds.source_id=NEW.source_id
-            AND (NEW.source_authorization_id IS NULL OR sa.auth_id=NEW.source_authorization_id)
+            AND sa.auth_id=NEW.source_authorization_id
             AND ds.license IS NOT NULL AND TRIM(ds.license)<>'' AND ds.rights_status='confirmed'
-            AND ds.revoked_at IS NULL AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
-            AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
+            AND ds.revoked_at IS NULL AND ds.pending_text=0 AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
+            AND sa.pending_text=0 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
             AND (sa.valid_from IS NULL OR sa.valid_from<=date('now'))
             AND (sa.valid_to IS NULL OR sa.valid_to>=date('now'))
             AND sa.scope_text='allowed')
   AND (NEW.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
           WHERE k.speaker_id=NEW.speaker_id
-            AND (NEW.consent_id IS NULL OR k.consent_id=NEW.consent_id)
+            AND k.consent_id=NEW.consent_id
             AND k.withdrawn_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>=date('now'))
             AND k.scope_text=1)))
 BEGIN SELECT RAISE(ABORT,'manual granted forbidden without effective authorization record + consent scope_text'); END;
@@ -768,16 +987,16 @@ WHEN NEW.authenticity_grade <> OLD.authenticity_grade AND NOT (
   AND EXISTS (SELECT 1 FROM verification_record v WHERE v.record_id=OLD.record_id AND v.verdict='correct')
   AND EXISTS (SELECT 1 FROM data_source ds JOIN source_authorization sa ON sa.source_id=ds.source_id
           WHERE ds.source_id=NEW.source_id
-            AND (NEW.source_authorization_id IS NULL OR sa.auth_id=NEW.source_authorization_id)
+            AND sa.auth_id=NEW.source_authorization_id
             AND ds.license IS NOT NULL AND TRIM(ds.license)<>'' AND ds.rights_status='confirmed'
-            AND ds.revoked_at IS NULL AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
-            AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
+            AND ds.revoked_at IS NULL AND ds.pending_text=0 AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
+            AND sa.pending_text=0 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
             AND (sa.valid_from IS NULL OR sa.valid_from<=date('now'))
             AND (sa.valid_to IS NULL OR sa.valid_to>=date('now'))
             AND sa.scope_text='allowed')
   AND (NEW.speaker_id IS NULL OR EXISTS (SELECT 1 FROM consent_record k
           WHERE k.speaker_id=NEW.speaker_id
-            AND (NEW.consent_id IS NULL OR k.consent_id=NEW.consent_id)
+            AND k.consent_id=NEW.consent_id
             AND k.withdrawn_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>=date('now'))
             AND k.scope_text=1)))
 BEGIN SELECT RAISE(ABORT,'grade change forbidden except B/C->A with correct verification + effective authorization scope + consent'); END;
@@ -851,7 +1070,13 @@ WHEN EXISTS (SELECT 1 FROM data_deletion_log t
              WHERE t.entity_type='audio_file' AND t.entity_id=NEW.audio_id)
 BEGIN SELECT RAISE(ABORT,'audio_id tombstoned; resurrection forbidden'); END;
 CREATE TRIGGER trg_audio_consent_insert BEFORE INSERT ON audio_file
-WHEN NOT EXISTS (SELECT 1 FROM consent_record k
+WHEN EXISTS (SELECT 1 FROM data_deletion_log t WHERE
+        (t.entity_type='speaker' AND t.entity_id=NEW.speaker_id)
+        OR (t.entity_type='consent_record' AND t.entity_id=NEW.consent_id)
+        OR (t.entity_type='corpus_record' AND t.entity_id=NEW.record_id))
+  OR NOT EXISTS (SELECT 1 FROM corpus_record c0 WHERE c0.record_id=NEW.record_id
+                 AND c0.speaker_id=NEW.speaker_id AND c0.consent_id=NEW.consent_id)
+  OR NOT EXISTS (SELECT 1 FROM consent_record k
                  WHERE k.consent_id=NEW.consent_id AND k.speaker_id=NEW.speaker_id
                    AND k.scope_audio=1 AND k.withdrawn_at IS NULL
                    AND (k.expires_at IS NULL OR k.expires_at>=date('now')))
@@ -860,14 +1085,20 @@ WHEN NOT EXISTS (SELECT 1 FROM consent_record k
                  JOIN source_authorization sa ON sa.source_id=c.source_id
                  WHERE c.record_id=NEW.record_id AND c.withdrawn=0
                    AND c.authenticity_grade IN ('A','B','C')
-                   AND (c.source_authorization_id IS NULL OR sa.auth_id=c.source_authorization_id)
+                   AND sa.auth_id=c.source_authorization_id
                    AND ds.license IS NOT NULL AND TRIM(ds.license)<>'' AND ds.rights_status='confirmed'
-                   AND ds.revoked_at IS NULL AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
-                   AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
+                   AND ds.revoked_at IS NULL AND ds.pending_audio=0 AND (ds.expires_at IS NULL OR ds.expires_at>=date('now'))
+                   AND sa.pending_audio=0 AND sa.status='granted' AND sa.review_status='approved' AND sa.revoked_at IS NULL
                    AND (sa.valid_from IS NULL OR sa.valid_from<=date('now'))
                    AND (sa.valid_to IS NULL OR sa.valid_to>=date('now'))
                    AND sa.scope_audio='allowed')
 BEGIN SELECT RAISE(ABORT,'audio requires consent scope_audio=1 (active) + source authorization scope_audio=allowed'); END;
+CREATE TRIGGER trg_audio_linkage_update BEFORE UPDATE ON audio_file
+WHEN NEW.withdrawn=0 AND (NOT EXISTS (SELECT 1 FROM consent_record k WHERE k.consent_id=NEW.consent_id AND k.speaker_id=NEW.speaker_id)
+  OR NOT EXISTS (SELECT 1 FROM corpus_record c WHERE c.record_id=NEW.record_id
+                 AND c.speaker_id=NEW.speaker_id AND c.consent_id=NEW.consent_id)
+  OR EXISTS (SELECT 1 FROM data_deletion_log t WHERE t.entity_type='speaker' AND t.entity_id=NEW.speaker_id))
+BEGIN SELECT RAISE(ABORT,'audio speaker/consent/corpus exact linkage required'); END;
 CREATE TRIGGER trg_audio_transition BEFORE UPDATE ON audio_file
 WHEN NEW.audio_id<>OLD.audio_id OR NEW.record_id<>OLD.record_id OR NEW.consent_id<>OLD.consent_id
   OR (OLD.withdrawn=1 AND NEW.withdrawn=0)
