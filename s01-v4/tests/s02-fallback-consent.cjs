@@ -25,6 +25,7 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
       setTimeout(()=>{const b=c.querySelector(ch==='no'?'#s02no':ch==='once'?'#s02once':'#s02session');b.onclick&&b.onclick()},0)}};
   const fetchMock=(url)=>{calls.push(String(url));
     if(String(url).includes('own.example'))return Promise.resolve({ok:false,status:401,json:()=>Promise.resolve({})});
+    if(opts.freeFail)return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({})});
     return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})})};
   const window={__keyStore:{getSettings:()=>({apiKey:'sk-fake',baseURL:'https://own.example/v1',model:'m'})}};
   const sandbox={window,document,fetch:fetchMock,sessionStorage:session,localStorage:{getItem:()=>null,setItem(){}},
@@ -93,5 +94,15 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   const env2=makeEnv('no'); // 新会话=sessionStorage已清空
   let e7=null;try{await env2.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e7=e}
   ok(env2.dialogs()===1&&env2.freeCalls()===0&&!!e7,'after browser close (session cleared): asks again, 0 free requests');
+
+  // 8 真机回归:拒绝后下一张重新弹窗,选仅本次可成功(拒绝状态不残留)
+  env=makeEnv(['no','once']);
+  let e8=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e8=e}
+  const r8=await env.window.__batch5.visionLLM('data:image/jpeg;base64,x');
+  ok(!!e8&&r8.zh==='柜子'&&env.dialogs()===2,'deny then next photo re-asks and one-time succeeds (no denied residue)');
+  // 9 真机回归:免费通道全失败多轮重试时,自带Key每任务只调用一次(不再每轮等假Key超时)
+  env=makeEnv('once',{freeFail:true});
+  let e9=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e9=e}
+  ok(!!e9&&env.ownCalls()===1,'free all-fail multi-round: own-key called exactly once per task (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

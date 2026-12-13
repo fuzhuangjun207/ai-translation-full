@@ -4,7 +4,12 @@
 (function(){'use strict';
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+to+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
-function compress(file,max,q){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,max/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)})}
+function compress(file,max,q){
+ function draw(src,w,h){var scale=Math.min(1,max/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)}
+ function viaImg(){return new Promise(function(res,rej){var url=URL.createObjectURL(file);var img=new Image();img.onload=function(){try{res(draw(img,img.naturalWidth,img.naturalHeight))}catch(e){rej(e)}URL.revokeObjectURL(url)};img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('图片无法解码,请换一张照片'))};img.src=url})}
+ if(typeof createImageBitmap==='function')return createImageBitmap(file).then(function(bmp){return draw(bmp,bmp.width,bmp.height)}).catch(viaImg);
+ return viaImg();
+}
 function settings(){return window.__keyStore?window.__keyStore.getSettings():{}}
 function visionOnce(url,model,key,dataUrl,timeout,src){
  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
@@ -13,7 +18,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
-  .then(function(d){var txt=((d.choices||[])[0]||{}).message&&d.choices[0].message.content||'';
+  .then(function(d){var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;var txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');
    var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('未返回结果');
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
    return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:src}});
@@ -23,7 +28,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
    只存内存不落sessionStorage,任务结束清除;本会话授权存sessionStorage(关浏览器失效),
    覆盖后续识图并显示撤销按钮;存储不可用时如实降级为仅本次,不谎称已保存。 */
 var S02_KEY='s02.freeFallbackConsent.v1';
-var s02Seq=0,s02Queue=Promise.resolve(),s02Active=null;
+var s02Seq=0,s02Queue=Promise.resolve(),s02Active=null,s02Busy=0;
 function s02SessionGrant(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');return !!(v&&v.scope==='vision-free-fallback'&&v.mode==='session')}catch(e){return false}}
 function s02RecordSession(){try{sessionStorage.setItem(S02_KEY,JSON.stringify({scope:'vision-free-fallback',mode:'session',grantedAt:new Date().toISOString(),channels:['OVH','Pollinations']}));return s02SessionGrant()}catch(e){return false}}
 function s02ClearLegacyOnce(){try{var v=JSON.parse(sessionStorage.getItem(S02_KEY)||'null');if(v&&v.mode==='once')sessionStorage.removeItem(S02_KEY)}catch(e){}}
@@ -39,8 +44,8 @@ function s02SyncRevokeBtn(){
   b.onclick=s02Revoke;document.body.appendChild(b);
  }catch(e){}
 }
-function s02NewCtx(){return{id:++s02Seq,once:false,denied:false,pending:null}}
-function s02AskConsent(ctx){
+function s02NewCtx(){return{id:++s02Seq,once:false,denied:false,pending:null,ownFailed:false,ownError:''}}
+function s02AskConsent(ctx,reason){if(ctx&&reason)ctx.ownError=reason;
  ctx=ctx||s02Active||s02NewCtx();
  if(ctx.denied)return Promise.resolve(false);
  if(ctx.once||s02SessionGrant())return Promise.resolve(true);
@@ -52,7 +57,7 @@ function s02AskConsent(ctx){
   box.style.cssText='position:fixed;inset:0;z-index:10020;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
   box.innerHTML='<div style="background:#fff;color:#111;border-radius:16px;padding:20px;max-width:420px;width:100%">'
    +'<h3 style="margin:0 0 10px">自带 Key 通道失败</h3>'
-   +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败。是否改用免费第三方视觉通道（OVH / Pollinations）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
+   +'<p style="margin:0 0 8px;line-height:1.6">你的自带 Key 视觉通道调用失败'+(ctx.ownError?'（'+esc(ctx.ownError)+'）':'')+'。是否改用免费第三方视觉通道（OVH / Pollinations）继续识别？<b>这会把本次照片发送给这些第三方服务。</b></p>'
    +'<p style="margin:0 0 16px;color:#555;line-height:1.6">「仅本次」只对当前这张照片有效；「本会话内允许」将覆盖本会话后续识图（关浏览器失效），生效后页面左下角有撤销按钮。不授权则立即停止。</p>'
    +'<div style="display:flex;flex-direction:column;gap:10px">'
    +'<button id="s02once" style="padding:12px;border:0;border-radius:999px;background:#0a7cff;color:#fff;font-weight:700">仅本次允许发送（只限当前照片）</button>'
@@ -72,9 +77,16 @@ function s02AskConsent(ctx){
 function visionLLMRaw(dataUrl,limit,ctx){
  var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
  if(!own)return freeChain(dataUrl,limit);
- return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,20000,'视觉AI(自带Key)')
+ if(ctx&&ctx.ownFailed){ // 本任务自带Key已失败过:重试轮次不再重复调用(假Key单次约13秒,重复调用是弹窗迟到/总耗时过长主因)
+  return s02AskConsent(ctx,ctx.ownError).then(function(granted){
+   if(!granted){var e2=new Error('自带Key通道失败。未发送给免费第三方，识别已停止。');e2.s02Stop=true;throw e2}
+   return freeChain(dataUrl,limit);
+  });
+ }
+ return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,12000,'视觉AI(自带Key)')
   .catch(function(err){
-   return s02AskConsent(ctx).then(function(granted){
+   if(ctx){ctx.ownFailed=true;ctx.ownError=String(err&&err.message||err)}
+   return s02AskConsent(ctx,ctx&&ctx.ownError).then(function(granted){
     if(!granted){var e2=new Error('自带Key通道失败。未发送给免费第三方，识别已停止。');e2.s02Stop=true;throw e2}
     return freeChain(dataUrl,limit);
    });
@@ -83,18 +95,17 @@ function visionLLMRaw(dataUrl,limit,ctx){
 var OVH='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
 function freeChain(dataUrl,limit){
  // 免费多通道(免Key,OVH匿名每模型独立限流):强模型优先,依次降级
- var chain=[
-  [OVH,'Qwen3.5-397B-A17B',25000,'视觉AI·Qwen3.5-397B'],
-  [OVH,'Qwen3.8-27B',20000,'视觉AI·Qwen3.8'],
-  [OVH,'qwen3-vl-30b-a3b',20000,'视觉AI·Qwen3-VL'],
-  [OVH,'Qwen2.5-VL-72B-Instruct',18000,'视觉AI·Qwen2.5-VL-72B'],
-  [OVH,'Qwen3.6-27B',18000,'视觉AI·Qwen3.6'],
-  ['https://text.pollinations.ai/openai','openai-large',18000,'视觉AI·Pollinations大模型'],
-  ['https://text.pollinations.ai/openai','openai',15000,'视觉AI·Pollinations']];
+ var chain=[ // 实测排序:qwen3-vl/Qwen2.5-VL匿名可用率最高;Qwen3.5/3.8/3.6常429靠后;Pollinations免费档请求总长上限16000字符,照片必须缩到256px否则必413
+  [OVH,'qwen3-vl-30b-a3b',15000,'视觉AI·Qwen3-VL'],
+  [OVH,'Qwen2.5-VL-72B-Instruct',15000,'视觉AI·Qwen2.5-VL-72B'],
+  [OVH,'Qwen3.8-27B',12000,'视觉AI·Qwen3.8'],
+  [OVH,'Qwen3.5-397B-A17B',12000,'视觉AI·Qwen3.5-397B'],
+  [OVH,'Qwen3.6-27B',12000,'视觉AI·Qwen3.6'],
+  ['https://text.pollinations.ai/openai','openai',15000,'视觉AI·Pollinations',256]];
  if(limit)chain=chain.slice(0,limit);
  var i=0;
  function next(){if(i>=chain.length)return Promise.reject(new Error('视觉通道忙'));
-  var c=chain[i++];return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(next)}
+  var c=chain[i++];var send=c[4]?downscale(dataUrl,c[4]):Promise.resolve(dataUrl);return send.then(function(d){return visionOnce(c[0],c[1],null,d,c[2],c[3])}).catch(next)}
  return next();
 }
 var BG_RE=/地板|地面|墙面|墙壁|天花板|桌面|背景|木纹|瓷砖|地毯|窗帘|窗户|房顶|路面|草地/;
@@ -119,11 +130,13 @@ function visionRetryInner(dataUrl,ctx){
  .catch(function(e){if(e&&e.s02Stop)throw e;throw new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试')});
 }
 function visionRetry(dataUrl){
- // 串行队列:并发识图逐个执行,一次授权绝不放行另一张照片
+ // 串行队列:并发识图逐个执行,一次授权绝不放行另一张照片;排队时明确提示,避免误以为拒绝状态残留/无响应
+ if(s02Busy>0)s02Notice('上一张照片还在识别中，本张已排队，轮到后如需授权会弹窗询问。');
+ s02Busy++;
  var run=function(){
   var ctx=s02NewCtx();s02Active=ctx;s02ClearLegacyOnce();
   function cleanup(){ctx.once=false;ctx.denied=false;ctx.pending=null;if(s02Active===ctx)s02Active=null;s02ClearLegacyOnce()}
-  return visionRetryInner(dataUrl,ctx).then(function(r){cleanup();return r},function(e){cleanup();throw e});
+  return visionRetryInner(dataUrl,ctx).then(function(r){s02Busy--;cleanup();return r},function(e){s02Busy--;cleanup();throw e});
  };
  var p=s02Queue.then(run,run);s02Queue=p.then(function(){},function(){});return p;
 }
