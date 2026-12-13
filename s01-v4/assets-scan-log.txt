@@ -1,0 +1,17 @@
+FILE index-ByxmakCm.js bytes=479403 sha256=5d999ac066e2d8f643acf66464da2b3cf4db44781242ecd7dfcef7288fd03843
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=4 sessionStorage=0 sourceMappingURL=0
+FILE index-Co7-TMXQ.css bytes=35727 sha256=aa15b00b3322f7777262bced144cf227d7662d2a723df9c4656a2e5f67e395c6
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=0 sessionStorage=0 sourceMappingURL=0
+NOTE assets为React预构建压缩bundle,无sourcemap,无法逐行对应源码;正则扫描不能证明无运行时拼接键名/编码还原。
+ASSETS SCAN PASS
+exit=0
