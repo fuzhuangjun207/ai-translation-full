@@ -16,3 +16,7 @@ selector.html 读 data/divisions.json 真实省市县逐级,乡镇数据township
 tests/test_stage1.py 12/12 PASS,日志TEST_LOG.txt。含失败案例构造(撤回/范围/AI)。
 ## 未完成
 见UNFINISHED.md。
+
+## 乡镇选择器整改(2026-12-13,基线70e9512)
+修复前:selector.html乡镇仅占位文字,未读townships.json.gz;test_stage1第1项乡镇父子判断为恒真式;legal-collection-v2 SHA清单首行为空文件哈希冒充自身。
+修复后:selector.html用fetch+DecompressionStream(gzip)读取data/townships.json.gz,按parent_code建索引,fillT按当前县筛选,省/市/县切换逐级刷新下级,无乡镇县显示missing,行政村/自然村/语保逐点保持missing。test_stage1第1项逐条校验全部38749乡镇parent_code∈县级代码集(2847),orphans=0。新增tests/test_selector.py 7/7:河北/石家庄/长安区乡镇16、切换县16->17、切换省刷新、2847县中2827有乡镇20 missing如实。SHA清单重算且清单自身不入清单。

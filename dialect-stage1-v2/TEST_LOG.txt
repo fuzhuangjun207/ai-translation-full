@@ -11,3 +11,47 @@ PASS 10真人AI隔离
 PASS 11历史变更 
 PASS 12选择器真实数据 
 STAGE1-V2 TEST 12/12 PASS
+--- 2026-12-13 township selector remediation ---
+$ python3 dialect-stage1-v2/tests/test_stage1.py
+PASS 1父子关系 townships=38749 county_codes=2847 orphans=0
+PASS 2代码唯一 
+PASS 3重复数据 
+PASS 4行政自然村分离 
+PASS 5十大分类 ['官话', '晋语', '吴语', '徽语', '赣语', '湘语', '闽语', '粤语', '客家话', '平话土话']
+PASS 6缺失展示 
+PASS 7授权字段 
+PASS 8Wenet音频许可 
+PASS 9可信视图实际验证 ['r-ok']
+PASS 10真人AI隔离 
+PASS 11历史变更 
+PASS 12选择器真实数据 selector reads townships.json.gz filtered by county
+STAGE1-V2 TEST 12/12 PASS
+exit=0
+$ python3 dialect-stage1-v2/tests/test_selector.py
+PASS 1省市县乡镇逐级 河北省/石家庄市/长安区 townships=16 first=建北街道
+PASS 2乡镇按县筛选 
+PASS 3切换县刷新乡镇 长安区->桥西区 16->17
+PASS 4切换省刷新下级 东城区 townships=17
+PASS 5县乡镇覆盖/missing如实 counties=2847 with_townships=2827 missing=20
+PASS 6选择器代码接入 
+PASS 7村级missing保留 
+SELECTOR TEST 7/7 PASS
+exit=0
+$ python3 dialect-legal-collection-v2/tests/test_import_stats.py
+PASS 导入统计省地县 {1: 34, 3: 2847, 2: 333}
+PASS 导入统计乡镇 38749
+PASS 父子关联L1-L3 orphan=0
+PASS 乡镇父级存在 orphan=0
+PASS 代码唯一重复0 
+PASS 来源许可版本SHA完整 
+PASS 村级missing分开 
+PASS 语保逐点0missing 
+PASS 许可过滤C类不商用 []
+PASS Wenet音频许可未清C类 3
+PASS 来源追溯字段 resources=7 keys=['audio_license', 'code_license', 'commercial_use', 'license_class', 'model_weight_license', 'modification', 'name', 'official_url', 'redistribution', 'review_status', 'source_id', 'training_use', 'upstream', 'verification_basis', 'version']
+SHA256 a73ea7fd6324a6ef61db78a9249f1c822b3edd27afe578b3a18d8672fb2920d6 data/divisions.json 160126
+SHA256 56cd2e9b13d53eecdbd4ae33339eb9188bf80f924c9184b8d4aa675f9edc8be6 data/admin_divisions_l1_l3.json 292121
+SHA256 6b79d7f00feff194ba887e8a6f277455b0cd8f9a46fb175734f5478064daddcb data/townships.json.gz 338867
+SHA256 95a82f7038f5db9b1612159ebff102dffb199e111f8a79807ce9471def4e1c1c data/historical_changes.json 2528695
+LEGAL-COLLECTION-V2 TEST 11/11 PASS
+exit=0

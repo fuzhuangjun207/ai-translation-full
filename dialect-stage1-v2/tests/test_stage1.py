@@ -7,7 +7,9 @@ results=[]
 def check(name,cond,detail=''):
     results.append((name,bool(cond),detail)); print(('PASS' if cond else 'FAIL'),name,detail)
 codes={r['code'] for r in rows}
-check('1父子关系',all(r['parent_code'] in codes or r['level']==1 for r in rows) and all(t['parent_code'] in codes for t in town if t['parent_code'] in codes),'township parent in county set sample')
+county_codes={r['code'] for r in rows if r['level']==3}
+orphans=[t for t in town if t['parent_code'] not in county_codes]
+check('1父子关系',all(r['parent_code'] in codes or r['level']==1 for r in rows) and len(orphans)==0,f'townships={len(town)} county_codes={len(county_codes)} orphans={len(orphans)}')
 check('2代码唯一',len(codes)==len(rows) and len({t['code'] for t in town})==len(town))
 check('3重复数据',stats['duplicate_codes']==0)
 check('4行政自然村分离',stats['counts']['administrative_village']['status']=='missing' and stats['counts']['natural_village']['status']=='missing')
@@ -29,7 +31,8 @@ trusted=[r[0] for r in con.execute("select recording_id from trusted_recordings"
 check('9可信视图实际验证',trusted==['r-ok'],str(trusted))
 check('10真人AI隔离','r-ai' not in trusted)
 check('11历史变更',stats['historical_changes']['records']==5276)
-check('12选择器真实数据',stats['counts']['township']==38749 and os.path.getsize(os.path.join(B,'data/divisions.json'))>100000)
+sel=open(os.path.join(B,'selector.html')).read()
+check('12选择器真实数据',stats['counts']['township']==38749==len(town) and "fetch('data/townships.json.gz')" in sel and 'DecompressionStream' in sel and "$('k').onchange=fillT" in sel and 'TOWN_BY_COUNTY' in sel,'selector reads townships.json.gz filtered by county')
 fails=[r for r in results if not r[1]]
 print(f"STAGE1-V2 TEST {len(results)-len(fails)}/{len(results)}", 'PASS' if not fails else 'FAIL')
 raise SystemExit(1 if fails else 0)
