@@ -1,0 +1,23 @@
+{
+  "run_id": "run-ae99e06e099e4b25932ef6437f0efccf",
+  "commit_sha": "d0256001b8f1024e693d117ec3f7ceb3ec4a4e5e",
+  "head_before": "d0256001b8f1024e693d117ec3f7ceb3ec4a4e5e",
+  "head_after": "d0256001b8f1024e693d117ec3f7ceb3ec4a4e5e",
+  "head_final": "d0256001b8f1024e693d117ec3f7ceb3ec4a4e5e",
+  "source_tree_hash": "bd9e0740ed70852a94ef695c701cae3a9fbc94383b456bc2cdbec333bb0fd940",
+  "evidence_stage": "fresh_clone_final_head",
+  "total": 144,
+  "passed": 144,
+  "failed": 0,
+  "blocked": 0,
+  "all_suites_accepted": true,
+  "files": {
+    "test_results.json": "2db4aa26116b6535c47082051d8c22611df6e6104be3c7206869e6c765211ce5",
+    "test_raw_log.txt": "f4de8799cf550981f362f44deafc0702ea4700b233ee93e91af84bd485bcb5e1",
+    "production_stats.json": "561821d91972914b2607221bbb9234c10f9bdcdd5d8db49e82f605f861070053",
+    "test_results_s05b_search.json": "693bcfbffb1467a03ca1e4f9939a01bd60302d0d0d12f125485bdfb1c0dbea14",
+    "test_results_s05b2_dual_mode.json": "b159239f0629082c678d86554dfc2eb05059a02bdf5356b798be56233bdc66cd",
+    "test_results_s05b21_browser_handoff.json": "97e15b1c00f660ef3a31eaec76a67a615a0e7fb8229f17267d64510dc28059bf",
+    "test_results_s05a_regression.json": "88177702e2ed946260cb1751bd39814c8d5cc2153fb6d2095721d0e8063c59b8"
+  }
+}
