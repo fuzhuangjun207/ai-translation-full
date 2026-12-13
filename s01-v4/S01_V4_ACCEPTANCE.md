@@ -63,3 +63,9 @@ gap 新增 3b：Playwright 真实打开应用、mount ProAI、点击设置 tab�
 - 新增故障注入回归 2 项（回归 15→17）：local/session getItem 异常 × clearKey/clearAll，断言拒绝提示、remove/set 调用数为 0、设置/密文/session Key 原数据不变。
 - 重跑完整矩阵：D4 PASS、夹具 evil 正确 FAIL、矩阵 20/20、回归 17/17、集成 5/5、gap 11/11、smoke PASS、assets PASS，全部 exit=0，日志 test-log.txt v14 段，增量 diff v14-fix.diff。
 - 状态：已修改待测试，等待 ChatGPT 独立审查，不宣布 S01 验收通过。未改冻结分支/gh-pages，未部署生产，未进 S02。
+
+## v15 clear 故障注入测试补严（ChatGPT 对 e525f6b 审查，状态：已修改待测试）
+- 仅补测试，未改业务代码：原 2 项 clear 快照 getItem 异常用例只监控故障侧存储的 set/remove，现拆为四组独立用例：localStorage.getItem 异常 × clearKey/clearAll、sessionStorage.getItem 异常 × clearKey/clearAll（回归 17→19）。
+- 每组同时监控 localStorage 与 sessionStorage 全部 setItem/removeItem（四计数器 localSet/localRemove/sessionSet/sessionRemove），断言总调用次数为 0 且四计数器均为 0；断言拒绝提示“清除前无法完整读取存储，已拒绝清除，原数据未主动修改”；断言原始设置、加密记录、会话 Key 均未改变。journal 键读取豁免，以隔离验证 snapshotStrict 守卫本身。
+- 重跑完整矩阵（非仅新增）：D4 PASS、夹具 evil 正确 FAIL、矩阵 20/20、回归 19/19、集成 5/5、gap 11/11、smoke PASS、assets PASS，全部 exit=0，完整日志 test-log.txt v15 段，增量 diff v15-fix.diff。
+- 状态：已修改待测试，等待 ChatGPT 最终独立验收，不宣布 S01 验收通过。未改冻结分支/gh-pages，未部署生产，未进 S02。
