@@ -98,13 +98,18 @@
     var tokens = s.split(/\s+/).filter(Boolean);
     var garbage = tokens.filter(tokenGarbage).length;
     var ratio = tokens.length ? garbage / tokens.length : 1;
+    // 木纹/纹理误识特征:大量孤立单字符碎片(2 2 Z _ y 7 4 = 5),真实文字极少如此
+    var singles = tokens.filter(function (t) { return t.length === 1; }).length;
+    var singleRatio = tokens.length ? singles / tokens.length : 0;
     var conf = typeof confidence === "number" ? confidence : -1;
     // 可接受:中文实词够多,或乱码比例低且置信不差
     var ok = s.length >= 2 && ((cjk >= 8 && ratio < 0.6) || (ratio < 0.35 && conf >= 45) || (cjk >= 3 && ratio < 0.4));
     // 乱码主导:不该显示
-    var bad = !s || ratio >= 0.5 || (conf >= 0 && conf < 35 && cjk < 5) || (tokens.length >= 8 && cjk < 3 && ratio >= 0.4);
+    var bad = !s || ratio >= 0.5 || (conf >= 0 && conf < 35 && cjk < 5) || (tokens.length >= 8 && cjk < 3 && ratio >= 0.4)
+      || (tokens.length >= 6 && singleRatio >= 0.4)
+      || (tokens.length >= 8 && cjk <= 2 && ratio >= 0.25);
     var score = (ok ? 100 : 0) + cjk * 2 + (conf > 0 ? conf : 0) - ratio * 120;
-    return { ok: ok, bad: bad, ratio: ratio, cjk: cjk, tokens: tokens.length, conf: conf, score: score };
+    return { ok: ok && !bad, bad: bad, ratio: ratio, singleRatio: singleRatio, cjk: cjk, tokens: tokens.length, conf: conf, score: score };
   }
   /* ---------- 预处理:放大 + 灰度 + 对比拉伸 ---------- */
   function preprocess(image) {

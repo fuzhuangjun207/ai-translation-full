@@ -19,7 +19,10 @@
       var g = toks.filter(window.__ocrCdn.tokenGarbage).length;
       if (g / toks.length >= 0.5) return true;
     }
-    if (cjk >= 2) return false;                         // 有中文实词就保留
+    // 木纹乱码可夹1-2个汉字(如"2 2 了殉 Z _ ZJ ACE..."),不能见中文就放行
+    if (window.__ocrCdn && window.__ocrCdn.quality && window.__ocrCdn.quality(s).bad) return true;
+    if (toks.length >= 6 && toks.filter(function(t){return t.length===1}).length / toks.length >= 0.4) return true;
+    if (cjk >= 2) return false;                         // 通过质量门槛后有中文实词保留
     if (compact.length <= 2) return true;               // L / ET / 单字碎片
     if (!cjk && !digits) {
       var tokens = s.split(/[^A-Za-z]+/).filter(Boolean);
@@ -89,7 +92,7 @@
           rc.setAttribute("data-sig", rsig); rc.textContent = "";
           var rp = document.createElement("p");
           rp.className = "text-[17px] font-medium leading-relaxed";
-          rp.textContent = "这张没识别清楚（已隐藏乱码）。请靠近文字、光线充足、别反光倾斜，再拍一次。";
+          rp.textContent = "未检测到可读文字（乱码已隐藏，不显示译文）。拍柜子等物体请切上方「识物翻译」；拍文字请靠近、光线充足再拍。";
           rc.appendChild(rp);
         }
         continue;

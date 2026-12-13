@@ -13,11 +13,16 @@ function parseVision(txt,src){txt=String(txt||'').replace(/```(?:json)?/gi,'').t
  var zh=cleanName(j.zh);if(zh==='无法确定'||isGibberish(zh))throw new Error('无法确定物体');
  var en=cleanName(j.en);if(!/^[A-Za-z][A-Za-z \-']*$/.test(en))en='';
  var alt=(Array.isArray(j.alt)?j.alt:[]).map(cleanName).filter(function(a){return a&&a!==zh&&!isGibberish(a)}).slice(0,3);
- return{zh:zh,en:en,alt:alt,desc:cleanName(j.desc).slice(0,80),src:src}}
-function visionOnce(url,model,key,dataUrl,timeout,src){
+ var desc=cleanName(j.desc).slice(0,80);
+ // 语义冲突拒识:desc特征与名称矛盾(如desc是柜门抽屉把手却答蚊帐)不可信,不展示
+ if(/蚊帐|纱帐|床幔/.test(zh)&&!/蚊|纱|帐|幔/.test(desc))throw new Error('识别结果不可信(语义冲突),请重拍');
+ if(/柜|抽屉|把手|柜门/.test(desc)&&!/柜|橱|抽屉/.test(zh))throw new Error('识别结果不可信(语义冲突),请重拍');
+ if(/蚊帐|纱帐/.test(desc)&&!/蚊帐|纱帐|床/.test(zh))throw new Error('识别结果不可信(语义冲突),请重拍');
+ return{zh:zh,en:en,alt:alt,desc:desc,src:src}}
+function visionOnce(url,model,key,dataUrl,timeout,src,ctlOut){
  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
  var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
- var ctl=('AbortController' in window)?new AbortController():null;
+ var ctl=('AbortController' in window)?new AbortController():null;if(ctlOut)ctlOut.ctl=ctl;
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
@@ -45,7 +50,8 @@ function freeChain(dataUrl,limit){
   var c=chain[i++];return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(next)}
  if(chain.length>=2){var a=chain[0],b=chain[1];i=2;
   return new Promise(function(resolve,reject){var failed=0,done=false;
-   [a,b].forEach(function(c){visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).then(function(r){if(!done){done=true;resolve(r)}},function(){if(++failed===2&&!done)next().then(resolve,reject)})})})}
+   var ctls=[{},{}];
+   [a,b].forEach(function(c,idx){visionOnce(c[0],c[1],null,dataUrl,c[2],c[3],ctls[idx]).then(function(r){if(!done){done=true;var o=ctls[1-idx].ctl;if(o)try{o.abort()}catch(e){}resolve(r)}},function(){if(++failed===2&&!done)next().then(resolve,reject)})})})}
  return next();
 }
 var BG_RE=/地板|地面|墙面|墙壁|天花板|桌面|背景|木纹|瓷砖|地毯|窗帘|窗户|房顶|路面|草地/;

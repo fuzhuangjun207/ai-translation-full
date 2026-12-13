@@ -911,6 +911,9 @@
         var digits = (compact.match(/[0-9]/g) || []).length;
         var meaningful = cjk + letters + digits;
         if (!meaningful || meaningful / compact.length < 0.5) return true;
+        if (window.__ocrCdn && window.__ocrCdn.quality && window.__ocrCdn.quality(s).bad) return true;
+        var toks2 = s.split(/\s+/).filter(Boolean);
+        if (toks2.length >= 6 && toks2.filter(function(t){return t.length===1}).length / toks2.length >= 0.4) return true;
         if (cjk >= 2) return false;
         if (compact.length <= 2) return true;
         if (!cjk && !digits) {

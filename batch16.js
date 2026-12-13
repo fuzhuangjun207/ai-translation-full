@@ -43,6 +43,20 @@
     var last=null;
     function $(id){return wrap.querySelector('#'+id)}
     try{var saved=localStorage.getItem('b5-target-lang');if(saved)$('b16to').value=saved}catch(e){}
+    function applyModeVisibility(){
+      // 识物模式不混OCR:隐藏React文字卡片与OCR识别结果区,切回文字模式恢复
+      var obj=mode()==='object';
+      var targets=[];
+      if(cards)targets.push(cards);
+      document.querySelectorAll('h2').forEach(function(h){
+        if((h.textContent||'').indexOf('识别结果')>=0){var b=h.closest('div.mt-5')||h.parentElement.parentElement;if(b)targets.push(b);}
+      });
+      targets.forEach(function(el){
+        if(obj){if(el.style.display!=='none'){el.setAttribute('data-b16-prev',el.style.display||'');el.style.display='none';}}
+        else if(el.hasAttribute('data-b16-prev')){el.style.display=el.getAttribute('data-b16-prev');el.removeAttribute('data-b16-prev');}
+      });
+    }
+    window.__b16apply=applyModeVisibility;
     function paint(){
       var m=mode();
       wrap.querySelectorAll('#b16-bar button').forEach(function(b){
@@ -52,6 +66,7 @@
         b.setAttribute('aria-selected',on?'true':'false');
       });
       $('b16-panel').style.display=m==='object'?'block':'none';
+      applyModeVisibility();
     }
     wrap.querySelectorAll('#b16-bar button').forEach(function(b){
       b.addEventListener('click',function(){setMode(b.getAttribute('data-m'));paint();});
@@ -85,7 +100,7 @@
     paint();
   }
   var timer=null;
-  function schedule(){clearTimeout(timer);timer=setTimeout(build,150)}
+  function schedule(){clearTimeout(timer);timer=setTimeout(function(){build();if(window.__b16apply)window.__b16apply()},150)}
   new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
   window.__b16={build:build};
