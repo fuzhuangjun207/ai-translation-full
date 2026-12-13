@@ -186,3 +186,14 @@ User:Group 创建/校正, `/var/lib/dialect` 最终
 `dialect-operator:dialect-runtime` 0710。已部署的错误归属目录
 在服务重启时被 systemd 校正 (fix9 测试预置 root:root 验证)。
 无 schema 迁移; 运行时用户不得加入运维组。
+
+## fix10 (测试防误删 + 合成统计隔离, schema v7 不变)
+
+部署测试入口改为只读 preflight + 专用一次性 VM 显式授权标记:
+已有 unit/数据库目录/部署文件即 BLOCKED 且零变更; 清理只删
+本次创建且所有权 (inode/SHA256) 复核通过的资源. 质量检查器
+合成夹具 (`--synthetic-fixture` 声明或合成标记自动判定)
+输出 `synthetic_fixture=true`、`real_dialect_data=0`, 真实
+覆盖口径清零, 合成计数只在 `synthetic_fixture_*` 字段下,
+不统计为真实采集/当地核验/真实覆盖. 无 schema 迁移,
+真实方言数据仍为 0.

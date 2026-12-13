@@ -12,6 +12,14 @@
 
 核心口径: 条数(records)与点数(points, COUNT DISTINCT point_id)永远分开报告,
 同点多条只算 1 个点; D/E 永不计真实覆盖; 候选/建档/真实/核验/录音分开.
+
+fix10 合成数据隔离: 合成测试夹具 (--synthetic-fixture 显式声明, 或库内
+检出明确合成标记时自动判定, fail-closed) 的统计与真实方言覆盖严格隔离:
+输出 synthetic_fixture=true 与独立字段 real_dialect_data=0, 旧口径的
+真实覆盖字段 (coverage_summary_points / counts_records_vs_points /
+real_coverage_*) 一律为 0, 合成计数只出现在 synthetic_fixture_* 字段下,
+不得统计为真实采集、当地核验或真实方言覆盖. 业务流程一致性检查
+(issues/待审队列等) 照常保留, 不为消除统计数字删除安全测试.
 """
 import json, sys, collections, hashlib
 
@@ -26,7 +34,7 @@ def _points(records):
     return len({r.get("point_id") for r in records if r.get("point_id")})
 
 
-def check(records):
+def check(records, synthetic_fixture=False):
     issues = collections.defaultdict(list)
     active = [r for r in records if not r.get("withdrawn")]
     seen = {}
@@ -128,7 +136,9 @@ def check(records):
                   and r.get("verification_status") == "locally_verified"
                   and r.get("authorization_status") == "granted"]
     archived = [r for r in active if r.get("authenticity_grade") in ("A", "B", "C")]
-    return {
+    report = {
+        "synthetic_fixture": bool(synthetic_fixture),
+        "real_dialect_data": 0 if synthetic_fixture else None,
         "total_active": len(active),
         "grade_counts": dict(sorted(grades.items())),          # 条数
         "grade_points": grade_points,                          # 点数(DISTINCT)
@@ -145,9 +155,21 @@ def check(records):
         "issues": {k: v for k, v in issues.items()},
         "issue_counts": {k: len(v) for k, v in issues.items()},
     }
+    if synthetic_fixture:
+        # 合成计数移入 synthetic_fixture_*; 真实覆盖口径清零.
+        keys = ("real_coverage_records_AB_only",
+                "real_coverage_points_AB_only",
+                "verified_records_A_only", "verified_points_A_only",
+                "archived_records_ABC", "archived_points_ABC")
+        # 内层键名同样加 synthetic_ 前缀, 杜绝被误读为真实覆盖.
+        report["synthetic_fixture_coverage"] = {
+            "synthetic_" + k: report[k] for k in keys}
+        for k in keys:
+            report[k] = 0
+    return report
 
 
-def check_db(path):
+def check_db(path, synthetic_fixture=False):
     """读 schema v2 文件库: 条数/点数分开, 可用视图一致性, 审计/墓碑/复审队列."""
     import sqlite3
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -217,17 +239,55 @@ def check_db(path):
            OR (purpose='audio' AND audio_id NOT IN (SELECT audio_id FROM usable_audio))""")
     if stale:
         issues["stale_dataset_membership"] = stale
+    # 合成标记自动判定 (fail-closed): 明确合成夹具标记任一存在即按
+    # 合成隔离, 即使调用方忘记声明, 也不得污染真实覆盖统计.
+    synthetic_markers = {
+        "admin_division_data_version_synthetic": one(
+            "SELECT COUNT(*) FROM admin_division WHERE data_version='synthetic'"),
+        "data_source_license_synthetic": one(
+            "SELECT COUNT(*) FROM data_source WHERE license LIKE 'Synthetic-%'"),
+        "consent_document_ref_synthetic": one(
+            "SELECT COUNT(*) FROM consent_record WHERE document_ref='synthetic-doc'"),
+    }
     db.close()
-    return {"mode": "db", "coverage_summary_points": summary, "counts_records_vs_points": counts,
-            "pending_authorization_reviews": pending_reviews, "pending_rights_entities": pending_rights,
-            "issues": issues, "issue_counts": {k: (len(v) if isinstance(v, list) else v)
-                                               for k, v in issues.items()}}
+    detected = any(synthetic_markers.values())
+    is_synthetic = bool(synthetic_fixture or detected)
+    report = {"mode": "db",
+              "synthetic_fixture": is_synthetic,
+              "synthetic_fixture_declared": bool(synthetic_fixture),
+              "synthetic_markers_detected": synthetic_markers,
+              "real_dialect_data": 0 if is_synthetic else None,
+              "pending_authorization_reviews": pending_reviews,
+              "pending_rights_entities": pending_rights,
+              "issues": issues,
+              "issue_counts": {k: (len(v) if isinstance(v, list) else v)
+                               for k, v in issues.items()}}
+    if is_synthetic:
+        # 真实口径清零; 合成计数只在 synthetic_fixture_* 下报告.
+        report["coverage_summary_points"] = {k: 0 for k in summary}
+        report["counts_records_vs_points"] = {
+            k: {"records": 0, "points": 0} for k in counts}
+        # 内层键名同样加 synthetic_ 前缀 (real_AB -> synthetic_grade_AB),
+        # 杜绝合成计数被任何口径误读为真实采集/核验/覆盖.
+        report["synthetic_fixture_coverage_summary_points"] = {
+            "synthetic_" + k: v for k, v in summary.items()}
+        report["synthetic_fixture_counts_records_vs_points"] = {
+            ("synthetic_grade_AB" if k == "real_AB"
+             else "synthetic_" + k): v for k, v in counts.items()}
+    else:
+        report["coverage_summary_points"] = summary
+        report["counts_records_vs_points"] = counts
+    return report
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 3 and sys.argv[1] == "--db":
-        print(json.dumps(check_db(sys.argv[2]), ensure_ascii=False, indent=2))
+    args = [a for a in sys.argv[1:] if a != "--synthetic-fixture"]
+    synthetic = "--synthetic-fixture" in sys.argv[1:]
+    if len(args) >= 2 and args[0] == "--db":
+        print(json.dumps(check_db(args[1], synthetic_fixture=synthetic),
+                         ensure_ascii=False, indent=2))
     else:
-        with open(sys.argv[1], encoding="utf-8") as f:
+        with open(args[0], encoding="utf-8") as f:
             data = json.load(f)
-        print(json.dumps(check(data), ensure_ascii=False, indent=2))
+        print(json.dumps(check(data, synthetic_fixture=synthetic),
+                         ensure_ascii=False, indent=2))

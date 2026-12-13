@@ -7,9 +7,19 @@
 # 身份经可信连接读写但不能列/建/删/替换/读运维代码/连 socket.
 # 须 root + systemd 为 PID 1 的部署机/VM 运行; 合成数据, 真实
 # 方言数据仍为 0. 测试后拆除 unit 与部署目录, 保留证据 DB 副本.
-# 用法: python3 tests/test_stage2_fix9.py [evidence_db] [json]
+#
+# fix10 防误删: 本测试只允许在明确标记的专用一次性 VM 运行
+# (显式环境授权标记 + root 所有的标记文件, 见 _deployment_guard).
+# 入口先只读 preflight: 已有 unit/数据库目录/部署文件任一存在即
+# BLOCKED 退出, 不停服、不删文件、不覆盖数据库. 禁止开始时无条件
+# teardown 删除固定路径; 清理只针对本次创建且 inode/哈希复核
+# 通过的资源, 不符者保留并报告, 不以递归删除掩盖状态.
+# 用法: DIALECT_STAGE2_DISPOSABLE_VM=I-UNDERSTAND-THIS-IS-A-DISPOSABLE-VM \
+#   python3 tests/test_stage2_fix9.py [evidence_db] [json]
 import datetime, grp, hashlib, json, os, pwd, shutil, stat, subprocess
 import sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _deployment_guard import OwnedResources, preflight
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
@@ -40,26 +50,37 @@ def stat_info(path):
             "group": grp.getgrgid(st.st_gid).gr_name,
             "mode": oct(stat.S_IMODE(st.st_mode))}
 
-if os.geteuid() != 0 or open("/proc/1/comm").read().strip() != "systemd":
-    print("BLOCKED fix9 requires root with systemd as PID 1")
+def blocked_exit(reasons, snapshot):
+    """BLOCKED: 只写证据 JSON 并退出; 不停服/删文件/覆盖数据库."""
+    for reason in reasons:
+        print("BLOCKED", reason, flush=True)
     os.makedirs(os.path.dirname(JSON_PATH), exist_ok=True)
     with open(JSON_PATH, "w", encoding="utf-8") as f:
-        json.dump({"total": 1, "passed": 0, "blocked": 1, "results": [
-            {"name": "root+systemd harness", "pass": False,
-             "detail": "BLOCKED"}]}, f, ensure_ascii=False)
+        json.dump({"total": 1, "passed": 0, "blocked": 1,
+                   "synthetic_fixture": True, "real_dialect_data": 0,
+                   "blocked_reasons": reasons,
+                   "preflight_snapshot": snapshot,
+                   "results": [{"name": "preflight guard", "pass": False,
+                                "detail": "BLOCKED: " + "; ".join(reasons)}]},
+                  f, ensure_ascii=False, indent=1)
     sys.exit(2)
 
-def teardown():
-    run(["systemctl", "stop", "dialect-init.service"])
-    for p in (UNIT,):
-        if os.path.exists(p):
-            os.remove(p)
-    run(["systemctl", "daemon-reload"])
-    for p in ("/opt/dialect-operator", "/opt/dialect-runtime", DB_DIR, RUN_DIR):
-        shutil.rmtree(p, ignore_errors=True)
+# ===== fix10 前置检查 (只读, 在任何变更之前) =====
+# 1) root + systemd PID 1; 2) 专用一次性 VM 显式授权标记;
+# 3) 固定路径与 systemd unit 均不存在. 任一不满足立即 BLOCKED.
+if os.geteuid() != 0 or open("/proc/1/comm").read().strip() != "systemd":
+    blocked_exit(["fix9 requires root with systemd as PID 1"], {})
+preflight_ok, preflight_reasons, preflight_snapshot = preflight()
+evidence["preflight_snapshot"] = preflight_snapshot
+if not preflight_ok:
+    blocked_exit(preflight_reasons, preflight_snapshot)
+print("PREFLIGHT OK disposable-VM authorized, no existing deployment",
+      flush=True)
 
+owned = OwnedResources()   # 本次测试创建资源清单 (清理所有权证明)
+created_users = []         # 本次测试创建的系统账号 (预置账号不删)
+cleanup_report = None
 try:
-    teardown()
     for user in (OP, RT):
         try:
             pwd.getpwnam(user)
@@ -67,6 +88,8 @@ try:
             r = run(["useradd", "--system", "--no-create-home",
                      "--shell", "/usr/sbin/nologin", user])
             assert r.returncode == 0, r.stderr
+            created_users.append(user)
+    evidence["created_users"] = created_users
     op, rt = pwd.getpwnam(OP), pwd.getpwnam(RT)
     evidence["users"] = {"operator_uid": op.pw_uid, "operator_gid": op.pw_gid,
                          "runtime_uid": rt.pw_uid, "runtime_gid": rt.pw_gid}
@@ -79,6 +102,7 @@ try:
 
     # 部署运维代码 (0700/0600) 与运行时代码 (仅客户端+可信连接)
     os.makedirs("/opt/dialect-operator/tools")
+    owned.register("/opt/dialect-operator")
     for name in ("init_service.py", "init_database.py", "trusted_connection.py"):
         dst = f"/opt/dialect-operator/tools/{name}"
         shutil.copyfile(os.path.join(ROOT, "tools", name), dst)
@@ -90,6 +114,7 @@ try:
     for d in ("/opt/dialect-operator", "/opt/dialect-operator/tools"):
         os.chown(d, op.pw_uid, op.pw_gid); os.chmod(d, 0o700)
     os.makedirs("/opt/dialect-runtime/tools")
+    owned.register("/opt/dialect-runtime")
     os.chmod("/opt/dialect-runtime", 0o755)
     os.chmod("/opt/dialect-runtime/tools", 0o755)
     for name in ("init_database.py", "trusted_connection.py"):
@@ -97,14 +122,17 @@ try:
         shutil.copyfile(os.path.join(ROOT, "tools", name), dst)
         os.chmod(dst, 0o644)
     # 预置 fix8 错误归属目录, 验证 systemd 启动校正
-    os.makedirs(DB_DIR); os.chown(DB_DIR, 0, 0); os.chmod(DB_DIR, 0o755)
+    os.makedirs(DB_DIR); owned.register(DB_DIR)
+    os.chown(DB_DIR, 0, 0); os.chmod(DB_DIR, 0o755)
     shutil.copyfile(os.path.join(ROOT, "deploy", "dialect-init.service"), UNIT)
+    owned.register(UNIT)
     run(["systemctl", "daemon-reload"])
     r = run(["systemd-analyze", "verify", UNIT])
     evidence["systemd_analyze_verify"] = (r.stdout + r.stderr).strip()
     check("A1 systemd-analyze verify 通过", r.returncode == 0,
           evidence["systemd_analyze_verify"][-300:])
     r = run(["systemctl", "start", "dialect-init.service"])
+    owned.service_started = (r.returncode == 0)
     for _ in range(50):
         if os.path.exists(SOCK):
             break
@@ -114,6 +142,8 @@ try:
                    "dialect-init.service"]).stdout.strip() or 0)
     check("A2 systemd 实际启动服务", r.returncode == 0 and active == "active"
           and pid > 0 and os.path.exists(SOCK), f"active={active} pid={pid}")
+    if os.path.isdir(RUN_DIR):
+        owned.register(RUN_DIR)
     status = open(f"/proc/{pid}/status").read()
     fields = {ln.split(":")[0]: ln.split(":", 1)[1].strip()
               for ln in status.splitlines() if ":" in ln}
@@ -290,11 +320,23 @@ db.close(); print(json.dumps(out))
           and stat_info(DB_DIR)["group"] == RT,
           stat_info(DB_DIR) if os.path.isdir(DB_DIR) else "missing")
 finally:
-    teardown()
+    # 只清理本次创建且所有权复核通过的资源; 拒绝项保留并报告,
+    # 异常退出同样不无条件递归删除固定路径掩盖状态.
+    cleanup_report = owned.cleanup(run)
+    evidence["cleanup"] = cleanup_report
+    print("CLEANUP", json.dumps(cleanup_report, ensure_ascii=False),
+          flush=True)
+    if not cleanup_report["refused"]:
+        for user in created_users:
+            run(["userdel", user])
+    if cleanup_report["refused"]:
+        check("E1 清理拒绝项 (资源不属于本次测试, 已保留未删)",
+              False, cleanup_report["refused"])
 
 passed = sum(1 for x in results if x["pass"])
 with open(JSON_PATH, "w", encoding="utf-8") as f:
     json.dump({"total": len(results), "passed": passed, "blocked": 0,
+               "synthetic_fixture": True, "real_dialect_data": 0,
                "evidence": evidence, "results": results,
                "db_sha256": hashlib.sha256(
                    open(EVIDENCE_DB, "rb").read()).hexdigest()

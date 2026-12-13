@@ -35,3 +35,13 @@
   的补充组不赋予运行时用户任何权限。真实 systemd 启动、进程
   UID/GID/补充组、目录与 DB/journal stat、运行时读写与权限
   攻击见 tests/test_stage2_fix9.py 证据。
+
+- 部署测试防误删 (fix10): tests/test_stage2_fix9.py 只允许在明确
+  标记的专用一次性 VM 运行 (显式环境授权标记
+  `DIALECT_STAGE2_DISPOSABLE_VM` + root 所有的标记文件
+  `/etc/dialect-stage2-disposable-vm`, 测试自身永不创建标记).
+  入口只读 preflight: 已有 unit/数据库目录/部署文件任一存在或
+  systemd 已知该 unit, 立即 BLOCKED, 不停服、不删文件、不覆盖
+  数据库. 清理只针对本次创建且 inode/SHA256 复核通过的资源
+  (tests/_deployment_guard.py), 不符者保留并报告. 生产机器
+  不得放置标记文件, 不得运行该部署测试.
