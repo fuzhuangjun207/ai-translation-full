@@ -1,0 +1,100 @@
+$ node s01-v4/tests/s01-s02-integration.cjs
+PASS A/C 旧settings.apiKey迁移失败:getSettings().apiKey为空,旧明文保留,明确警告
+  [net:A迁移失败后] total=0 gemini=0 free=0 dialogs=0
+PASS D/E A迁移失败:识图+OCR+文本对话总网络请求=0,不用旧Key请求Gemini,不绕过授权发免费第三方
+  [net:A迁移成功识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+  [net:A迁移成功OCR+对话后] total=3 gemini=3 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent,https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent,https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS F A重试迁移成功:恢复识图,恰1次Gemini请求且鉴权头=迁移后会话Key,免费=0
+PASS B/C 旧persistentKey迁移失败:getSettings().apiKey为空,旧明文保留
+  [net:B迁移失败后] total=0 gemini=0 free=0 dialogs=0
+PASS D/E B迁移失败:识图+OCR+文本对话总网络请求=0,免费第三方=0
+  [net:B迁移成功识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS F B重试迁移成功:恢复识图,恰1次Gemini请求,旧明文已删,免费=0
+  [net:G冲突识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS G 冲突:有效会话Key不被旧明文覆盖,识图请求只用会话Key,两份均保留
+INTEGRATION TOTAL 7 PASS 0 FAIL
+EXIT=0
+
+$ node s01-v4/tests/s01-storage-security.cjs
+PASS 1 新安装默认session
+PASS 2 未指定模式仍session且localStorage无明文
+PASS 2b persistent入参降级session不写明文
+PASS 3 保存刷新同会话可用
+PASS 4 新浏览器会话不恢复旧Key
+PASS 5 localStorage所有键无明文(session/memory)
+PASS 6 加密长期只存密文
+PASS 7 解锁后才能用加密Key
+PASS 8 旧settings明文迁移后删除
+PASS 8b 旧persistent明文迁移后删除
+PASS 9 迁移失败明确警告不误报
+PASS 9b 清除失败明确报错
+PASS 10 旧settings明文迁移失败apiKey不返回明文且零请求
+PASS 11 旧persistent明文迁移失败apiKey不返回明文且零请求
+PASS 12 冲突两份不覆盖会话Key可用旧明文不用
+PASS 12b persistent冲突两份不覆盖
+PASS 13 重试迁移成功后恢复使用
+PASS 13b persistent重试迁移成功后恢复使用
+TOTAL 18 PASS 0 FAIL
+EXIT=0
+
+$ node s01-v4/tests/s02-fallback-consent.cjs
+PASS own-key attempted first
+PASS no free-channel request without consent
+PASS stop wording: 未发送给免费第三方，识别已停止
+PASS consent dialog shown once per sequence
+PASS after one-time consent free channel used
+PASS one-time grant expired after sequence
+PASS one-time grant NOT persisted in sessionStorage
+PASS next recognition asks again
+PASS concurrent: both eventually recognized
+PASS concurrent: one-time grant did NOT cover second photo (dialogs=2)
+PASS concurrent: second photo denied stops
+PASS concurrent: denied photo made 0 free requests (total free=1 from first)
+PASS session grant covers subsequent recognition
+PASS session mode recorded
+PASS sessionGrant true
+PASS revoke button visible in UI after session grant
+PASS revoke clears grant immediately
+PASS revoke button removed after revoke
+PASS after revoke next recognition asks again
+PASS storage unavailable: current photo still allowed once
+PASS storage unavailable: grant NOT claimed saved
+PASS storage unavailable: explicit downgrade notice
+PASS storage unavailable: next recognition asks again
+PASS before close: session grant active
+PASS after browser close (session cleared): asks again, 0 free requests
+PASS deny then next photo re-asks and one-time succeeds (no denied residue)
+PASS free all-429: own-key once, free requests exactly 2 then stop (no retry burn) (ownCalls=1, freeCalls=2)
+PASS gemini own-key success returns result
+PASS gemini AQ key: exactly 1 request to native generateContent endpoint
+PASS gemini request: x-goog-api-key header (no Bearer) + inline_data image part
+PASS gemini success: OVH/free calls=0, no consent dialog
+PASS gemini fail + deny: consent asked, free calls=0
+PASS gemini fail + once: re-asked, free requests capped at 2
+PASS quota exhausted: explicit message, stopped, no infinite retry
+PASS gemini selected but no key: explicit incomplete error
+PASS gemini incomplete: zero network requests (photo not sent anywhere)
+PASS provider=free: free chain only, leftover key not used
+PASS providers retained: gemini/openai/deepseek/qwen/custom presets
+PASS gemini 2.5 model 404: auto-fallback to gemini-3.5-flash-lite succeeds
+PASS gemini model fallback success: free calls=0, no consent dialog
+PASS preset + text fallback model = gemini-3.5-flash-lite
+S02 TEST 41/41 PASS
+EXIT=0
+
+$ node s01-v4/tests/ocr-vision-once.cjs
+PASS 普通英文海报: 段数2 请求1次 3ms
+PASS 多段说明书: 段数2 请求1次 2ms
+PASS 小字体: 段数1 请求1次 1ms
+PASS 中英混合: 段数2 请求1次 1ms
+PASS 底部文字: 段数2 请求1次 1ms
+PASS 倾斜光线: 段数1 请求1次 1ms
+PASS 长段落: 段数1 请求1次 1ms
+PASS 去重: 重复段只留一份(2段)
+PASS 防复制冒充: 英文原文不当中文译文
+PASS Gemini原生端点+x-goog-api-key
+PASS inline_data图片+temp0+8192tokens+JSON模式
+PASS 提示词含完整/顺序/去重/禁止凭空
+
+12/12 PASS
+EXIT=0
