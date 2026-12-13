@@ -1292,12 +1292,28 @@ function (e) { box.fail(e, runBtn, goSettings);});
     passWrap.appendChild(passLabel);
     var passInput = document.createElement('input');
     passInput.id = 'paiPassInput';
-    passInput.type = 'password'; passInput.autocomplete = 'off';
+    passInput.type = 'password'; passInput.autocomplete = 'off'; passInput.setAttribute('autocapitalize','none'); passInput.setAttribute('autocorrect','off'); passInput.spellcheck = false;
     passInput.placeholder = '输入加密口令或解锁口令';
     passWrap.appendChild(passInput);
     var unlockBtn = el('button', 'pai-btn pai-primary', '🔓 解锁'); unlockBtn.type = 'button'; unlockBtn.id = 'paiUnlockBtn';
-    unlockBtn.style.cssText = 'display:block;width:100%;min-height:48px;font-size:17px;margin-top:8px';
+    unlockBtn.style.cssText = 'display:block;width:100%;min-height:48px;font-size:17px;margin-top:8px;pointer-events:auto;position:relative;z-index:2;touch-action:manipulation';
     passWrap.appendChild(unlockBtn);
+    var passHint = el('div', 'pai-src', ''); passHint.id = 'paiPassHint';
+    passWrap.appendChild(passHint);
+    var unlockMsg = el('div', 'pai-err', ''); unlockMsg.id = 'paiUnlockMsg'; unlockMsg.setAttribute('role','status'); unlockMsg.style.cssText = 'display:none;font-size:15px;font-weight:600';
+    passWrap.appendChild(unlockMsg);
+    function showUnlockMsg(text, ok) {
+      unlockMsg.textContent = text;
+      unlockMsg.style.display = 'block';
+      unlockMsg.style.background = ok ? '#e8f7ee' : '#fef2f2';
+      unlockMsg.style.color = ok ? '#15803d' : '#b91c1c';
+      unlockMsg.scrollIntoView({ block: 'center' });
+    }
+    function passValue() { return (passInput.value || '').trim(); }
+    passInput.addEventListener('input', function () {
+      var n = passValue().length;
+      passHint.textContent = n ? ('已输入 ' + n + ' 位口令（首尾空格会自动去掉，保存和解锁必须完全一致）') : '';
+    });
     byokWrap.appendChild(passWrap);
     var lockedEncrypted = false;
     function syncPassVisibility() {
@@ -1380,24 +1396,31 @@ function (e) { box.fail(e, runBtn, goSettings);});
         if (!/^https?:\/\//.test(s.baseURL)) { errBox.textContent = 'baseURL 需以 http:// 或 https:// 开头。'; errBox.style.display = ''; return; }
         if (!s.model) { errBox.textContent = '请填写 model（模型名）。'; errBox.style.display = ''; return; }
         if (!s.apiKey) { errBox.textContent = '请填写 API Key；没有 Key 可切回免费通道。'; errBox.style.display = ''; return; }
-        if (s.keyStorageMode === 'encrypted' && !lockedEncrypted && (passInput.value || '').length < 8) { errBox.textContent = '❌ 已选口令加密保存，请先在下方输入至少 8 位加密口令，再点保存设置。'; errBox.style.display = ''; passInput.focus(); return; }
+        if (s.keyStorageMode === 'encrypted' && !lockedEncrypted && passValue().length < 8) { errBox.textContent = '❌ 已选口令加密保存，请先在下方输入至少 8 位加密口令，再点保存设置。'; errBox.style.display = ''; passInput.focus(); return; }
       }
       saveBtn.disabled = true; testBtn.disabled = true; clearKeyBtn.disabled = true; clearBtn.disabled = true;
-      saveSettings(s, passInput.value).then(function () {
+      saveSettings(s, passValue()).then(function () {
         passInput.value = '';
         fill(); refreshBadge();
-        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label;
+        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label; if (modeSel.value === 'encrypted') showUnlockMsg('✅ 已加密保存。刷新页面后 Key 会锁定，输入同一口令点「解锁」。', true);
       }).catch(function (e) { errBox.textContent = '保存失败：' + e.message; errBox.style.display = ''; })
       .then(function () { saveBtn.disabled = false; testBtn.disabled = false; clearKeyBtn.disabled = false; clearBtn.disabled = false; });
     });
     unlockBtn.addEventListener('click', function () {
       errBox.style.display = 'none';
-      unlockBtn.disabled = true;
-      global.__keyStore.unlock(passInput.value).then(function () {
-        passInput.value = ''; fill(); refreshBadge();
+      var pw = passValue();
+      if (!pw) { showUnlockMsg('❌ 请先输入解锁口令，再点解锁。', false); passInput.focus(); return; }
+      unlockBtn.disabled = true; unlockBtn.textContent = '正在解锁…';
+      showUnlockMsg('正在解锁，请稍候…', true);
+      global.__keyStore.unlock(pw).then(function () {
+        passInput.value = ''; passHint.textContent = ''; fill(); refreshBadge();
         status.textContent = '✅ 已解锁加密保存的 Key（仅驻内存，刷新后需重新解锁）。';
-      }).catch(function (e) { errBox.textContent = '❌ 口令错误或解锁失败：' + e.message; errBox.style.display = ''; })
-      .then(function () { unlockBtn.disabled = false; });
+        showUnlockMsg('✅ 解锁成功，API Key 已回填到上方输入框。', true);
+      }).catch(function (e) {
+        errBox.textContent = '❌ 口令错误或解锁失败：' + e.message; errBox.style.display = '';
+        showUnlockMsg('❌ 解锁失败：口令不正确（已输入 ' + pw.length + ' 位，首尾空格已去掉）。请确认与加密保存时完全一致，再重试。', false);
+        passInput.focus(); passInput.select();
+      }).then(function () { unlockBtn.disabled = false; unlockBtn.textContent = '🔓 解锁'; });
     });
     clearKeyBtn.addEventListener('click', function () {
       if (!confirm('确定清除本机保存的 API Key？')) return;
@@ -1410,7 +1433,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     });
     testBtn.addEventListener('click', function () {
       // 先保存再测，保证测的是当前填写内容
-      var pendingSave = saveSettings(collect(), passInput.value);
+      var pendingSave = saveSettings(collect(), passValue());
       errBox.style.display = 'none';
       testBtn.disabled = true; testBtn.textContent = '测试中…';
       status.textContent = '正在真实调用一次（发送「请只回复：连接成功」）…';

@@ -378,3 +378,139 @@ INFO localStorage出现=0 sessionStorage=0 sourceMappingURL=0
 NOTE assets为React预构建压缩bundle,无sourcemap,无法逐行对应源码;正则扫描不能证明无运行时拼接键名/编码还原。
 ASSETS SCAN PASS
 exit=0
+=== v13 unlock fix 2026-12-13T12:05:16+00:00 ===
+$ node tests/d4-static-scan.cjs source
+PASS R1 键名字面量仅 key-store.js :: NONE
+PASS R2 key-store 无空 catch :: NONE
+PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
+PASS R4 key-store 外无直接写/删 Key 键 :: NONE
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+PASS R7 无拆分/拼接 Key 键名片段 :: NONE
+PASS R8 无 eval/Function/括号式存储访问 :: NONE
+PASS R9 无别名解构 __keyStore 异步方法 :: NONE
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN PASS
+exit=0
+$ node tests/d4-fixture-test.cjs
+PASS R1 键名字面量仅 key-store.js :: NONE
+PASS R2 key-store 无空 catch :: NONE
+PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
+PASS R4 key-store 外无直接写/删 Key 键 :: NONE
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+PASS R7 无拆分/拼接 Key 键名片段 :: NONE
+PASS R8 无 eval/Function/括号式存储访问 :: NONE
+PASS R9 无别名解构 __keyStore 异步方法 :: NONE
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN PASS
+
+clean exit=0
+FAIL R1 键名字面量仅 key-store.js :: evil.js:1 proai.settings.v1
+PASS R2 key-store 无空 catch :: NONE
+FAIL R3 异步 Key 操作均 await/return/then/catch :: evil.js:2 clearKey 未等待/未处理
+FAIL R4 key-store 外无直接写/删 Key 键 :: evil.js 直接写 Key 键: localStorage.setItem('proai.settings.v1','x')
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+FAIL R7 无拆分/拼接 Key 键名片段 :: evil.js:1 片段 proai.; evil.js:1 片段 settings.v1; evil.js:3 片段 proai.; evil.js:3 片段 settings.v1; evil.js:3 疑似拼接键名
+FAIL R8 无 eval/Function/括号式存储访问 :: evil.js:3 括号式存储访问; evil.js:5 eval/Function
+FAIL R9 无别名解构 __keyStore 异步方法 :: evil.js:4 解构别名异步方法
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN FAIL 6
+
+evil exit=1
+PASS evil fixture correctly FAIL
+TOTAL PASS
+exit=0
+$ node tests/s01-final-test.cjs
+PASS A session保存刷新恢复
+PASS A memory刷新失效无残留
+PASS A encrypted保存刷新锁定解锁换Key无口令拒绝
+PASS A 非敏感保留密文+口令错拒绝
+PASS B 迁移SS写失败保留明文警告刷新持续
+PASS B 迁移SS回读异值保留明文
+PASS D 迁移双副本中断续清理幂等
+PASS C 迁移冲突双保留
+PASS B session保存SS失败旧权威不变
+PASS B 加密写失败旧密文不变
+PASS B 清除remove失败明确失败Key仍在
+PASS B 存储不可用清除/保存失败
+PASS A 清除成功四处空刷新无Key
+PASS D 导入journal中断恢复回滚含删新增键
+PASS A/B 导入成功删journal/失败回滚
+PASS B 导入journal写失败不开始
+PASS C 并发保存串行最终一致
+PASS B 设置损坏不覆盖区分状态
+PASS B 解锁删SS失败不回退旧Key警告
+PASS C 切模式三两切换权威唯一
+TOTAL 20 PASS 0 FAIL
+exit=0
+$ node tests/s01-v4-regression.cjs
+PASS 正常导入登记键写入成功
+PASS 未登记键写入被拒且回滚
+PASS settingsSnapshot为null导入未开始
+PASS 计划snapshot缺键导入未开始
+PASS 计划snapshot多键/重复/Key键被拒
+PASS 快照过期与当前不一致终止
+PASS 设置快照不一致终止
+PASS 损坏journal不误报恢复且保留
+PASS 有效journal中断恢复回滚验证
+PASS journal回滚写入失败不报恢复成功
+PASS 并发导入串行第二快照过期被拒
+PASS 并发保存与导入串行一致
+PASS writeKey非字符串被拒回滚
+PASS settingsSnapshot截断/缺字段journal恢复失败保留原数据与journal
+PASS settingsSnapshot缺字段导入计划被拒未开始
+TOTAL 15 PASS 0 FAIL
+exit=0
+$ node tests/s01-import-integration.cjs
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS 真实文件导入成功:设置恢复+Key保留+提示
+PASS 导入写入失败:回滚旧值+Key保留+失败提示
+PASS journal中断恢复:刷新后数据回滚+界面明确提示已回滚
+PASS pro-ai设置面板显示journal恢复回滚提示
+PASS 导入前快照getItem异常:导入不开始+原数据不变+明确失败提示
+TOTAL 5 PASS 0 FAIL
+exit=0
+$ node tests/s01-old41-gap.cjs
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS 1会话结束后Key失效
+PASS 4导入回滚后刷新重新解锁
+PASS 5加密锁定空Key改非敏感保留
+PASS 6切会话写入失败原加密不变
+PASS 3设置风险文案正确
+PASS 2导出不含Key密码哈希盐
+PASS 7数据面板清除失败UI明确提示不误报
+PASS 3b设置界面风险文案真实浏览器可见
+PASS 3c真实首页入口进设置风险文案可见
+PASS 3d移动端服务商始终可见切换显示BYOK
+PASS 3e真实入口加密保存刷新锁定错对口令解锁
+TOTAL 11 PASS 0 FAIL
+exit=0
+$ node tests/smoke.cjs
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+{"saveOk":true,"a":"SMOKE","clearOk":true,"b":"","hasKey":false,"residue":{"settingsRaw":"{\"provider\":\"custom\",\"baseURL\":\"https://x\",\"model\":\"m\",\"freeEnabled\":true,\"keyStorageMode\":\"session\"}","sessionRaw":null,"encRaw":null},"w":[]}
+pageerrors []
+PASS smoke: 无pageerror+保存成功+清除成功+无残留
+exit=0
+$ node tests/assets-scan.cjs
+FILE index-ByxmakCm.js bytes=479403 sha256=5d999ac066e2d8f643acf66464da2b3cf4db44781242ecd7dfcef7288fd03843
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=4 sessionStorage=0 sourceMappingURL=0
+FILE index-Co7-TMXQ.css bytes=35727 sha256=aa15b00b3322f7777262bced144cf227d7662d2a723df9c4656a2e5f67e395c6
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=0 sessionStorage=0 sourceMappingURL=0
+NOTE assets为React预构建压缩bundle,无sourcemap,无法逐行对应源码;正则扫描不能证明无运行时拼接键名/编码还原。
+ASSETS SCAN PASS
+exit=0
