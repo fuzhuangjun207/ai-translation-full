@@ -1,0 +1,20 @@
+# Round13 evidence index
+
+```text
+b30219e8d9acf26f260200ef4b45a99fc7d093bfccbde329bff642dc424a5e95  evidence/round13/chromium-round13.png
+c1979404989e96d889a0e5f6c96aa41672409ff045ee708825a094059d105a98  evidence/round13/ocr-round13.png
+9c3e78cadb6a1f4f290c44bd6a705ce6ea67d8b45e43c746a47ddfbafd11a17d  evidence/round13/r13-chromium.log
+b94ee80183fe4cfa05978f5fbca827447790e5650a82fae93a90c6919fe5d88c  evidence/round13/r13-ocr.log
+61b1dbe3a98a99551d91e53241b3c412e702d94daa479bf9a5fe16415a57b31c  evidence/round13/r13-webkit.log
+c5742e6a306e4840748275c30838ff9023ed37217844ff1d343b863d9852a22c  evidence/round13/results.json
+7029960b6f95a8e2624cf898ed05cac4d765c92a619824c06139a04e64096ee7  evidence/round13/webkit-round13.png
+fc512f08706c56877151f044c22086a6c921865d93fb3f51be643d90eb514994  evidence/round13-sentence/chromium-sentence.png
+031107f23ecb486bfab507d417fc4a47deae5697da8b2b92593b33fbfc9b6963  evidence/round13-sentence/r13-sentence-first-run.log
+6f3d242ad7a908a9a5bb3bd6a177026240301662726dcd3b1356844cd26894c5  evidence/round13-sentence/r13-sentence-second-run.log
+226c4c2ce6759c06db63c9ce7b91a2b06aa4e86161af9fb61fb027c3f7b8eacb  evidence/round13-sentence/r13-sentence.log
+2952107722340e70ae4d4cd52b8a47fe54b14250bacf698546b2276b90b1d7b5  evidence/round13-sentence/results.json
+f6630ee48b5e54bc8ce0c3234bbcf95dc1080dacee7195b6c84e9ed3f7362458  evidence/round13-sentence/webkit-sentence.png
+```
+
+round13/: 29项原始JSON+双引擎/OCR日志+截图;首跑24/29二跑26/29见S03_ROUND13_TIMEOUT.md。
+round13-sentence/: 逐句12项JSON+最终/首跑/二跑日志+截图。

@@ -1,0 +1,14 @@
+PASS webkit-mm-fail-google-ok MyMemory失败后Google成功 :: {"ok":"译:mm fail google ok 0.4540842242877309"} by={"MyMemory":1,"Google":1}
+PASS webkit-long-cache-lang 正常长文本+段缓存复用+切语言 :: reqFirst=2 reqTotal=3 ja=译:lang switch 0.11696710458183646
+PASS webkit-both-fail 双源失败:有界重试4请求后报错 :: elapsed=2493 reqs=4 r={"err":"Error","msg":"http 500"}
+PASS webkit-scaled-total 缩放总截止4s:双慢只请求首引擎即取消 :: elapsed=4754 reqs=1 by={"MyMemory":1} r={"err":"TranslateTotalTimeout","code":"TOTAL_TIMEOUT","msg":"翻译总超时:整个任务超过4秒已取消(第1/1段),请点重试"} failed=["Load request cancelled"] diag=[{"taskId":1,"engine":"-","event":"cancel","reason":"total-timeout","atMs":4001},{"taskI
+PASS webkit-ui-ok 正常短文本翻译 :: mock200
+PASS webkit-ui-history 历史落库 :: history contains source
+PASS webkit-long-seg-total 长文本分段中触发总超时且不再请求 :: reqs=4->4 r={"err":"TranslateTotalTimeout","code":"TOTAL_TIMEOUT","msg":"翻译总超时:整个任务超过3秒已取消(第4/8段),请点重试"}
+PASS webkit-single15-google-mm 真单次15s超时后MyMemory成功(Google优先) :: elapsed=15114 by={"Google":1,"MyMemory":1} failed=["Load request cancelled"] diag=[{"taskId":1,"engine":"Google","event":"fail","startMs":12,"endMs":15014,"error":"SingleRequestTimeout:single request timeout 15000ms","cancelReason":null},{"taskId":1,"engine":"
+PASS webkit-total-timeout-30s 真30秒总超时:提示/Abort/不再新请求/重试入口 :: errAfterMs=31201 reqs=1->3->3 byEngine={"MyMemory":2,"Google":1} requestfailed=["Load request cancelled","Load request cancelled"] cancels=[] retry={"n":1,"disabled":false}
+PASS webkit-timeout-retry-newtask 总超时后点重试=新任务并成功 :: newTaskOk=true
+PASS webkit-clear-cancel 清空输入取消在途任务 :: reqsAtClear=5 now=5 cancels=[{"taskId":4,"engine":"-","event":"cancel","reason":"input-cleared","atMs":2146}]
+PASS webkit-supersede 改输入取消旧任务,旧结果不覆盖新结果 :: cancels=[{"taskId":4,"engine":"-","event":"cancel","reason":"input-cleared","atMs":2146},{"taskId":5,"engine":"-","event":"cancel","reason":"superseded-by-new-input","atMs":2225}]
+PASS webkit-pageerrors pageerror :: none
+TOTAL 13 PASS 13 FAIL 0 BLOCKED 0

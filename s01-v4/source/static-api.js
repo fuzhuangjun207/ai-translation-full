@@ -480,8 +480,9 @@
     return task;
   }
   function totalTimeoutError(task) {
-    var e = new Error("翻译总超时:整个任务超过" + Math.round(task.deadlineMs / 1000) + "秒已取消(第" +
-      Math.max(1, task.segIndex) + "/" + Math.max(1, task.segTotal) + "段),请点重试");
+    var phase = task.sentenceTotal ? "逐句第" + Math.max(1, task.sentenceIndex) + "/" + task.sentenceTotal + "句"
+      : "第" + Math.max(1, task.segIndex) + "/" + Math.max(1, task.segTotal) + "段";
+    var e = new Error("翻译总超时:整个任务超过" + Math.round(task.deadlineMs / 1000) + "秒已取消(" + phase + "),请点重试");
     e.name = "TranslateTotalTimeout"; e.code = "TOTAL_TIMEOUT"; e.taskId = task.id; return e;
   }
   function cancelledError(task) {
@@ -490,7 +491,7 @@
   }
   function checkTask(task) {
     if (!task) return;
-    if (task.cancelReason === "total-timeout" || task.remaining() <= 0) throw totalTimeoutError(task);
+    if (task.cancelReason === "total-timeout" || task.remaining() <= 0) { task.cancel("total-timeout"); throw totalTimeoutError(task); }
     if (task.cancelReason) throw cancelledError(task);
   }
   window.__cancelMainTranslate = function (reason) { if (activeMainTask) activeMainTask.cancel(reason || "cancelled-by-user"); };
@@ -522,7 +523,7 @@
       return j;
     } catch (e) {
       var out = e;
-      if (task && (task.cancelReason === "total-timeout" || task.remaining() <= 0)) out = totalTimeoutError(task);
+      if (task && (task.cancelReason === "total-timeout" || task.remaining() <= 0)) { task.cancel("total-timeout"); out = totalTimeoutError(task); }
       else if (task && task.cancelReason) out = cancelledError(task);
       else if (timedOutSingle || (e && e.name === "AbortError")) { out = new Error("single request timeout " + singleMs + "ms"); out.name = "SingleRequestTimeout"; out.code = "SINGLE_TIMEOUT"; }
       diagPush({ taskId: task ? task.id : 0, engine: engineName || "-", event: "fail", startMs: task ? t0 - task.startedAt : 0, endMs: task ? Date.now() - task.startedAt : Date.now() - t0, error: out.name + ":" + out.message, cancelReason: task ? task.cancelReason : null });
@@ -945,8 +946,11 @@
         var sentences = [];
         if (a.sentenceBySentence) {
           var parts = a.text.split(/(?<=[。！？.!?…；;])\s*/).filter(Boolean);
-          for (var i = 0; i < parts.length; i++)
+          task.sentenceTotal = parts.length;
+          for (var i = 0; i < parts.length; i++) {
+            task.sentenceIndex = i + 1;
             sentences.push({ source: parts[i], translation: await translateText(parts[i], from, to, { task: task }) });
+          }
         }
         return { translation: translation, sentences: sentences, fromLang: from, toLang: to };
       } finally { task.finish(); }
