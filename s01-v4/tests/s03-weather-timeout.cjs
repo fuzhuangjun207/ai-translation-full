@@ -105,9 +105,9 @@ async function scenarios(eng,browser,origin){
  run(async function supersede(){
   const mode={delay:{forecast:6000}};const {ctx,pg,errs,failed,st}=await mockPage(browser,origin,mode);
   await startQuery(pg,'北京天气怎么样','zh',{deadlineMs:10000,singleMs:8000});
-  await pg.waitForTimeout(800);mode.delay.forecast=0;
+  await pg.waitForTimeout(1800);mode.delay.forecast=0;
   const r2=await query(pg,'上海天气怎么样','zh',{deadlineMs:5000,singleMs:2000});
-  const r1=await pg.evaluate(()=>window.__wq);const d=await diag(pg);
+  const r1=await pg.evaluate(()=>window.__wq);await pg.waitForTimeout(700);const d=await diag(pg);
   log(eng+'-supersede','新天气查询取代旧查询:旧Abort取消新成功',
    !r1.ok&&r1.code==='WEATHER_CANCELLED'&&/superseded/.test(r1.error)&&r2.ok&&r2.name.includes('上海')&&abortEvidence(failed,st)&&!errs.length?'PASS':'FAIL',
    `r1=${JSON.stringify(r1)} r2=${JSON.stringify(r2)} reqs=${JSON.stringify(st.reqs)} failed=${JSON.stringify(failed)} cancels=${JSON.stringify(d.filter(x=>x.event==='cancel'))}`,{...M,scaled:true});
@@ -117,9 +117,9 @@ async function scenarios(eng,browser,origin){
   const mode={delay:{}};const {ctx,pg,errs,failed,st}=await mockPage(browser,origin,mode);
   const r0=await query(pg,'北京天气怎么样');mode.delay.forecast=6000;
   await startQuery(pg,'上海天气怎么样','zh',{deadlineMs:10000,singleMs:8000});
-  await pg.waitForTimeout(800);
+  await pg.waitForTimeout(1800);
   await pg.evaluate(()=>{const b=[...document.querySelectorAll('#weather-card button')].find(x=>x.textContent==='关闭');if(b)b.click()});
-  const r1=await pg.evaluate(()=>window.__wq);
+  const r1=await pg.evaluate(()=>window.__wq);await pg.waitForTimeout(700);
   log(eng+'-close-card-cancel','关闭天气卡片取消在途查询',
    r0.ok&&!r1.ok&&/weather-card-closed/.test(r1.error)&&abortEvidence(failed,st)&&!errs.length?'PASS':'FAIL',
    `r0=${JSON.stringify(r0)} r1=${JSON.stringify(r1)} failed=${JSON.stringify(failed)}`,{...M,scaled:true});
