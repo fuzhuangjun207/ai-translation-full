@@ -20,13 +20,13 @@ async function main() {
     const ctx = await browser.newContext();
     const pg = await ctx.newPage();
     pg.on('dialog', d => d.accept());
-    await pg.goto(url);
+    await pg.goto(url,{waitUntil:'domcontentloaded'});
     await pg.waitForFunction(() => window.__keyStore && window.__batch1Panel, null, { timeout: 15000 });
     return { ctx, pg };
   }
   async function seedKeyAndOpen(pg) {
     await pg.evaluate(async () => {
-      localStorage.setItem('appearance-theme', 'dark');
+      window.AppearanceTheme.apply('deepblue');
       await window.__keyStore.saveSettings({ provider: 'custom', baseURL: 'https://x', model: 'old-model', apiKey: 'KEEPME', keyStorageMode: 'session', freeEnabled: true });
       window.__batch1Panel.open();
     });
@@ -35,12 +35,28 @@ async function main() {
   function backupFile(data) {
     return { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'ai-translation', version: 3, exportedAt: new Date().toISOString(), data })) };
   }
+
+  async function themeTriple(pg) {
+    await pg.reload({waitUntil:'domcontentloaded'});
+    await pg.waitForFunction(() => window.AppearanceTheme, null, { timeout: 15000 });
+    return pg.evaluate(() => ({
+      raw: localStorage.getItem('appearance-theme'),
+      current: window.AppearanceTheme.current(),
+      display: document.documentElement.getAttribute('data-appearance'),
+      mode: document.documentElement.getAttribute('data-theme-mode')
+    }));
+  }
+  function assertThemeTriple(tri, expected) {
+    assert.strictEqual(tri.raw, expected, 'localStorage原始值');
+    assert.strictEqual(tri.current, expected, '主题系统当前值');
+    assert.strictEqual(tri.display, expected, '页面最终显示data-appearance');
+  }
   const settingsData = { provider: 'custom', baseURL: 'https://y', model: 'imported-model', freeEnabled: true, keyStorageMode: 'session', apiKey: 'EVILKEY' };
 
   await t('真实文件导入成功:设置恢复+Key保留+提示', async () => {
     const { ctx, pg } = await freshPage();
     await seedKeyAndOpen(pg);
-    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'light', 'proai.settings.v1': settingsData }));
+    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'sakura', 'proai.settings.v1': settingsData }));
     await pg.waitForFunction(() => document.querySelector('#b1msg').textContent.includes('恢复完成'), null, { timeout: 15000 });
     const out = await pg.evaluate(() => ({
       msg: document.querySelector('#b1msg').textContent,
@@ -51,11 +67,12 @@ async function main() {
       journal: localStorage.getItem('proai.import.journal.v1')
     }));
     assert(out.msg.includes('本机 Key 已保留'), out.msg);
-    assert.strictEqual(out.theme, 'light');
+    assert.strictEqual(out.theme, 'sakura');
     assert.strictEqual(out.model, 'imported-model');
     assert.strictEqual(out.apiKey, 'KEEPME');
     assert(!out.settingsRaw.includes('EVILKEY') && !out.settingsRaw.includes('apiKey'), out.settingsRaw);
     assert.strictEqual(out.journal, null);
+    assertThemeTriple(await themeTriple(pg), 'sakura');
     await ctx.close();
   });
 
@@ -66,14 +83,14 @@ async function main() {
       window.__faultCount = 0;
       const orig = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
-        if (k === 'appearance-theme' && v === 'light' && window.__faultCount === 0) {
+        if (k === 'appearance-theme' && v === 'sakura' && window.__faultCount === 0) {
           window.__faultCount++;
           throw new Error('QuotaExceededError injected');
         }
         return orig.call(this, k, v);
       };
     });
-    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'light', 'proai.settings.v1': settingsData }));
+    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'sakura', 'proai.settings.v1': settingsData }));
     await pg.waitForFunction(() => document.querySelector('#b1msg').textContent.includes('导入失败'), null, { timeout: 15000 });
     const out = await pg.evaluate(() => ({
       msg: document.querySelector('#b1msg').textContent,
@@ -84,24 +101,25 @@ async function main() {
       faultCount: window.__faultCount
     }));
     assert(out.faultCount >= 1, '故障注入未触发');
-    assert.strictEqual(out.theme, 'dark', '应回滚到导入前');
+    assert.strictEqual(out.theme, 'deepblue', '应回滚到导入前');
     assert.strictEqual(out.model, 'old-model', '设置不应被部分恢复');
     assert.strictEqual(out.apiKey, 'KEEPME');
     assert.strictEqual(out.journal, null);
+    assertThemeTriple(await themeTriple(pg), 'deepblue');
     await ctx.close();
   });
 
   await t('journal中断恢复:刷新后数据回滚+界面明确提示已回滚', async () => {
     const { ctx, pg } = await freshPage();
     await pg.evaluate(async () => {
-      localStorage.setItem('appearance-theme', 'light'); // 中断时已写入的新值
+      window.AppearanceTheme.apply('sakura'); // 中断时已写入的新值
       localStorage.setItem('proai.import.journal.v1', JSON.stringify({
         id: 'imp-test', startedAt: new Date().toISOString(), phase: 'started',
-        targetKeys: ['appearance-theme'], snapshot: { 'appearance-theme': 'dark' },
+        targetKeys: ['appearance-theme'], snapshot: { 'appearance-theme': 'deepblue' },
         settingsSnapshot: { provider: 'custom', baseURL: 'https://x', model: 'old-model', freeEnabled: true, keyStorageMode: 'session' }
       }));
     });
-    await pg.reload();
+    await pg.reload({waitUntil:'domcontentloaded'});
     await pg.waitForFunction(() => window.__keyStore && window.__batch1Panel, null, { timeout: 15000 });
     const out = await pg.evaluate(() => {
       window.__batch1Panel.open();
@@ -113,25 +131,26 @@ async function main() {
         msg: document.querySelector('#b1msg').textContent
       };
     });
-    assert.strictEqual(out.theme, 'dark');
+    assert.strictEqual(out.theme, 'deepblue');
     assert.strictEqual(out.journal, null);
     assert.strictEqual(out.state, 'recovered');
     assert(out.notice.includes('已自动回滚'), out.notice);
     assert(out.msg.includes('已自动回滚'), '界面未展示回滚提示: ' + out.msg);
+    assertThemeTriple(await themeTriple(pg), 'deepblue');
     await ctx.close();
   });
 
   await t('pro-ai设置面板显示journal恢复回滚提示', async () => {
     const { ctx, pg } = await freshPage();
     await pg.evaluate(async () => {
-      localStorage.setItem('appearance-theme', 'light');
+      window.AppearanceTheme.apply('sakura');
       localStorage.setItem('proai.import.journal.v1', JSON.stringify({
         id: 'imp-proai', startedAt: new Date().toISOString(), phase: 'started',
-        targetKeys: ['appearance-theme'], snapshot: { 'appearance-theme': 'dark' },
+        targetKeys: ['appearance-theme'], snapshot: { 'appearance-theme': 'deepblue' },
         settingsSnapshot: { provider: 'custom', baseURL: 'https://x', model: 'old-model', freeEnabled: true, keyStorageMode: 'session' }
       }));
     });
-    await pg.reload();
+    await pg.reload({waitUntil:'domcontentloaded'});
     await pg.waitForFunction(() => window.__keyStore && window.ProAI, null, { timeout: 15000 });
     const out = await pg.evaluate(() => {
       const host = document.createElement('div'); host.id = 'proai-test-host'; document.body.appendChild(host);
@@ -142,10 +161,11 @@ async function main() {
         journal: localStorage.getItem('proai.import.journal.v1'),
         state: window.__keyStore.getSettings().importRecoveryState, errs };
     });
-    assert.strictEqual(out.theme, 'dark');
+    assert.strictEqual(out.theme, 'deepblue');
     assert.strictEqual(out.journal, null);
     assert.strictEqual(out.state, 'recovered');
     assert(out.errs.some(x => x.includes('已自动回滚')), 'pro-ai面板未显示回滚提示: ' + JSON.stringify(out.errs));
+    assertThemeTriple(await themeTriple(pg), 'deepblue');
     await ctx.close();
   });
 
@@ -164,7 +184,7 @@ async function main() {
         return orig.call(this, k);
       };
     });
-    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'light', 'proai.settings.v1': settingsData }));
+    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'sakura', 'proai.settings.v1': settingsData }));
     await pg.waitForFunction(() => document.querySelector('#b1msg').textContent.includes('导入前快照失败'), null, { timeout: 15000 });
     const out = await pg.evaluate(() => ({
       msg: document.querySelector('#b1msg').textContent,
@@ -177,11 +197,12 @@ async function main() {
     }));
     assert(out.fault >= 1, 'getItem故障注入未触发');
     assert(out.msg.includes('导入未开始'), out.msg);
-    assert.strictEqual(out.theme, 'dark', '原数据不得修改');
+    assert.strictEqual(out.theme, 'deepblue', '原数据不得修改');
     assert.strictEqual(out.model, 'old-model');
     assert.strictEqual(out.apiKey, 'KEEPME');
     assert.strictEqual(out.journal, null, '导入不应开始/journal不应存在');
     assert.strictEqual(out.preRestore, null, '快照失败不应写自动备份');
+    assertThemeTriple(await themeTriple(pg), 'deepblue');
     await ctx.close();
   });
 
