@@ -126,7 +126,7 @@
   }
   function ttsToast(msg) {
     try { var d = document.getElementById("tts-toast"); if (!d) { d = document.createElement("div"); d.id = "tts-toast";
-      d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.92);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px";
+      d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);border-radius:999px;padding:8px 16px;font-size:14px";
       document.body.appendChild(d); } d.textContent = msg; d.style.display = "block";
       clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.display = "none"; }, 2600); } catch (e) {}
   }
@@ -397,7 +397,7 @@
         if (window.ttsToast) {}
         var t = document.createElement("div");
         t.textContent = "识别语言已切换：" + label().replace("🎙 识别语言：", "");
-        t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px";
+        t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);padding:10px 16px;border-radius:999px;font-size:14px";
         document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200);
       };
       document.body.appendChild(b);
@@ -420,17 +420,26 @@
   var MM = { zh: "zh-CN", "zh-TW": "zh-CN", cht: "zh-CN", yue: "zh-CN", tl: "tl", haw: "haw" };
   function mmLang(l) { return MM[l] || l; }
   function detectLang(text) {
+    // 按各文字系统占比判断,不再"出现一个汉字就判中文":
+    // 英文牌子OCR常把图标误认成1个汉字(如"的"),旧逻辑误判zh导致中文->中文不翻译(2026-12-13真机)
     var t = text || "";
-    if (/[\u3040-\u30ff]/.test(t)) return "ja";
-    if (/[\uac00-\ud7af]/.test(t)) return "ko";
-    if (/[\u4e00-\u9fff]/.test(t)) return "zh";
-    if (/[\u0400-\u04ff]/.test(t)) return "ru";
-    if (/[\u0600-\u06ff]/.test(t)) return "ar";
-    if (/[\u0590-\u05ff]/.test(t)) return "he";
-    if (/[\u0900-\u097f]/.test(t)) return "hi";
-    if (/[\u0e00-\u0e7f]/.test(t)) return "th";
-    if (/[\u0370-\u03ff]/.test(t)) return "el";
-    return "en";
+    function n(re) { return (t.match(re) || []).length; }
+    var kana = n(/[\u3040-\u30ff]/g), hangul = n(/[\uac00-\ud7af]/g),
+        cjk = n(/[\u4e00-\u9fff]/g), latin = n(/[A-Za-z\u00c0-\u024f]/g);
+    var scripts = [["ru", n(/[\u0400-\u04ff]/g)], ["ar", n(/[\u0600-\u06ff]/g)],
+      ["he", n(/[\u0590-\u05ff]/g)], ["hi", n(/[\u0900-\u097f]/g)],
+      ["th", n(/[\u0e00-\u0e7f]/g)], ["el", n(/[\u0370-\u03ff]/g)]];
+    scripts.sort(function (a, b) { return b[1] - a[1]; });
+    if (kana >= 2 && kana * 2 >= latin) return "ja";
+    if (hangul >= 2 && hangul * 2 >= latin) return "ko";
+    // 汉字信息密度高,按2倍权重与拉丁字母比;少量误认汉字不翻盘
+    if (cjk && cjk * 2 >= latin && cjk * 2 >= scripts[0][1]) return "zh";
+    if (scripts[0][1] >= 2 && scripts[0][1] >= latin) return scripts[0][0];
+    if (latin) return "en";
+    if (cjk) return "zh";
+    if (kana) return "ja";
+    if (hangul) return "ko";
+    return scripts[0][1] ? scripts[0][0] : "en";
   }
   function chunks(text, max) {
     if (text.length <= max) return [text];
@@ -570,7 +579,7 @@
     var el = document.getElementById("stt-toast");
     if (!el) {
       el = document.createElement("div"); el.id = "stt-toast";
-      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);padding:10px 16px;border-radius:999px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)";
       document.body.appendChild(el);
     }
     el.textContent = msg; el.style.display = msg ? "block" : "none";
@@ -660,7 +669,7 @@
     var showBanner = function () {
       if (document.getElementById("wechat-tip")) return;
       var b = document.createElement("div"); b.id = "wechat-tip";
-      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:#b45309;color:#fff;padding:10px 14px;font-size:14px;line-height:1.5;text-align:center";
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:var(--ui-warn);color:var(--ui-on-accent);padding:10px 14px;font-size:14px;line-height:1.5;text-align:center";
       b.textContent = "微信里语音识别可能不可用：请点右上角「···」→「在浏览器打开」，并允许麦克风。打字翻译在微信里可正常用。";
       document.body.appendChild(b);
     };
@@ -789,7 +798,7 @@
     var card = document.getElementById("weather-card");
     if (!card) {
       card = document.createElement("div"); card.id = "weather-card";
-      card.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:rgba(8,20,38,.96);color:#e2e8f0;border:1px solid rgba(125,211,252,.35);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:15px;line-height:1.6";
+      card.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:15px;line-height:1.6";
       document.body.appendChild(card);
     }
     card.innerHTML = "";
@@ -800,14 +809,14 @@
     detail.id = "weather-detail";
     detail.textContent = "体感 " + w.feels + "°C · 湿度 " + w.humidity + "% · 风速 " + w.wind + " km/h · 今日 " + w.low + "°C ~ " + w.high + "°C";
     var text = document.createElement("div");
-    text.id = "weather-broadcast"; text.style.cssText = "margin-top:6px;color:#bae6fd";
+    text.id = "weather-broadcast"; text.style.cssText = "margin-top:6px;color:var(--ui-accent)";
     text.textContent = w.broadcast;
     var row = document.createElement("div"); row.style.cssText = "margin-top:10px;display:flex;gap:10px";
     var speakBtn = document.createElement("button"); speakBtn.textContent = "🔊 播报";
-    speakBtn.style.cssText = "background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-size:15px";
+    speakBtn.style.cssText = "background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:8px 18px;font-size:15px";
     speakBtn.onclick = function () { if (window.TTSManager) { window.TTSManager.initFromGesture(); window.TTSManager.speak(w.broadcast, w.lang); } };
     var closeBtn = document.createElement("button"); closeBtn.textContent = "关闭";
-    closeBtn.style.cssText = "background:transparent;color:#94a3b8;border:1px solid #475569;border-radius:999px;padding:8px 18px;font-size:15px";
+    closeBtn.style.cssText = "background:transparent;color:var(--ui-muted);border:1px solid var(--ui-border);border-radius:999px;padding:8px 18px;font-size:15px";
     closeBtn.onclick = function () { card.remove(); };
     row.appendChild(speakBtn); row.appendChild(closeBtn);
     card.appendChild(title); card.appendChild(detail); card.appendChild(text); card.appendChild(row);
@@ -817,7 +826,7 @@
     if (document.getElementById("weather-btn") || !document.body) return;
     var b = document.createElement("button");
     b.id = "weather-btn"; b.textContent = "🌦 天气";
-    b.style.cssText = "display:none!important;position:fixed;left:14px;bottom:96px;z-index:9997;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    b.style.cssText = "display:none!important;position:fixed;left:14px;bottom:96px;z-index:9997;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
     b.onclick = async function () {
       b.textContent = "🌦 查询中…";
       try {
@@ -878,11 +887,30 @@
       return result;
     },
     ocrTranslate: async function (a) {
-      await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var dataUrl = "data:" + (a.mimeType || "image/jpeg") + ";base64," + a.dataBase64;
+      var toLang = (a.to === "zh-CN" || a.to === "zh-TW" || a.to === "cht") ? "zh" : (a.to || "zh");
+      // 拍照文字专项:自带Key(Gemini)一次视觉请求提取+逐段翻译,不加载本地Tesseract、不逐段调翻译;
+      // 无自带Key或视觉失败才落本地OCR(本地处理不外发,不违反S02授权)
+      if (window.__batch5 && window.__batch5.ocrVision) {
+        try {
+          var vr = await window.__batch5.ocrVision(dataUrl, toLang);
+          if (vr && vr.segments && vr.segments.length) { var info='ℹ️ 模型 '+(vr.model||'未知')+((vr.diag&&vr.diag.fallback)?'（原模型不可用已切换）':'')+' · 耗时 '+(((vr.diag&&vr.diag.totalMs)||0)/1000).toFixed(1)+'s · '+(window.__BUILD__?window.__BUILD__.version+' '+window.__BUILD__.sha:''); vr.segments.push({source:info,translation:info}); return vr; }
+          if (vr && vr.engine) return vr; // 视觉确认无文字:如实空结果,不再本地乱认
+        } catch (e) {
+          // 自带Key已配置却视觉失败:如实报错带环节,禁止静默落本地Tesseract把乱码当结果(2026-12-13真机根因)
+          var ks = window.__keyStore ? window.__keyStore.getSettings() : {};
+          if (ks && ks.apiKey && ks.provider && ks.provider !== 'free') {
+            var msg = 'Gemini视觉OCR失败(模型 '+(ks.model||'未知')+': '+(e && e.message || e)+((e&&e.body)?' '+e.body:'')+')。已停止,未切换第三方、未用本地乱码冒充结果,请检查网络/Key后重试。';
+            return { detectedLang: 'en', segments: [{ source: '⚠️ ' + msg, translation: msg }], fullSource: msg, fullTranslation: msg, engine: 'vision-ocr-error' };
+          }
+        }
+      }
+      await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
       // v72/v73:乱码主导不显示;无文字自动识物(拍柜子显示柜子/cabinet),识物也失败才提示重拍
       if (out && out.data && out.data.__lowQuality) {
+        // 识物模式下batch16已在识别同一张图,OCR兜底再调视觉=同图双跑整条免费链烧额度,直接跳过
+        try { if (localStorage.getItem('b16-photo-mode') === 'object') return { detectedLang: "zh", segments: [], fullSource: "", fullTranslation: "" }; } catch (e) {}
         try {
           if (window.__batch5 && window.__batch5.visionFromDataUrl) {
             var obj = await window.__batch5.visionFromDataUrl(dataUrl);
@@ -949,7 +977,7 @@
       });
       if (cur) paras.push(cur);
       var fullSource = paras.join("\n\n");
-      var from = detectLang(fullSource), to = a.to || "zh";
+      var from = detectLang(fullSource), to = (a.to === "zh-CN" || a.to === "zh-TW" || a.to === "cht") ? "zh" : (a.to || "zh");
       var segments = [];
       for (var i = 0; i < paras.length; i++)
         segments.push({ source: paras[i], translation: from === to ? paras[i] : await translateText(paras[i], from, to) });
@@ -1307,7 +1335,7 @@
       if (document.getElementById("tts-enable-btn")) return; try { if (localStorage.getItem(PREFIX + "tts-unlocked")) return; } catch (e) {}
       var b = document.createElement("button");
       b.id = "tts-enable-btn"; b.textContent = "🔊 启用朗读";
-      b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+      b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
       b.onclick = function () { TTS.initFromGesture(); TTS.speak("朗读已启用", "zh"); };
       document.body.appendChild(b);
     });

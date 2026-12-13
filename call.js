@@ -25,24 +25,24 @@
   function shortLang(l) { return l.split("-")[0]; }
 
   var btn = el("button",
-    "display:none!important;position:fixed;right:14px;bottom:150px;z-index:9998;background:#0ea5e9;color:#fff;border:0;" +
+    "display:none!important;position:fixed;right:14px;bottom:150px;z-index:9998;background:var(--ui-accent);color:var(--ui-on-accent);border:0;" +
     "border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.35)",
     "📞 通话翻译");
   btn.id = "callTranslateBtn";
 
   var panel = el("div",
-    "position:fixed;inset:0;z-index:9999;background:var(--bg,#e8f2f8);color:var(--text,#14304a);display:none;" +
+    "position:fixed;inset:0;z-index:9999;background:var(--ui-bg);color:var(--ui-text);display:none;" +
     "flex-direction:column;padding:18px;padding-top:calc(18px + env(safe-area-inset-top));box-sizing:border-box;font-family:-apple-system,sans-serif;overflow:auto");
   panel.id = "callTranslatePanel";
 
   var title = el("div", "font-size:22px;font-weight:800;margin-bottom:6px", "📞 通话实时翻译");
-  var notice = el("div", "font-size:13px;color:var(--dim,#41617e);background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:14px;padding:12px;line-height:1.6;margin-bottom:12px",
+  var notice = el("div", "font-size:13px;color:var(--ui-muted);background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:14px;padding:12px;line-height:1.6;margin-bottom:12px",
     "说明：普通电话的声音系统不允许截取，没法直接翻译。这是软件内通话——先选语音或视频（视频会打开摄像头），你创建房间把链接发给对方，对方打开链接加入，双方就能边通话边看双语字幕。语音识别需 Chrome / Safari，并允许麦克风（视频还需允许摄像头）。");
-  var status = el("div", "font-size:14px;font-weight:600;color:var(--accent,#1f6fae);margin:8px 0;line-height:1.6", "未连接");
+  var status = el("div", "font-size:14px;font-weight:600;color:var(--ui-accent);margin:8px 0;line-height:1.6", "未连接");
   status.id = "callStatus";
 
   var row1 = el("div", "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0");
-  var langSel = el("select", "font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--border,#3d7ca82e);background:var(--surface,#fbfdfe);color:var(--text,#14304a)");
+  var langSel = el("select", "font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--ui-border);background:var(--ui-surface);color:var(--ui-text)");
   langSel.id = "callMyLang";
   LANGS.forEach(function (l) {
     var o = el("option", "", l[1]); o.value = l[0];
@@ -66,7 +66,7 @@
   var modeRow = el("div", "display:flex;gap:8px;align-items:center;margin:8px 0");
   modeRow.appendChild(el("span", "font-size:14px", "通话方式："));
   function modeBtn(mode, text) {
-    var b = el("button", "border:1px solid var(--border,#3d7ca82e);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700", text);
+    var b = el("button", "border:1px solid var(--ui-border);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700", text);
     b.id = mode === "video" ? "callModeVideoBtn" : "callModeVoiceBtn";
     b.onclick = function () { setMode(mode); };
     return b;
@@ -77,8 +77,8 @@
   function paintMode() {
     [[voiceModeBtn, "voice"], [videoModeBtn, "video"]].forEach(function (pair) {
       var on = callMode === pair[1];
-      pair[0].style.background = on ? "var(--accent,#1f6fae)" : "var(--surface,#fbfdfe)";
-      pair[0].style.color = on ? "var(--on-accent,#fff)" : "var(--text,#14304a)";
+      pair[0].style.background = on ? "var(--ui-accent)" : "var(--ui-surface)";
+      pair[0].style.color = on ? "var(--on-accent,#fff)" : "var(--ui-text)";
     });
   }
   function setMode(mode) {
@@ -91,24 +91,24 @@
 
   function bigBtn(text, bg, fg) {
     return el("button",
-      "background:" + bg + ";color:" + (fg || "#fff") + ";border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700", text);
+      "background:" + bg + ";color:" + (fg || "#fff") + ";border:1px solid var(--ui-border);border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700", text);
   }
-  var createBtn = bigBtn("创建房间", "var(--accent,#1f6fae)", "var(--on-accent,#fff)"); createBtn.id = "callCreateBtn";
-  var copyBtn = bigBtn("复制邀请链接", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); copyBtn.id = "callCopyBtn"; copyBtn.style.display = "none";
-  var roomInput = el("input", "font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--border,#3d7ca82e);background:var(--surface,#fbfdfe);color:var(--text,#14304a);flex:1;min-width:140px");
+  var createBtn = bigBtn("创建房间", "var(--ui-accent)", "var(--on-accent,#fff)"); createBtn.id = "callCreateBtn";
+  var copyBtn = bigBtn("复制邀请链接", "var(--ui-surface-2)", "var(--ui-text)"); copyBtn.id = "callCopyBtn"; copyBtn.style.display = "none";
+  var roomInput = el("input", "font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--ui-border);background:var(--ui-surface);color:var(--ui-text);flex:1;min-width:140px");
   roomInput.placeholder = "输入房间号直接进（如 12345，双方输同一个号）或粘贴邀请链接"; roomInput.id = "callRoomInput";
   var joinBtn = bigBtn("进入房间", "#059669"); joinBtn.id = "callJoinBtn";
-  var muteBtn = bigBtn("静音", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); muteBtn.id = "callMuteBtn"; muteBtn.style.display = "none";
-  var camBtn = bigBtn("关摄像头", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); camBtn.id = "callCamBtn"; camBtn.style.display = "none";
+  var muteBtn = bigBtn("静音", "var(--ui-surface-2)", "var(--ui-text)"); muteBtn.id = "callMuteBtn"; muteBtn.style.display = "none";
+  var camBtn = bigBtn("关摄像头", "var(--ui-surface-2)", "var(--ui-text)"); camBtn.id = "callCamBtn"; camBtn.style.display = "none";
   var hangBtn = bigBtn("挂断", "#dc2626"); hangBtn.id = "callHangBtn"; hangBtn.style.display = "none";
-  var closeBtn = bigBtn("关闭", "var(--surface-alt,#d8eaf4)", "var(--text,#14304a)"); closeBtn.id = "callCloseBtn";
+  var closeBtn = bigBtn("关闭", "var(--ui-surface-2)", "var(--ui-text)"); closeBtn.id = "callCloseBtn";
 
   var row2 = el("div", "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0");
   row2.appendChild(createBtn); row2.appendChild(copyBtn); row2.appendChild(muteBtn); row2.appendChild(camBtn); row2.appendChild(hangBtn); row2.appendChild(closeBtn);
   var row3 = el("div", "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0");
   row3.appendChild(roomInput); row3.appendChild(joinBtn);
 
-  var roomInfo = el("div", "font-size:14px;color:var(--dim,#41617e);word-break:break-all;margin:6px 0");
+  var roomInfo = el("div", "font-size:14px;color:var(--ui-muted);word-break:break-all;margin:6px 0");
   roomInfo.id = "callRoomInfo";
   var subs = el("div", "flex:1;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:10px");
   subs.id = "callSubtitles";
@@ -119,7 +119,7 @@
   remoteVideo.autoplay = true; remoteVideo.playsInline = true; remoteVideo.id = "callRemoteVideo";
   var localVideo = el("video", "position:absolute;right:10px;bottom:10px;width:28%;max-width:130px;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);transform:scaleX(-1);background:#123");
   localVideo.autoplay = true; localVideo.playsInline = true; localVideo.muted = true; localVideo.id = "callLocalVideo";
-  var videoHint = el("div", "position:absolute;left:10px;bottom:10px;color:#fff;font-size:13px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px 10px", "等待对方画面…");
+  var videoHint = el("div", "position:absolute;left:10px;bottom:10px;color:var(--ui-on-accent);font-size:13px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px 10px", "等待对方画面…");
   videoHint.id = "callVideoHint";
   videoWrap.appendChild(remoteVideo); videoWrap.appendChild(localVideo); videoWrap.appendChild(videoHint);
 
@@ -127,10 +127,10 @@
 
   function setStatus(s) { status.textContent = s; }
   function addSub(who, original, translated) {
-    var card = el("div", "background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:14px;padding:12px");
-    card.appendChild(el("div", "font-size:12px;color:var(--dim,#41617e)", who));
+    var card = el("div", "background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:14px;padding:12px");
+    card.appendChild(el("div", "font-size:12px;color:var(--ui-muted)", who));
     if (translated) card.appendChild(el("div", "font-size:20px;font-weight:700;line-height:1.5", translated));
-    card.appendChild(el("div", "font-size:15px;color:var(--dim,#41617e);line-height:1.5", original));
+    card.appendChild(el("div", "font-size:15px;color:var(--ui-muted);line-height:1.5", original));
     subs.appendChild(card);
     subs.scrollTop = subs.scrollHeight;
     return card;

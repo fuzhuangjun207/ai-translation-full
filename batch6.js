@@ -82,13 +82,13 @@ window.__batch6={divergence:divergence,conservation:conservation,extractCommitme
 
 var btn=document.createElement('button');btn.textContent='🧪 创新实验室';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null;
-function card(t,inner){return '<div style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">'+t+'</h3>'+inner+'</div>'}
-var TA='width:100%;box-sizing:border-box;background:#0a1220;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;min-height:64px';
-var BTN='background:#0a7cff;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin-top:8px';
+function card(t,inner){return '<div style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:14px 0"><h3 style="margin:0 0 8px">'+t+'</h3>'+inner+'</div>'}
+var TA='width:100%;box-sizing:border-box;background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:10px;padding:10px;min-height:64px';
+var BTN='background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 18px;font-weight:600;margin-top:8px';
 function open(){if(panel){panel.style.display='block';return}
- panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
- panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">🧪 创新实验室 C1-C10</h2><button id="b6close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
- +'<p style="color:#94a3b8">全部本地/免费通道真实计算;置信度为启发式融合(未人工校准,不等于准确率);语气仅声学粗特征,跨语言稳定性有限。</p>'
+ panel=document.createElement('div');panel.style.cssText='position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
+ panel.innerHTML='<div style="display:flex;justify-content:space-between"><h2 style="margin:0">🧪 创新实验室 C1-C10</h2><button id="b6close" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px">关闭</button></div>'
+ +'<p style="color:var(--ui-muted)">全部本地/免费通道真实计算;置信度为启发式融合(未人工校准,不等于准确率);语气仅声学粗特征,跨语言稳定性有限。</p>'
  +card('C1 多引擎分歧 + C6 置信原因码 + C7 守门升级','<textarea id="c1src" style="'+TA+'" placeholder="输入一句话,双引擎翻译看分歧"></textarea><br><button id="c1go" style="'+BTN+'">双引擎对比</button><div id="c1out"></div>')
  +card('C2 守恒校验 + C10 隐含显式化','<textarea id="c2src" style="'+TA+'" placeholder="原文"></textarea><textarea id="c2dst" style="'+TA+'" placeholder="译文"></textarea><br><button id="c2go" style="'+BTN+'">校验</button><div id="c2out"></div>')
  +card('C3 对话承诺账本','<textarea id="c3src" style="'+TA+'" placeholder="每行一句,如:张三:明天付500元"></textarea><br><button id="c3go" style="'+BTN+'">抽取承诺</button><div id="c3out"></div>')

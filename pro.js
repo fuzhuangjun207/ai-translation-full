@@ -41,11 +41,21 @@
   }
 
 
-  /* LLM 真接入：复用 AI助手设置 proai.settings.v1，免费 Pollinations / 自带Key */
+  /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
+  function __isGem(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'')}
+  function __gemText(s,text,temp){var mdl=String(s.model||'gemini-3.5-flash-lite').trim();
+   function call(m){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:text}]}],generationConfig:{temperature:temp}})})
+   .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){}
+    if(!r.ok){var e=new Error('HTTP '+r.status+' '+((d&&d.error&&d.error.message)||t.slice(0,200)));e.status=r.status;throw e}
+    var c=d&&d.candidates&&d.candidates[0];var out=c&&c.content&&c.content.parts?c.content.parts.map(function(x){return x.text||''}).join(''):'';
+    if(!out.trim())throw new Error('Gemini 返回空内容');return out.trim()})})}
+   return call(mdl).catch(function(e){if(mdl!=='gemini-3.5-flash-lite'&&(e.status===404||/not found|no longer available|not available|not supported/i.test(e.message)))return call('gemini-3.5-flash-lite');throw e})}
+  
   async function llmChat(prompt){
-    var s={}; try{s=JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){}
+    var s=window.__keyStore?window.__keyStore.getSettings():{};
     var free=!s.provider||s.provider==='free';
     if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
+    if(!free&&__isGem(s)){if(!s.apiKey)throw new Error('自带 Key 未配置完整');var gt=await __gemText(s,prompt,0.7);return{text:gt,channel:'自带 Key · Gemini 原生端点'};}
     var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));
     if(!free&&(!s.apiKey||!s.baseURL||!s.model)) throw new Error('自带 Key 未配置完整，请在 AI助手设置补全，或切回免费通道');
     var headers={'Content-Type':'application/json'}; if(!free)headers.Authorization='Bearer '+s.apiKey;
@@ -119,19 +129,19 @@
   };
 
   /* ---------- UI ---------- */
-  var css = "#proBtn{display:none!important;position:fixed;right:14px;bottom:96px;z-index:9998;background:linear-gradient(135deg,#38bdf8,#818cf8);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:15px}" +
-    "#proPanel{position:fixed;inset:0;z-index:9999;background:var(--bg,#e8f2f8);color:var(--text,#14304a);overflow:auto;padding:16px 16px 40px;font-family:-apple-system,sans-serif}" +
+  var css = "#proBtn{display:none!important;position:fixed;right:14px;bottom:96px;z-index:9998;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:15px}" +
+    "#proPanel{position:fixed;inset:0;z-index:9999;background:var(--ui-bg);color:var(--ui-text);overflow:auto;padding:16px 16px 40px;font-family:-apple-system,sans-serif}" +
     "#proPanel h2{margin:4px 0 10px;font-size:22px}#proPanel .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}" +
-    "#proPanel .tab{background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:8px 14px;font-size:15px}" +
-    "#proPanel .tab.on{background:var(--accent,#1f6fae);color:var(--on-accent,#fff);font-weight:700}" +
-    "#proPanel textarea,#proPanel input,#proPanel select{background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}" +
+    "#proPanel .tab{background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 14px;font-size:15px}" +
+    "#proPanel .tab.on{background:var(--ui-accent);color:var(--on-accent,#fff);font-weight:700}" +
+    "#proPanel textarea,#proPanel input,#proPanel select{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:12px;padding:10px;font-size:16px;width:100%;box-sizing:border-box}" +
     "#proPanel .row{display:flex;gap:8px;align-items:center;margin:8px 0}#proPanel .row>*{flex:1}" +
-    "#proPanel button.act{background:var(--accent,#1f6fae);color:var(--on-accent,#fff);border:0;border-radius:12px;padding:11px;font-weight:700;font-size:16px;width:100%}" +
-    "#proPanel button.ghost{background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:12px;padding:10px;font-size:15px}" +
-    "#proPanel .card{background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:16px;padding:14px;margin:10px 0}#proPanel .card b{color:var(--accent,#1f6fae)}" +
-    "#proPanel .muted{color:var(--dim,#41617e);font-size:13px}#proPanel .big{font-size:20px;line-height:1.5;white-space:pre-wrap}" +
-    "#proPanel .phrase{display:flex;justify-content:space-between;gap:8px;background:var(--surface,#fbfdfe);border:1px solid var(--border,#3d7ca82e);border-radius:12px;padding:12px;margin:8px 0;align-items:center}" +
-    "#proClose{float:right;background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;width:36px;height:36px;font-size:18px}" +
+    "#proPanel button.act{background:var(--ui-accent);color:var(--on-accent,#fff);border:0;border-radius:12px;padding:11px;font-weight:700;font-size:16px;width:100%}" +
+    "#proPanel button.ghost{background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:12px;padding:10px;font-size:15px}" +
+    "#proPanel .card{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:10px 0}#proPanel .card b{color:var(--ui-accent)}" +
+    "#proPanel .muted{color:var(--ui-muted);font-size:13px}#proPanel .big{font-size:20px;line-height:1.5;white-space:pre-wrap}" +
+    "#proPanel .phrase{display:flex;justify-content:space-between;gap:8px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:12px;padding:12px;margin:8px 0;align-items:center}" +
+    "#proClose{float:right;background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;width:36px;height:36px;font-size:18px}" +
     ".faceHalf{min-height:38vh;display:flex;flex-direction:column;gap:8px;justify-content:center}.faceHalf.flip{transform:rotate(180deg)}";
   var style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
   var btn = document.createElement("button"); btn.id = "proBtn"; btn.textContent = "Pro 功能";

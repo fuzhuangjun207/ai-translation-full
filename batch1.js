@@ -32,20 +32,23 @@
 
   /* ---------- A4 统一备份 ---------- */
   var BACKUP_PREFIXES = ['ai-translation-static-v1:', 'p0.', 'p0up-', 'batch1.'];
-  var BACKUP_KEYS = ['proai.settings.v1', 'appearance-theme', 'font-scale', 'recog-lang-mode', 'callMyLang', 'callSpeak', 'weather-last-city'];
+  var BACKUP_KEYS = ['appearance-theme', 'font-scale', 'recog-lang-mode', 'callMyLang', 'callSpeak', 'weather-last-city'];
+  function settingsBackupKey() { return window.__keyStore ? window.__keyStore.BACKUP_SETTINGS_KEY : null; }
   function isBackupKey(k) {
     if (SENSITIVE_LS[k]) return false;
+    if (k && k === settingsBackupKey()) return true;
     if (BACKUP_KEYS.indexOf(k) >= 0) return true;
     return BACKUP_PREFIXES.some(function (p) { return k.indexOf(p) === 0; });
   }
   function collectBackup() {
     var data = {};
     for (var i = 0; i < LS.length; i++) {
-      var k = LS.key(i); if (!k || !isBackupKey(k)) continue;
+      var k = LS.key(i); if (!k || !isBackupKey(k) || k === settingsBackupKey()) continue;
       var raw = LS.getItem(k), val;
       try { val = JSON.parse(raw); } catch (e) { val = raw; }
       data[k] = sanitize(val);
     }
+    if (window.__keyStore) data[settingsBackupKey()] = sanitize(window.__keyStore.exportNonSensitiveSettings());
     return { app: 'ai-translation', version: 3, exportedAt: new Date().toISOString(),
       note: '完整备份(已排除 API Key/密码哈希等敏感信息,恢复后需重新填写 Key)', data: data };
   }
@@ -82,26 +85,45 @@
     });
     return { ok: true, backup: b, counts: counts, keyCount: Object.keys(b.data).length };
   }
-  function importBackup(obj) {
+  async function importBackup(obj) {
     var v = validateBackup(obj);
     if (!v.ok) return v;
-    var snapshot = {}; // 恢复前自动备份现有数据(内存+落盘一份)
-    for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && isBackupKey(k)) snapshot[k] = LS.getItem(k); }
-    jset('batch1.preRestoreBackup.v1', { at: new Date().toISOString(), snapshot: snapshot });
-    var existingKey = (jget('proai.settings.v1', {}) || {}).apiKey;
+    if (!window.__keyStore) return { ok: false, error: 'Key 存储模块未就绪，导入已拒绝。' };
+    var sk = settingsBackupKey();
+    var targetKeys = Object.keys(v.backup.data).filter(function (k) { return k !== sk; });
+    var snapshot = {};
     try {
-      Object.keys(v.backup.data).forEach(function (k) {
-        var val = v.backup.data[k];
-        var ok = (typeof val === 'string' && BACKUP_KEYS.indexOf(k) >= 0 && k !== 'proai.settings.v1')
-          ? (LS.setItem(k, val), true) : jset(k, sanitize(val));
-        if (!ok) throw new Error('写入失败: ' + k);
+      targetKeys.forEach(function (k) {
+        var raw = LS.getItem(k);
+        if (raw !== null && typeof raw !== 'string') throw new Error('快照值类型无效：' + k);
+        snapshot[k] = raw;
       });
-      // 备份不含 Key: 恢复后把本机原有 Key 写回,不被导入覆盖
-      if (existingKey) { var s = jget('proai.settings.v1', {}) || {}; s.apiKey = existingKey; jset('proai.settings.v1', s); }
+    } catch (e) {
+      return { ok: false, error: '导入前快照失败，导入未开始：' + (e && e.message || e) };
+    }
+    var preRestore = JSON.stringify({ at: new Date().toISOString(), snapshot: snapshot });
+    try {
+      LS.setItem('batch1.preRestoreBackup.v1', preRestore);
+      if (LS.getItem('batch1.preRestoreBackup.v1') !== preRestore)
+        return { ok: false, error: '导入前自动备份回读不一致，导入未开始。' };
+    } catch (e) {
+      return { ok: false, error: '导入前自动备份写入失败，导入未开始：' + (e && e.message || e) };
+    }
+    var existingKey = window.__keyStore.hasKey();
+    try {
+      await window.__keyStore.runImport(
+        { targetKeys: targetKeys, snapshot: snapshot, settingsSnapshot: window.__keyStore.exportNonSensitiveSettings() },
+        async function (helpers) {
+          for (var i = 0; i < targetKeys.length; i++) {
+            var k = targetKeys[i], val = v.backup.data[k];
+            var raw = (typeof val === 'string' && BACKUP_KEYS.indexOf(k) >= 0) ? val : JSON.stringify(sanitize(val));
+            helpers.writeKey(k, raw);
+          }
+          if (sk in v.backup.data) helpers.applySettings(sanitize(v.backup.data[sk]));
+        });
       return { ok: true, restored: v.keyCount, migratedFrom: v.backup.migratedFrom || null, keyKept: !!existingKey };
-    } catch (e) { // 回滚
-      Object.keys(snapshot).forEach(function (k) { try { LS.setItem(k, snapshot[k]); } catch (e2) {} });
-      return { ok: false, error: '导入失败已回滚: ' + e.message };
+    } catch (e) {
+      return { ok: false, error: '导入失败: ' + (e && e.message || e) };
     }
   }
   function download(name, text, mime) {
@@ -221,26 +243,26 @@
   function openPanel() {
     if (panel) { panel.remove(); panel = null; }
     panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#0a1220;color:#e2e8f0;overflow-y:auto;padding:20px 16px 90px';
+    panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
     var store = migrateTerms(), task = taskGet(), corr = window.__batch1.getLastCorrection();
     var domains = [''].concat(window.__p0Terms ? Object.keys(window.__p0Terms.DOMAINS) : []);
     panel.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">🛡 数据与术语</h2>' +
-      '<button id="b1close" style="background:#1e293b;color:#fff;border:0;border-radius:999px;padding:10px 18px">关闭</button></div>' +
+      '<button id="b1close" style="background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:10px 18px">关闭</button></div>' +
       card('统一备份与恢复(A4/B7)', '导出为 v3 结构化备份,已排除 API Key 与密码哈希;导入前校验预览,恢复前自动备份,失败自动回滚。CSV 仅供表格查看,完整恢复以 JSON 备份为准。',
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
         b('b1exp', '导出完整备份') + b('b1csv', '导出历史 CSV') +
-        '<label style="padding:11px 16px;border-radius:12px;background:#0a7cff;color:#fff;cursor:pointer">导入备份<input id="b1imp" type="file" accept=".json,application/json" style="display:none"></label>' +
-        b('b1clearkey', '一键清除 API Key') + '</div><div id="b1msg" style="color:#94a3b8;font-size:13px;margin-top:8px;line-height:1.6"></div>') +
+        '<label style="padding:11px 16px;border-radius:12px;background:var(--ui-accent);color:var(--ui-on-accent);cursor:pointer">导入备份<input id="b1imp" type="file" accept=".json,application/json" style="display:none"></label>' +
+        b('b1clearkey', '一键清除 API Key') + '</div><div id="b1msg" style="color:var(--ui-muted);font-size:13px;margin-top:8px;line-height:1.6"></div>') +
       card('断网任务保护(E1)', task
-        ? '有未完成任务:' + esc(task.from) + ' → ' + esc(task.to) + ',已完成 ' + task.doneSegs + '/' + task.totalSegs + ' 段,失败于 ' + esc(task.failedAt || '') + '。继续时只译失败段,成功段不重复提交。<div style="background:#0f1a2e;border-radius:10px;padding:10px;margin-top:8px;font-size:13px;max-height:120px;overflow:auto">' + esc(task.text.slice(0, 500)) + '</div>'
+        ? '有未完成任务:' + esc(task.from) + ' → ' + esc(task.to) + ',已完成 ' + task.doneSegs + '/' + task.totalSegs + ' 段,失败于 ' + esc(task.failedAt || '') + '。继续时只译失败段,成功段不重复提交。<div style="background:var(--ui-bg);border-radius:10px;padding:10px;margin-top:8px;font-size:13px;max-height:120px;overflow:auto">' + esc(task.text.slice(0, 500)) + '</div>'
         : '暂无未完成任务。长文本翻译中途断网时,成功段会保留,回来点继续即可。',
         task ? '<div style="display:flex;gap:8px;margin-top:10px">' + b('b1resume', '▶ 继续翻译失败段') + b('b1taskclear', '放弃任务') + '</div><div id="b1taskout" style="margin-top:8px;font-size:14px;line-height:1.7;white-space:pre-wrap"></div>' : '') +
       card('统一术语库(A3)', '自定义术语 ' + store.custom.length + ' 条(已合并旧自定义术语与专业词库,冲突保留先到者)。主翻译、长文本、字幕翻译均走译前占位约束+译后检查,不做全文强替换。领域预置可选启用:' +
-        '<select id="b1domain" style="margin-left:6px;padding:8px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #334155">' +
+        '<select id="b1domain" style="margin-left:6px;padding:8px;border-radius:8px;background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border)">' +
         domains.map(function (d) { return '<option value="' + esc(d) + '"' + (store.domain === d ? ' selected' : '') + '>' + (d || '不启用预置') + '</option>'; }).join('') + '</select>' +
-        '<div style="display:flex;gap:6px;margin-top:10px"><input id="b1tsrc" placeholder="原文术语" style="flex:1;padding:10px;border-radius:10px;background:#0f1a2e;color:#fff;border:1px solid #334155"><input id="b1ttgt" placeholder="固定译法" style="flex:1;padding:10px;border-radius:10px;background:#0f1a2e;color:#fff;border:1px solid #334155">' + b('b1tadd', '添加') + '</div>' +
-        '<div style="color:#94a3b8;font-size:13px;margin-top:8px;line-height:1.7">' + store.custom.slice(-20).map(function (t) { return esc(t.src) + ' → ' + esc(t.tgt); }).join('<br>') + '</div>',
+        '<div style="display:flex;gap:6px;margin-top:10px"><input id="b1tsrc" placeholder="原文术语" style="flex:1;padding:10px;border-radius:10px;background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border)"><input id="b1ttgt" placeholder="固定译法" style="flex:1;padding:10px;border-radius:10px;background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border)">' + b('b1tadd', '添加') + '</div>' +
+        '<div style="color:var(--ui-muted);font-size:13px;margin-top:8px;line-height:1.7">' + store.custom.slice(-20).map(function (t) { return esc(t.src) + ' → ' + esc(t.tgt); }).join('<br>') + '</div>',
         corr ? '<div style="margin-top:10px;font-size:13px;line-height:1.7">最近术语检查:' + corr.report.map(function (r) { return esc(r.src) + '→' + esc(r.tgt) + '(' + esc(r.status) + ')'; }).join(';') +
           '<div style="display:flex;gap:8px;margin-top:8px">' + b('b1accept', '接受修正') + b('b1undo', '撤销(停用这些术语)') + '</div></div>' : '');
     document.body.appendChild(panel);
@@ -248,20 +270,34 @@
     var msg = panel.querySelector('#b1msg');
     panel.querySelector('#b1exp').onclick = function () { downloadBackup(); msg.textContent = '已导出 v3 备份(不含 Key/密码哈希)。'; };
     panel.querySelector('#b1csv').onclick = function () { downloadHistoryCSV(); msg.textContent = '已导出历史 CSV。'; };
-    panel.querySelector('#b1clearkey').onclick = function () {
+    var ksState = window.__keyStore ? window.__keyStore.getSettings() : null;
+    if (ksState && ksState.importRecoveryState === 'recovered')
+      msg.textContent = '✅ ' + (ksState.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。');
+    else if (ksState && ksState.importRecoveryNotice)
+      msg.textContent = '⚠️ ' + ksState.importRecoveryNotice;
+    else if (ksState && ksState.warnings && ksState.warnings.length)
+      msg.textContent = '⚠️ ' + ksState.warnings.join(' ');
+    panel.querySelector('#b1clearkey').onclick = async function () {
       if (!confirm('确定清除本机保存的 API Key?')) return;
-      var s = jget('proai.settings.v1', {}); delete s.apiKey; jset('proai.settings.v1', s);
-      msg.textContent = 'API Key 已清除。';
+      var btnEl = panel.querySelector('#b1clearkey'); btnEl.disabled = true;
+      try {
+        if (!window.__keyStore) throw new Error('Key 存储模块未就绪');
+        await window.__keyStore.clearKey();
+        msg.textContent = 'API Key 已清除。';
+      } catch (e) {
+        msg.textContent = 'API Key 清除失败，未确认清除：' + (e && e.message || e);
+      } finally { btnEl.disabled = false; }
     };
     panel.querySelector('#b1imp').onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
-      f.text().then(function (txt) {
+      f.text().then(async function (txt) {
         var obj; try { obj = JSON.parse(txt); } catch (err) { msg.textContent = '导入失败:文件不是有效 JSON。'; return; }
         var v = validateBackup(obj);
         if (!v.ok) { msg.textContent = '导入校验未通过:' + v.error; return; }
         var preview = Object.keys(v.counts).slice(0, 12).map(function (k) { return k + '(' + v.counts[k] + ')'; }).join('、');
         if (!confirm('校验通过,共 ' + v.keyCount + ' 类数据:' + preview + '\n恢复前会自动备份现有数据,失败自动回滚。确定恢复?')) return;
-        var r = importBackup(obj);
+        msg.textContent = '正在导入并验证…';
+        var r = await importBackup(obj);
         msg.textContent = r.ok ? ('恢复完成:' + r.restored + ' 类数据' + (r.migratedFrom ? '(旧格式 ' + r.migratedFrom + ' 已迁移)' : '') + (r.keyKept ? ';本机 Key 已保留' : '') + '。刷新页面生效。')
           : r.error;
       });
@@ -296,11 +332,11 @@
       try { LS.removeItem('batch1.lastCorrection.v1'); } catch (e) {} lastCorrection = null; openPanel();
     };
     function card(title, desc, extra) {
-      return '<div style="background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin-top:12px">' +
+      return '<div style="background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin-top:12px">' +
         '<div style="font-weight:700;font-size:16px">' + title + '</div>' +
-        '<div style="color:#94a3b8;font-size:13px;margin-top:6px;line-height:1.6">' + desc + '</div>' + (extra || '') + '</div>';
+        '<div style="color:var(--ui-muted);font-size:13px;margin-top:6px;line-height:1.6">' + desc + '</div>' + (extra || '') + '</div>';
     }
-    function b(id, label) { return '<button id="' + id + '" style="padding:11px 16px;border-radius:12px;border:0;background:#1e293b;color:#fff">' + label + '</button>'; }
+    function b(id, label) { return '<button id="' + id + '" style="padding:11px 16px;border-radius:12px;border:0;background:var(--ui-surface-2);color:var(--ui-text)">' + label + '</button>'; }
   }
   btn.onclick = openPanel;
   function mount() { document.body.appendChild(btn); migrateTerms(); }

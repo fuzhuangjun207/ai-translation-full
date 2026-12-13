@@ -28,15 +28,15 @@
     var wrap=document.createElement('section'); wrap.id='b16-wrap';
     wrap.style.cssText='margin:12px 0';
     wrap.innerHTML=
-      '<div id="b16-bar" role="tablist" aria-label="拍照模式" style="display:flex;background:var(--surface,#e8f2f8);border:1px solid var(--border,#cbd5e1);border-radius:999px;padding:4px;gap:4px">'
+      '<div id="b16-bar" role="tablist" aria-label="拍照模式" style="display:flex;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:999px;padding:4px;gap:4px">'
       +'<button type="button" data-m="text" style="flex:1;border:0;border-radius:999px;padding:10px;font-size:16px;font-weight:700;cursor:pointer">📄 文字翻译</button>'
       +'<button type="button" data-m="object" style="flex:1;border:0;border-radius:999px;padding:10px;font-size:16px;font-weight:700;cursor:pointer">📸 识物翻译</button></div>'
-      +'<div id="b16-panel" style="display:none;margin-top:12px;background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:20px;padding:16px;color:var(--text,#0f172a)">'
-      +'<p style="margin:0 0 12px;color:var(--dim,#64748b)">拍柜子、耳机、椅子等物体，直接显示中文名和译名。没文字的照片用这个，不会识别成乱码。</p>'
-      +'<label style="display:block;background:var(--accent,#0284c7);color:#fff;text-align:center;border-radius:999px;padding:14px;font-weight:700;cursor:pointer">📷 拍照 / 选图片<input id="b16file" type="file" accept="image/*" capture="environment" style="display:none"></label>'
+      +'<div id="b16-panel" style="display:none;margin-top:12px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:20px;padding:16px;color:var(--ui-text)">'
+      +'<p style="margin:0 0 12px;color:var(--ui-muted)">拍柜子、耳机、椅子等物体，直接显示中文名和译名。没文字的照片用这个，不会识别成乱码。</p>'
+      +'<label style="display:block;background:var(--ui-accent);color:var(--ui-on-accent);text-align:center;border-radius:999px;padding:14px;font-weight:700;cursor:pointer">📷 拍照 / 选图片<input id="b16file" type="file" accept="image/*" capture="environment" style="display:none"></label>'
       +'<div style="margin:12px 0">翻译成：<select id="b16to" style="padding:10px;border-radius:10px;font-size:16px">'
       +LANGS.map(function(l){return '<option value="'+l[0]+'">'+l[1]+'</option>'}).join('')+'</select></div>'
-      +'<div id="b16status" style="margin:8px 0;color:var(--accent,#0284c7)"></div>'
+      +'<div id="b16status" style="margin:8px 0;color:var(--ui-accent)"></div>'
       +'<img id="b16img" alt="" style="max-width:100%;border-radius:14px;display:none">'
       +'<div id="b16out"></div></div>';
     cards.parentElement.insertBefore(wrap,cards);
@@ -47,8 +47,8 @@
       var m=mode();
       wrap.querySelectorAll('#b16-bar button').forEach(function(b){
         var on=b.getAttribute('data-m')===m;
-        b.style.background=on?'var(--accent,#0284c7)':'transparent';
-        b.style.color=on?'#fff':'var(--text,#0f172a)';
+        b.style.background=on?'var(--ui-accent)':'transparent';
+        b.style.color=on?'#fff':'var(--ui-text)';
         b.setAttribute('aria-selected',on?'true':'false');
       });
       $('b16-panel').style.display=m==='object'?'block':'none';
@@ -63,9 +63,9 @@
         $('b16out').innerHTML='<div style="text-align:center;padding:14px 0">'
           +'<div style="font-size:42px;font-weight:800;line-height:1.2">'+esc(target)+'</div>'
           +'<div style="font-size:20px;margin-top:8px">中文：'+esc(r.zh)+(r.en?'　·　English: '+esc(r.en):'')+'</div>'
-          +(r.alt&&r.alt.length?'<div style="color:var(--dim,#64748b);margin-top:6px">也可能是：'+esc(r.alt.join('、'))+'</div>':'')
-          +'<div style="color:var(--dim,#64748b);font-size:12px;margin-top:6px">来源：'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
-          +'<button id="b16speak" type="button" style="margin-top:14px;background:var(--accent,#0284c7);color:#fff;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">🔊 朗读</button></div>';
+          +(r.alt&&r.alt.length?'<div style="color:var(--ui-muted);margin-top:6px">也可能是：'+esc(r.alt.join('、'))+'</div>':'')
+          +'<div style="color:var(--ui-muted);font-size:12px;margin-top:6px">来源：'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
+          +'<button id="b16speak" type="button" style="margin-top:14px;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">🔊 朗读</button></div>';
         $('b16speak').onclick=function(){speak(target,to)};
       });
     }

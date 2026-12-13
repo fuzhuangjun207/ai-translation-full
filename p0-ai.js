@@ -1,5 +1,5 @@
 /*! p0-ai.js — AI智能中心 P0：上下文记忆翻译 / 专业领域翻译 / 反向检测增强 / 个人语言记忆
- * 真实逻辑：LLM 走 proai.settings.v1（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
+ * 真实逻辑：LLM 走 AI助手设置（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
  * 术语库/记忆/复习数据存本机 localStorage，可导出删除。无假评分、无虚假准确率。 */
 (function(){
 'use strict';
@@ -9,10 +9,20 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
 /* ---------- LLM 通道（复用 AI助手设置） ---------- */
+function __isGem(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'')}
+function __gemText(s,text,temp){var mdl=String(s.model||'gemini-3.5-flash-lite').trim();
+ function call(m){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:text}]}],generationConfig:{temperature:temp}})})
+ .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){}
+  if(!r.ok){var e=new Error('HTTP '+r.status+' '+((d&&d.error&&d.error.message)||t.slice(0,200)));e.status=r.status;throw e}
+  var c=d&&d.candidates&&d.candidates[0];var out=c&&c.content&&c.content.parts?c.content.parts.map(function(x){return x.text||''}).join(''):'';
+  if(!out.trim())throw new Error('Gemini 返回空内容');return out.trim()})})}
+ return call(mdl).catch(function(e){if(mdl!=='gemini-3.5-flash-lite'&&(e.status===404||/not found|no longer available|not available|not supported/i.test(e.message)))return call('gemini-3.5-flash-lite');throw e})}
 function llm(messages){
-  var s=load('proai.settings.v1',{provider:'free',freeEnabled:true});
+  var s=window.__keyStore?window.__keyStore.getSettings():{provider:'free',freeEnabled:true};
   var free=s.provider==='free'||!s.apiKey;
   if(free&&s.freeEnabled===false)return Promise.reject(new Error('免费通道已关闭且未配置自带 Key'));
+  if(!free&&__isGem(s)){var txt=messages.map(function(m){return typeof m.content==='string'?m.content:''}).join('\n');
+    return __gemText(s,txt,0.2).then(function(t){return{text:t,channel:'自带 Key · Gemini 原生端点'}});}
   var url=free?'https://text.pollinations.ai/openai':(s.baseURL.replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL)?'':'/chat/completions'));
   var headers={'Content-Type':'application/json'};if(!free)headers.Authorization='Bearer '+s.apiKey;
   return fetch(url,{method:'POST',headers:headers,body:JSON.stringify({messages:messages,model:free?'openai':s.model,temperature:0.2})})
@@ -78,18 +88,18 @@ function dueList(){var st=reviewStore(),now=Date.now();
   return Object.keys(st).filter(function(w){return st[w].due<=now}).map(function(w){return{word:w,meaning:st[w].meaning,reps:st[w].reps}})}
 
 /* ---------- UI ---------- */
-var CSS='.p0btn{display:none!important;position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:9997;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}'
-+'.p0panel{position:fixed;inset:0;z-index:10001;background:#0a0f1a;color:#e2e8f0;overflow:auto;padding:18px 16px 90px}'
+var CSS='.p0btn{display:none!important;position:fixed;right:14px;top:calc(150px + env(safe-area-inset-top));z-index:9997;background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px}'
++'.p0panel{position:fixed;inset:0;z-index:10001;background:var(--ui-bg);color:var(--ui-text);overflow:auto;padding:18px 16px 90px}'
 +'.p0panel h2{font-size:22px;margin:4px 0 12px}.p0tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}'
-+'.p0tabs button{background:#16233c;color:#cbd5e1;border:1px solid #263650;border-radius:999px;padding:9px 14px;font-size:14px}'
-+'.p0tabs button.on{background:linear-gradient(90deg,#2ec2ff,#0a7cff);color:#fff;border:0;font-weight:700}'
-+'.p0panel textarea,.p0panel input,.p0panel select{width:100%;box-sizing:border-box;background:#111c30;color:#e2e8f0;border:1px solid #263650;border-radius:14px;padding:12px;font-size:15px;margin:6px 0}'
-+'.p0go{background:linear-gradient(90deg,#2ec2ff,#0a7cff,#0057e8);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-size:15px;font-weight:700;margin:8px 6px 8px 0}'
-+'.p0sub{background:#16233c;color:#cbd5e1;border:1px solid #263650;border-radius:999px;padding:11px 18px;font-size:14px;margin:8px 6px 8px 0}'
-+'.p0out{background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin:10px 0;line-height:1.7;white-space:pre-wrap;word-break:break-word}'
-+'.p0note{color:#94a3b8;font-size:13px;line-height:1.6}.p0hit{background:rgba(10,124,255,.25);border-radius:4px;padding:0 3px}'
++'.p0tabs button{background:var(--ui-surface-2);color:var(--ui-muted);border:1px solid var(--ui-border);border-radius:999px;padding:9px 14px;font-size:14px}'
++'.p0tabs button.on{background:var(--ui-accent);color:var(--ui-on-accent);border:0;font-weight:700}'
++'.p0panel textarea,.p0panel input,.p0panel select{width:100%;box-sizing:border-box;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:14px;padding:12px;font-size:15px;margin:6px 0}'
++'.p0go{background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:12px 22px;font-size:15px;font-weight:700;margin:8px 6px 8px 0}'
++'.p0sub{background:var(--ui-surface-2);color:var(--ui-muted);border:1px solid var(--ui-border);border-radius:999px;padding:11px 18px;font-size:14px;margin:8px 6px 8px 0}'
++'.p0out{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:10px 0;line-height:1.7;white-space:pre-wrap;word-break:break-word}'
++'.p0note{color:var(--ui-muted);font-size:13px;line-height:1.6}.p0hit{background:rgba(10,124,255,.25);border-radius:4px;padding:0 3px}'
 +'.p0miss{background:rgba(239,68,68,.35);border-radius:4px;padding:0 3px}.p0add{background:rgba(34,197,94,.3);border-radius:4px;padding:0 3px}'
-+'.p0card{background:#111c30;border:1px solid #263650;border-radius:16px;padding:14px;margin:10px 0}';
++'.p0card{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:16px;padding:14px;margin:10px 0}';
 var LANGS=[['en','英文'],['zh-CN','简体中文'],['ja','日语'],['ko','韩语'],['fr','法语'],['de','德语'],['es','西班牙语']];
 function langOpts(sel){return LANGS.map(function(l){return'<option value="'+l[0]+'"'+(l[0]===sel?' selected':'')+'>'+l[1]+'</option>'}).join('')}
 

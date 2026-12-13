@@ -23,14 +23,13 @@
   'use strict';
 
   /* ---------------- 常量与设置 ---------------- */
-  var LS_KEY = 'proai.settings.v1';
   var FREE_ENDPOINT = 'https://text.pollinations.ai/openai';
   var FREE_MODEL = 'openai';
   var FREE_LABEL = '免费通道 · Pollinations（匿名档，可能限流）';
 
   var PRESETS = {
     free:     { label: '免费通道（Pollinations，无需 Key）', baseURL: FREE_ENDPOINT, model: FREE_MODEL },
-    gemini:   { label: 'Google Gemini（OpenAI 兼容端点）', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash' },
+    gemini:   { label: 'Google Gemini（原生端点，AQ 新 Key 适用）', baseURL: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.5-flash-lite' },
     openai:   { label: 'OpenAI', baseURL: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
     deepseek: { label: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
     qwen:     { label: '通义千问（阿里云百炼兼容模式）', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
@@ -40,24 +39,21 @@
   var DEFAULTS = { provider: 'free', baseURL: '', model: '', apiKey: '', freeEnabled: true };
 
   function loadSettings() {
-    try {
-      var raw = global.localStorage && global.localStorage.getItem(LS_KEY);
-      if (!raw) return Object.assign({}, DEFAULTS);
-      var s = JSON.parse(raw);
-      return {
-        provider: PRESETS[s.provider] ? s.provider : 'free',
-        baseURL: String(s.baseURL || ''), model: String(s.model || ''),
-        apiKey: String(s.apiKey || ''), freeEnabled: s.freeEnabled !== false
-      };
-    } catch (e) { return Object.assign({}, DEFAULTS); }
+    /* S01: 统一经 key-store 读取；localStorage 设置不含 Key 明文 */
+    if (global.__keyStore) {
+      var s = global.__keyStore.getSettings();
+      return { provider: PRESETS[s.provider] ? s.provider : 'free', baseURL: s.baseURL,
+        model: s.model, apiKey: s.apiKey, freeEnabled: s.freeEnabled,
+        keyStorageMode: s.keyStorageMode, hasEncryptedKey: s.hasEncryptedKey };
+    }
+    return Object.assign({}, DEFAULTS);
   }
-  function saveSettings(s) {
-    try { global.localStorage.setItem(LS_KEY, JSON.stringify(s)); return true; }
-    catch (e) { return false; }
+  function saveSettings(s, passphrase) {
+    if (!global.__keyStore) return Promise.reject(new Error('Key 存储模块未就绪'));
+    return global.__keyStore.saveSettings(s, passphrase);
   }
-  function clearSettings() {
-    try { global.localStorage.removeItem(LS_KEY); } catch (e) {}
-  }
+  function clearSettings() { return global.__keyStore ? global.__keyStore.clearAll() : Promise.reject(new Error('Key 存储模块未就绪')); }
+  function clearKeyOnly() { return global.__keyStore ? global.__keyStore.clearKey() : Promise.reject(new Error('Key 存储模块未就绪')); }
 
   /* 当前生效通道：返回 {kind:'free'|'byok'|'none', label, reason} */
   function activeChannel(s) {
@@ -109,6 +105,40 @@
    * chat(messages) -> Promise<{text, channelLabel}>
    * 无可用通道时直接抛错（引导去设置），不生成任何假结果。
    */
+
+  /* Gemini AQ 新版授权 Key：OpenAI 兼容端点 Bearer 鉴权会被拒(400 Please pass a valid API key)，
+     必须走原生 generateContent + x-goog-api-key 头。旧 AIza Key 同样适用原生端点。 */
+  function isGemini(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'');}
+  function geminiNativeChat(s,messages,temperature){
+    var parts=[];
+    messages.forEach(function(m){var c=m.content;
+      if(typeof c==='string')parts.push({text:(m.role==='system'?'[系统] ':'')+c});
+      else if(Array.isArray(c))c.forEach(function(x){
+        if(x.type==='text')parts.push({text:x.text});
+        else if(x.type==='image_url'){var u=(x.image_url&&x.image_url.url)||'';var mm=u.match(/^data:([^;]+);base64,(.*)$/);if(mm)parts.push({inline_data:{mime_type:mm[1],data:mm[2]}});}
+      });});
+    var model=String(s.model||'gemini-3.5-flash-lite').trim();
+    function call(mdl){
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},
+        body:JSON.stringify({contents:[{role:'user',parts:parts}],generationConfig:{temperature:temperature}})
+      }).then(function(resp){return resp.text().then(function(text){
+        var data=null;try{data=JSON.parse(text)}catch(e){}
+        if(!resp.ok){var msg=(data&&data.error&&data.error.message)||text.slice(0,300);var err=new Error('HTTP '+resp.status+'：'+msg);err.status=resp.status;throw err;}
+        var cand=data&&data.candidates&&data.candidates[0];
+        var out=cand&&cand.content&&cand.content.parts?cand.content.parts.map(function(x){return x.text||''}).join(''):'';
+        if(!out.trim())throw new Error('Gemini 返回了空内容。原始响应片段：'+text.slice(0,200));
+        return out.trim();
+      });});
+    }
+    return call(model).catch(function(err){
+      // 2026-12-13真机:新用户 gemini-2.5-flash 与 2.5-flash-lite 均404(no longer available to new users,Google提示改用 gemini-3.5-flash-lite):模型类错误自动降级3.5-flash-lite重试一次,已保存旧模型无需用户改设置
+      if(model!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available|not available|not supported/i.test(err.message)))
+        return call('gemini-3.5-flash-lite');
+      throw err;
+    });
+  }
+
   function chat(messages, opts) {
     opts = opts || {};
     var s = loadSettings();
@@ -134,11 +164,11 @@
       return attempt(0).then(function (text) { return { text: text, channelLabel: ch.label }; });
     }
 
-    var base = s.baseURL.replace(/\/+$/, '');
-    var url = /\/chat\/completions$/.test(base) ? base : base + '/chat/completions';
-    return chatOnce(url,
-      { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.apiKey },
-      { messages: messages, model: s.model, temperature: temperature })
+    var byokCall = isGemini(s) ? geminiNativeChat(s, messages, temperature)
+      : chatOnce((function(){var base=s.baseURL.replace(/\/+$/,'');return /\/chat\/completions$/.test(base)?base:base+'/chat/completions';})(),
+        { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(s.apiKey||'').trim() },
+        { messages: messages, model: s.model, temperature: temperature });
+    return byokCall
       .then(function (text) { return { text: text, channelLabel: ch.label }; })
       .catch(function (err) {
         if (err.status === 401 || err.status === 403) {
@@ -262,10 +292,9 @@
     ta.remove();
   }
 
-/* ---------------- 样式（作用域 pai-，跟随系统深/浅色） ---------------- */
+/* ---------------- 样式（作用域 pai-，跟随全站主题 token） ---------------- */
 var CSS = [
-'.pai{--pai-bg:transparent;--pai-card:#fff;--pai-text:#17202b;--pai-muted:#64748b;--pai-border:#dbe3ec;--pai-accent:#2563eb;--pai-accent-text:#fff;--pai-soft:#eef4ff;--pai-warn:#b45309;--pai-warn-bg:#fff7e6;--pai-err:#b91c1c;--pai-err-bg:#fef2f2;--pai-ok:#15803d;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--pai-text);max-width:920px;margin:0 auto;padding:12px;box-sizing:border-box}',
-'@media (prefers-color-scheme:dark){.pai{--pai-card:#151c26;--pai-text:#e6edf5;--pai-muted:#94a7bb;--pai-border:#2b3a4d;--pai-accent:#3b82f6;--pai-soft:#1b2a42;--pai-warn:#fbbf24;--pai-warn-bg:#2b2110;--pai-err:#f87171;--pai-err-bg:#2c1518;--pai-ok:#4ade80}}',
+'.pai{--pai-bg:transparent;--pai-card:var(--ui-card);--pai-text:var(--ui-text);--pai-muted:var(--ui-muted);--pai-border:var(--ui-border);--pai-accent:var(--ui-accent);--pai-accent-text:var(--ui-on-accent);--pai-soft:var(--ui-soft);--pai-warn:var(--ui-warn);--pai-warn-bg:var(--ui-warn-bg);--pai-err:var(--ui-err);--pai-err-bg:var(--ui-err-bg);--pai-ok:var(--ui-ok);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--pai-text);max-width:920px;margin:0 auto;padding:12px;box-sizing:border-box}',
 '.pai *{box-sizing:border-box}',
 '.pai-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}',
 '.pai-title{font-size:19px;font-weight:700;margin:0}',
@@ -1242,14 +1271,22 @@ function (e) { box.fail(e, runBtn, goSettings);});
     card.appendChild(el('p', 'pai-note',
       '两种通道二选一：① 免费通道（Pollinations 匿名档，无需 Key，2026-12-12 实测可用但会限流，文本会发送到其服务器）；' +
       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
-      'Key 只保存在本机浏览器 localStorage，不经过本站服务器（本站为静态页，无服务器）。'));
+      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认仅当前会话保存，关闭浏览器后失效；也可选择仅内存，或口令加密长期保存（本机只存密文，每次打开需解锁）。'));
 
-    card.appendChild(el('label', null, '服务商'));
+    var providerWrap = el('div', 'pai-provider-wrap');
+    providerWrap.style.cssText = 'display:block;visibility:visible;opacity:1';
+    var providerLabel = el('label', null, '服务商');
+    providerLabel.htmlFor = 'paiProviderSel';
+    providerLabel.style.cssText = 'display:block;visibility:visible;opacity:1';
+    providerWrap.appendChild(providerLabel);
     var providerSel = document.createElement('select');
+    providerSel.id = 'paiProviderSel'; providerSel.className = 'pai-provider-sel';
+    providerSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:44px;color:var(--ui-text);background-color:var(--ui-surface);-webkit-appearance:menulist;appearance:auto';
     Object.keys(PRESETS).forEach(function (k) {
       var o = el('option', null, PRESETS[k].label); o.value = k; providerSel.appendChild(o);
     });
-    card.appendChild(providerSel);
+    providerWrap.appendChild(providerSel);
+    card.appendChild(providerWrap);
 
     var byokWrap = el('div');
     byokWrap.appendChild(el('label', null, 'baseURL（OpenAI 兼容接口根地址）'));
@@ -1258,7 +1295,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     byokWrap.appendChild(baseInput);
     byokWrap.appendChild(el('label', null, 'model（模型名）'));
     var modelInput = document.createElement('input');
-    modelInput.type = 'text'; modelInput.placeholder = '如 gemini-2.5-flash / gpt-4o-mini / deepseek-chat';
+    modelInput.type = 'text'; modelInput.placeholder = '如 gemini-3.5-flash-lite / gpt-4o-mini / deepseek-chat';
     byokWrap.appendChild(modelInput);
     byokWrap.appendChild(el('label', null, 'API Key'));
     var keyRow = el('div', 'pai-row');
@@ -1272,6 +1309,52 @@ function (e) { box.fail(e, runBtn, goSettings);});
     });
     keyRow.appendChild(keyInput); keyRow.appendChild(showBtn);
     byokWrap.appendChild(keyRow);
+    var modeLabel = el('label', null, 'Key 保存方式（点这里切换 ▼）');
+    modeLabel.htmlFor = 'paiKeyModeSel';
+    byokWrap.appendChild(modeLabel);
+    var modeSel = document.createElement('select');
+    modeSel.id = 'paiKeyModeSel'; modeSel.className = 'pai-key-mode-sel';
+    modeSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:48px;color:var(--ui-text);background-color:var(--ui-surface);-webkit-appearance:menulist;appearance:auto;font-size:16px';
+    [['session','▼ 仅当前会话（默认，关闭浏览器后失效）'],['memory','▼ 仅内存（刷新页面即失效）'],['encrypted','▼ 口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
+      var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
+    });
+    byokWrap.appendChild(modeSel);
+    var passWrap = el('div', 'pai-pass-wrap'); passWrap.id = 'paiPassWrap';
+    var passLabel = el('label', null, '加密 / 解锁口令（至少 8 位，忘记无法恢复）');
+    passLabel.htmlFor = 'paiPassInput';
+    passWrap.appendChild(passLabel);
+    var passInput = document.createElement('input');
+    passInput.id = 'paiPassInput';
+    passInput.type = 'password'; passInput.autocomplete = 'off'; passInput.setAttribute('autocapitalize','none'); passInput.setAttribute('autocorrect','off'); passInput.spellcheck = false;
+    passInput.placeholder = '输入加密口令或解锁口令';
+    passWrap.appendChild(passInput);
+    var unlockBtn = el('button', 'pai-btn pai-primary', '🔓 解锁'); unlockBtn.type = 'button'; unlockBtn.id = 'paiUnlockBtn';
+    unlockBtn.style.cssText = 'display:block;width:100%;min-height:48px;font-size:17px;margin-top:8px;pointer-events:auto;position:relative;z-index:2;touch-action:manipulation';
+    passWrap.appendChild(unlockBtn);
+    var passHint = el('div', 'pai-src', ''); passHint.id = 'paiPassHint';
+    passWrap.appendChild(passHint);
+    var unlockMsg = el('div', 'pai-err', ''); unlockMsg.id = 'paiUnlockMsg'; unlockMsg.setAttribute('role','status'); unlockMsg.style.cssText = 'display:none;font-size:15px;font-weight:600';
+    passWrap.appendChild(unlockMsg);
+    function showUnlockMsg(text, ok) {
+      unlockMsg.textContent = text;
+      unlockMsg.style.display = 'block';
+      unlockMsg.style.background = ok ? 'var(--ui-ok-bg)' : 'var(--ui-err-bg)';
+      unlockMsg.style.color = ok ? 'var(--ui-ok)' : 'var(--ui-err)';
+      unlockMsg.scrollIntoView({ block: 'center' });
+    }
+    function passValue() { return (passInput.value || '').trim(); }
+    passInput.addEventListener('input', function () {
+      var n = passValue().length;
+      passHint.textContent = n ? ('已输入 ' + n + ' 位口令（首尾空格会自动去掉，保存和解锁必须完全一致）') : '';
+    });
+    byokWrap.appendChild(passWrap);
+    var lockedEncrypted = false;
+    function syncPassVisibility() {
+      var showPass = modeSel.value === 'encrypted' || lockedEncrypted;
+      passWrap.style.display = showPass ? 'block' : 'none';
+      unlockBtn.style.display = lockedEncrypted ? 'block' : 'none';
+    }
+    modeSel.addEventListener('change', syncPassVisibility);
     card.appendChild(byokWrap);
 
     var freeWrap = el('label', 'pai-check');
@@ -1281,14 +1364,15 @@ function (e) { box.fail(e, runBtn, goSettings);});
     card.appendChild(freeWrap);
 
     card.appendChild(el('div', 'pai-warn',
-      '⚠️ Key 安全须知：Key 存在 localStorage，同一浏览器里能运行脚本的页面理论上可读到它。' +
-      '请勿在公用/他人设备上保存 Key；建议为本工具单独建一个可随时吊销、设额度上限的 Key；用完可在下方「清除全部设置」删除。'));
+      '⚠️ Key 安全须知：默认仅当前会话保存，关闭浏览器后失效，localStorage 不保存 Key 明文；同一网站内能运行的脚本理论上可能读到 Key。加密长期保存时本机只存密文。' +
+      '请勿在公用/他人设备上填写 Key；建议单独建可随时吊销、设额度上限的 Key；用完点「一键清除 API Key」。导出备份不含 Key。'));
 
     var row = el('div', 'pai-row');
     var saveBtn = el('button', 'pai-btn pai-primary', '保存设置'); saveBtn.type = 'button';
     var testBtn = el('button', 'pai-btn', '测试连接（真实调用一次）'); testBtn.type = 'button';
     var clearBtn = el('button', 'pai-btn', '清除全部设置（含 Key）'); clearBtn.type = 'button';
-    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearBtn);
+    var clearKeyBtn = el('button', 'pai-btn', '一键清除 API Key'); clearKeyBtn.type = 'button';
+    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearKeyBtn); row.appendChild(clearBtn);
     card.appendChild(row);
 
     var status = el('div', 'pai-src');
@@ -1303,13 +1387,22 @@ function (e) { box.fail(e, runBtn, goSettings);});
       baseInput.value = s.baseURL || (PRESETS[s.provider] ? PRESETS[s.provider].baseURL : '');
       modelInput.value = s.model || (PRESETS[s.provider] ? PRESETS[s.provider].model : '');
       keyInput.value = s.apiKey || '';
+      modeSel.value = s.keyStorageMode || 'session';
+      lockedEncrypted = !!(s.hasEncryptedKey && !s.apiKey);
+      if (lockedEncrypted) modeSel.value = 'encrypted';
       freeCheck.checked = s.freeEnabled;
       syncVisibility();
       status.textContent = '当前通道：' + activeChannel(s).label;
+      var ks = global.__keyStore ? global.__keyStore.getSettings() : null;
+      if (ks && ks.importRecoveryState === 'recovered') { errBox.textContent = '✅ ' + (ks.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。'); errBox.style.display = ''; }
+      else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
     }
     function syncVisibility() {
+      providerWrap.style.display = 'block'; providerWrap.style.visibility = 'visible'; providerWrap.style.opacity = '1';
+      providerSel.style.display = 'block'; providerSel.style.visibility = 'visible'; providerSel.style.opacity = '1';
       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
       freeWrap.style.display = providerSel.value === 'free' ? '' : 'none';
+      syncPassVisibility();
     }
     providerSel.addEventListener('change', function () {
       var p = PRESETS[providerSel.value];
@@ -1325,6 +1418,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
         baseURL: baseInput.value.trim(),
         model: modelInput.value.trim(),
         apiKey: keyInput.value.trim(),
+        keyStorageMode: modeSel.value,
         freeEnabled: freeCheck.checked
       };
     }
@@ -1335,19 +1429,48 @@ function (e) { box.fail(e, runBtn, goSettings);});
         if (!/^https?:\/\//.test(s.baseURL)) { errBox.textContent = 'baseURL 需以 http:// 或 https:// 开头。'; errBox.style.display = ''; return; }
         if (!s.model) { errBox.textContent = '请填写 model（模型名）。'; errBox.style.display = ''; return; }
         if (!s.apiKey) { errBox.textContent = '请填写 API Key；没有 Key 可切回免费通道。'; errBox.style.display = ''; return; }
+        if (s.keyStorageMode === 'encrypted' && !lockedEncrypted && passValue().length < 8) { errBox.textContent = '❌ 已选口令加密保存，请先在下方输入至少 8 位加密口令，再点保存设置。'; errBox.style.display = ''; passInput.focus(); return; }
       }
-      if (!saveSettings(s)) { errBox.textContent = '保存失败：浏览器拒绝写入 localStorage（可能为无痕模式或存储已满）。'; errBox.style.display = ''; return; }
-      status.textContent = '已保存到本机 localStorage。当前通道：' + activeChannel(s).label;
-      refreshBadge();
+      saveBtn.disabled = true; testBtn.disabled = true; clearKeyBtn.disabled = true; clearBtn.disabled = true;
+      saveSettings(s, passValue()).then(function () {
+        passInput.value = '';
+        fill(); refreshBadge();
+        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label; if (modeSel.value === 'encrypted') showUnlockMsg('✅ 已加密保存。刷新页面后 Key 会锁定，输入同一口令点「解锁」。', true);
+      }).catch(function (e) { errBox.textContent = '保存失败：' + e.message; errBox.style.display = ''; })
+      .then(function () { saveBtn.disabled = false; testBtn.disabled = false; clearKeyBtn.disabled = false; clearBtn.disabled = false; });
+    });
+    unlockBtn.addEventListener('click', function () {
+      errBox.style.display = 'none';
+      var pw = passValue();
+      if (!pw) { showUnlockMsg('❌ 请先输入解锁口令，再点解锁。', false); passInput.focus(); return; }
+      unlockBtn.disabled = true; unlockBtn.textContent = '正在解锁…';
+      showUnlockMsg('正在解锁，请稍候…', true);
+      global.__keyStore.unlock(pw).then(function () {
+        passInput.value = ''; passHint.textContent = ''; fill(); refreshBadge();
+        status.textContent = '✅ 已解锁加密保存的 Key（仅驻内存，刷新后需重新解锁）。';
+        showUnlockMsg('✅ 解锁成功，API Key 已回填到上方输入框。', true);
+      }).catch(function (e) {
+        errBox.textContent = '❌ 口令错误或解锁失败：' + e.message; errBox.style.display = '';
+        showUnlockMsg('❌ 解锁失败：口令不正确（已输入 ' + pw.length + ' 位，首尾空格已去掉）。请确认与加密保存时完全一致，再重试。', false);
+        passInput.focus(); passInput.select();
+      }).then(function () { unlockBtn.disabled = false; unlockBtn.textContent = '🔓 解锁'; });
+    });
+    clearKeyBtn.addEventListener('click', function () {
+      if (!confirm('确定清除本机保存的 API Key？')) return;
+      clearKeyBtn.disabled = true;
+      clearKeyOnly().then(function () {
+        keyInput.value = ''; passInput.value = ''; fill(); refreshBadge();
+        status.textContent = '✅ API Key 已清除（会话、内存与加密密文均已删除）。';
+      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
+      .then(function () { clearKeyBtn.disabled = false; });
     });
     testBtn.addEventListener('click', function () {
       // 先保存再测，保证测的是当前填写内容
-      saveSettings(collect());
-      refreshBadge();
+      var pendingSave = saveSettings(collect(), passValue());
       errBox.style.display = 'none';
       testBtn.disabled = true; testBtn.textContent = '测试中…';
       status.textContent = '正在真实调用一次（发送「请只回复：连接成功」）…';
-      chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 })
+      pendingSave.then(function () { refreshBadge(); return chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 }); })
         .then(function (res) {
           status.textContent = '✅ 连接成功。通道：' + res.channelLabel + '；模型回复：「' + res.text.slice(0, 60) + '」';
         })
@@ -1359,9 +1482,13 @@ function (e) { box.fail(e, runBtn, goSettings);});
         .then(function () { testBtn.disabled = false; testBtn.textContent = '测试连接（真实调用一次）'; });
     });
     clearBtn.addEventListener('click', function () {
-      clearSettings();
-      fill(); refreshBadge();
-      status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
+      if (!confirm('确定清除全部设置（含 API Key）？')) return;
+      clearBtn.disabled = true;
+      clearSettings().then(function () {
+        fill(); refreshBadge();
+        status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
+      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
+      .then(function () { clearBtn.disabled = false; });
     });
 
     fill();
@@ -1443,6 +1570,30 @@ function (e) { box.fail(e, runBtn, goSettings);});
       document.querySelectorAll('[data-pro-ai]').forEach(function (node) {
         if (!node.dataset.proAiMounted) { node.dataset.proAiMounted = '1'; mount(node); }
       });
+      /* 真实入口:浮动按钮被「☰ 更多」收集为菜单项,点击打开全屏面板挂载 ProAI(含设置/Key保存) */
+      if (!document.getElementById('proAiBtn')) {
+        var btn = document.createElement('button');
+        btn.id = 'proAiBtn'; btn.type = 'button'; btn.textContent = '🤖 AI 助手';
+        btn.style.cssText = 'position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
+        var panel = null;
+        btn.addEventListener('click', function () {
+          if (panel) { panel.style.display = 'block'; return; }
+          panel = document.createElement('div');
+          panel.id = 'proAiPanel';
+          panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:var(--ui-bg);color:var(--ui-text);overflow-y:auto;padding:20px 16px 90px';
+          var bar = document.createElement('div');
+          bar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px';
+          var close = document.createElement('button');
+          close.type = 'button'; close.textContent = '关闭';
+          close.style.cssText = 'background:var(--ui-surface-2);color:var(--ui-text);border:0;border-radius:999px;padding:8px 16px';
+          close.addEventListener('click', function () { panel.style.display = 'none'; });
+          bar.appendChild(close); panel.appendChild(bar);
+          var host = document.createElement('div'); panel.appendChild(host);
+          document.body.appendChild(panel);
+          mount(host);
+        });
+        document.body.appendChild(btn);
+      }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoMount);
     else autoMount();

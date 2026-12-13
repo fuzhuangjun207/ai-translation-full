@@ -1,5 +1,14 @@
 /* themes.css — 多外观主题（覆盖 app 变量 + pro 变量） */
-html[data-appearance] body{transition:background-color .25s ease,color .25s ease}
+/* 统一语义 token:所有组件只用 --ui-*,由当前主题变量派生 */
+html[data-appearance]{--ui-bg:var(--bg);--ui-surface:var(--surface);--ui-surface-2:var(--surface-alt);
+--ui-card:var(--pro-surface);--ui-text:var(--text);--ui-muted:var(--dim);--ui-border:var(--pro-border-strong);
+--ui-accent:var(--accent);--ui-accent-bright:var(--accent-bright);--ui-on-accent:var(--on-accent);
+--ui-soft:var(--accent-soft);--ui-overlay:var(--pro-overlay);--ui-ok:var(--success)}
+html[data-theme-mode="light"]{--ui-warn:#9a5b13;--ui-warn-bg:#fdf3e0;--ui-err:#b3261e;--ui-err-bg:#fdecea;--ui-ok-bg:#e6f4ec}
+html[data-theme-mode="dark"]{--ui-warn:#f0c36d;--ui-warn-bg:#33270f;--ui-err:#ff9d97;--ui-err-bg:#3a1714;--ui-ok-bg:#123527}
+html[data-appearance] body{transition:background-color .25s ease,color .25s ease;background-color:var(--ui-bg);color:var(--ui-text)}
+html[data-appearance] input,html[data-appearance] select,html[data-appearance] textarea{color-scheme:inherit}
+html[data-appearance] ::placeholder{color:var(--ui-muted)}
 html[data-appearance] #moreBtn{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
 html[data-appearance] #moreMenu{background:var(--surface)!important;border-color:var(--border)!important}
 html[data-appearance] #moreMenu>button{color:var(--text)!important}
