@@ -576,3 +576,9 @@ nav :where(button.active, a.active, [aria-current="page"]),
 
 /* iOS 防聚焦放大兜底：所有可输入元素实际字号 >=16px（!important 压过内联小字号） */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea,[contenteditable="true"]{font-size:calc(16px / var(--fs-zoom,.8)) !important}
+
+/* v74 场景/语气标签排整齐凑满行:等宽铺满,不留半行空缺
+   场景7个=4+3,第二行3个自动拉宽填满;语气4个等宽填满到逐句对照 */
+[role="group"][aria-label="场景"],[role="group"][aria-label="语气"]{display:flex!important;flex-wrap:wrap;gap:6px!important}
+[role="group"][aria-label="场景"]>button{flex:1 1 calc(25% - 6px);min-width:0;padding-inline:2px!important;display:flex;align-items:center;justify-content:center;text-align:center!important;white-space:nowrap}
+[role="group"][aria-label="语气"]>button{flex:1 1 0;min-width:0;padding-inline:2px!important;display:flex;align-items:center;justify-content:center;text-align:center!important;white-space:nowrap}
