@@ -1,0 +1,21 @@
+run_id=run-2cf9ff4aad1244ada0f9fcdc34b90456
+commit_sha=6ca922dceb3bb801c931a2dab1694f7819b25098
+head_before=6ca922dceb3bb801c931a2dab1694f7819b25098
+head_after=6ca922dceb3bb801c931a2dab1694f7819b25098
+===== s05b_search exit=0 =====
+PASS 01_channel_access_assessment 19 channels assessed
+PASS 02_github_official_api_connector_mock https://github.com/example/gan-fixture
+PASS 03_hf_zenodo_official_api_connectors_mock hf+zenodo parsed
+PASS 04_no_lawful_api_channels_refuse_automation manual-only channels refuse automation
+PASS 05_rate_limit_recorded_as_failure github:rate_limited_http_429
+PASS 06_real_batch_import_gate_a_only runs=15 candidates=20 gateA only
+PASS 07_repeat_search_no_pollution re-import creates no duplicates
+PASS 08_unknown_region_preserved unknown stays unknown
+PASS 09_unauthorized_cannot_enter_download_or_training no B/training without authorization
+PASS 10_search_records_traceable_and_separate runs traceable, failures recorded, counts separate
+PASS 11_same_creator_not_independent_source claimed same creator never confirmed independent
+PASS 12_production_candidate_stats {"search_runs_executed": 15, "candidate_resource_links": 20, "authorized_resources": 0, "trainable_data": 0}
+{"suite": "s05b_search", "total": 12, "passed": 12, "failed": 0}
+
+===== s05a_full_regression exit=0 =====
+{"run_id": "run-cf84b5a7088d44fb88fd8c56dee65348", "commit_sha": "6638c0b88cd38d527cfd6cf9b91eccf32cb7fd3f", "head_before": "6638c0b88cd38d527cfd6cf9b91eccf32cb7fd3f", "head_after": "6638c0b88cd38d527cfd6cf9b91eccf32cb7fd3f", "head_final": "6638c0b88cd38d527cfd6cf9b91eccf32cb7fd3f", "run_validation_errors": [], "total": 100, "passed": 100, "failed": 0, "blocked": 0, "all_suites_accepted": true}
