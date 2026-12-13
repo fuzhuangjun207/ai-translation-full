@@ -1,14 +1,14 @@
 {
-  "run_id": "run-714531bc32114bb7998c82763e460784",
-  "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-  "head_before": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-  "head_after": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-  "head_final": "ee04379f0d1f794a728fb19d4cae558148b55a50",
+  "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+  "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+  "head_before": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+  "head_after": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+  "head_final": "4e73de492477d256b368aad133ef8e9fd87c92cd",
   "head_unchanged": true,
-  "suite_count": 6,
-  "expected_suite_count": 6,
-  "total": 60,
-  "passed": 60,
+  "suite_count": 7,
+  "expected_suite_count": 7,
+  "total": 82,
+  "passed": 82,
   "failed": 0,
   "blocked": 0,
   "all_suites_accepted": true,
@@ -16,13 +16,13 @@
   "suites": [
     {
       "suite": "search_plan_channels",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_search_plan_channels.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_search_plan_channels.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 0.234,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.238,
       "accepted": true,
       "validation_errors": [],
       "total": 8,
@@ -75,13 +75,13 @@
     },
     {
       "suite": "registry_dedup_xval",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_registry_dedup_xval.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_registry_dedup_xval.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 0.114,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.194,
       "accepted": true,
       "validation_errors": [],
       "total": 11,
@@ -137,25 +137,25 @@
         {
           "name": "10_independent_source_and_dialect_point_stats",
           "result": "PASS",
-          "detail": "links=21 deduped=19 independent=19"
+          "detail": "links=21 deduped=19 independent=6"
         },
         {
           "name": "11_same_speaker_cross_resource_conflict",
           "result": "PASS",
-          "detail": "same speaker cross-resource linked, region conflict"
+          "detail": "same speaker linked, unknown identity not confirmed"
         }
       ],
       "note": "fixtures synthetic/labelled; production real data = 0"
     },
     {
       "suite": "gates_licenses",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_gates_licenses.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_gates_licenses.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 0.121,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.137,
       "accepted": true,
       "validation_errors": [],
       "total": 13,
@@ -221,7 +221,7 @@
         {
           "name": "12_hf_explicit_license_download_sha",
           "result": "PASS",
-          "detail": "HF explicit license reviewed -> download SHA record"
+          "detail": "HF explicit license + speaker commercial auth -> ok"
         },
         {
           "name": "13_unauthorized_download_rejected_audited",
@@ -233,13 +233,13 @@
     },
     {
       "suite": "compliance_stats",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_compliance_stats.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_compliance_stats.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 0.095,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.105,
       "accepted": true,
       "validation_errors": [],
       "total": 21,
@@ -357,13 +357,13 @@
     },
     {
       "suite": "run_all_binding",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_run_all_binding.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_run_all_binding.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 0.407,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.412,
       "accepted": true,
       "validation_errors": [],
       "total": 5,
@@ -394,20 +394,20 @@
         {
           "name": "05_source_tree_sha256_stable",
           "result": "PASS",
-          "detail": "source_tree_sha256=d1a891222df5e384..."
+          "detail": "source_tree_sha256=7e2b29ecba53a077..."
         }
       ],
       "note": "fixtures synthetic/labelled; production real data = 0"
     },
     {
       "suite": "v24_regression",
-      "script": "/home/hatch/workspace/s05a-work/repo/s05-a/tests/test_v24_regression.py",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_v24_regression.py",
       "exit_code": 0,
-      "run_id": "run-714531bc32114bb7998c82763e460784",
-      "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "expected_run_id": "run-714531bc32114bb7998c82763e460784",
-      "expected_commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
-      "duration_s": 6.08,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 6.093,
       "accepted": true,
       "validation_errors": [],
       "total": 2,
@@ -424,6 +424,135 @@
           "name": "02_historical_tree_untouched",
           "result": "PASS",
           "detail": "historical v21-v24 tree untouched"
+        }
+      ],
+      "note": "fixtures synthetic/labelled; production real data = 0"
+    },
+    {
+      "suite": "s05a1_remediation",
+      "script": "/home/hatch/workspace/s05a1-work/repo/s05-a/tests/test_s05a1_remediation.py",
+      "exit_code": 0,
+      "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "expected_run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+      "expected_commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+      "duration_s": 0.38,
+      "accepted": true,
+      "validation_errors": [],
+      "total": 22,
+      "passed": 22,
+      "failed": 0,
+      "blocked": 0,
+      "results": [
+        {
+          "name": "01_evidence_nonexistent_or_missing_rejected",
+          "result": "PASS",
+          "detail": "nonexistent/missing evidence rejected"
+        },
+        {
+          "name": "02_evidence_other_resource_rejected",
+          "result": "PASS",
+          "detail": "other resource's evidence rejected"
+        },
+        {
+          "name": "03_evidence_grantor_impersonation_rejected",
+          "result": "PASS",
+          "detail": "creator!=speaker, third-party!=creator impersonation rejected"
+        },
+        {
+          "name": "04_evidence_unrelated_and_repeated_binding_rejected",
+          "result": "PASS",
+          "detail": "unrelated + repeated evidence binding rejected"
+        },
+        {
+          "name": "05_evidence_scope_not_covered_rejected",
+          "result": "PASS",
+          "detail": "evidence scope coverage + label checked"
+        },
+        {
+          "name": "06_evidence_pending_or_nonindependent_rejected",
+          "result": "PASS",
+          "detail": "pending evidence + non-independent reviewer rejected"
+        },
+        {
+          "name": "07_gate_B_revalidates_binding_legacy_rows_blocked",
+          "result": "PASS",
+          "detail": "missing/bogus evidence cannot enter B"
+        },
+        {
+          "name": "08_speaker_each_missing_scope_blocks_D",
+          "result": "PASS",
+          "detail": "each speaker scope separately required for D"
+        },
+        {
+          "name": "09_personal_info_not_voice_training_consent",
+          "result": "PASS",
+          "detail": "personal-info != voice training; creator != speaker"
+        },
+        {
+          "name": "10_voice_purposes_separate_speaker_only",
+          "result": "PASS",
+          "detail": "voice cloning/synthetic timbre/external generation separate"
+        },
+        {
+          "name": "11_unknown_identity_not_independent_source",
+          "result": "PASS",
+          "detail": "unknown identity not a confirmed independent source"
+        },
+        {
+          "name": "12_same_name_creator_not_two_sources",
+          "result": "PASS",
+          "detail": "same-name creator cross-platform = 1 source, not 2"
+        },
+        {
+          "name": "13_same_speaker_not_two_sources",
+          "result": "PASS",
+          "detail": "same speaker cross-platform = 1 source"
+        },
+        {
+          "name": "14_repost_one_original_and_confirmed_distinct",
+          "result": "PASS",
+          "detail": "repost multi-platform = 1 original; distinct = 2"
+        },
+        {
+          "name": "15_metadata_only_cannot_speech_verify",
+          "result": "PASS",
+          "detail": "no speech evidence -> metadata_consistent only"
+        },
+        {
+          "name": "16_synthetic_speech_fixture_not_real_evidence",
+          "result": "PASS",
+          "detail": "fixture speech comparisons labelled, not real evidence"
+        },
+        {
+          "name": "17_speech_verified_mechanism_isolated_db",
+          "result": "PASS",
+          "detail": "speech_verified mechanism with evidence+confidence+review"
+        },
+        {
+          "name": "18_weak_speech_evidence_blocked",
+          "result": "PASS",
+          "detail": "weak/unbound speech evidence cannot verify dialect"
+        },
+        {
+          "name": "19_license_per_use_matrix",
+          "result": "PASS",
+          "detail": "per-use license matrix ND/NC/SA/custom/third-party"
+        },
+        {
+          "name": "20_nd_license_per_use_enforced",
+          "result": "PASS",
+          "detail": "ND download != transcription/annotation/training"
+        },
+        {
+          "name": "21_third_party_voice_license_not_speaker_authority",
+          "result": "PASS",
+          "detail": "license never substitutes speaker voice authorization"
+        },
+        {
+          "name": "22_production_stats_zero",
+          "result": "PASS",
+          "detail": "production real data still 0, fixtures excluded"
         }
       ],
       "note": "fixtures synthetic/labelled; production real data = 0"
@@ -461,21 +590,48 @@
     "real_dialect_points": 0,
     "deduped_resource_count": 0,
     "independent_source_count": 0,
+    "independent_source_analysis": {
+      "confirmed_independent_source_count": 0,
+      "unknown_identity_group_count": 0,
+      "pair_relationship_counts": {
+        "confirmed_distinct": 0,
+        "confirmed_same": 0,
+        "unknown_identity": 0,
+        "possible_repost": 0,
+        "same_creator": 0,
+        "same_speaker": 0
+      },
+      "group_count": 0,
+      "resource_count": 0
+    },
     "dialect_point_stats": {
       "by_candidate_dialect_point": {},
       "unknown_region_count": 0,
       "jiangxi_gan_sample": {
         "candidate_links": 0,
         "independent_sources": 0,
+        "source_analysis": {
+          "confirmed_independent_source_count": 0,
+          "unknown_identity_group_count": 0,
+          "pair_relationship_counts": {
+            "confirmed_distinct": 0,
+            "confirmed_same": 0,
+            "unknown_identity": 0,
+            "possible_repost": 0,
+            "same_creator": 0,
+            "same_speaker": 0
+          },
+          "group_count": 0
+        },
         "authorized": 0,
         "verified": 0,
         "trainable": 0
       },
-      "note": "unverified candidate points never count as real dialect points"
+      "note": "unverified candidate points never count as real dialect points; unknown identity never counts as a confirmed independent source"
     },
     "synthetic_fixture_resources_excluded": 0,
     "note": "production: candidate/authorized/verified/trainable/real dialect points = 0; generated search-plan task count reported separately, never as data"
   },
-  "source_tree_sha256": "d1a891222df5e384f5c8c0f5034507adbfca742ada0f2e1957facfdf0edda716",
+  "source_tree_sha256": "7e2b29ecba53a077a6fad7d63ce465321ffbc9a5e68be534869ce08927439232",
   "note": "all fixtures test-constructed and labelled; production candidate/authorized/verified/trainable/real dialect points = 0; generated search-plan task count is reported separately and is not data; commit_sha is actual git HEAD read before the run and re-read after (head_final in report before final validation; re-read failure rewrites disk report as failure); S05A_COMMIT_SHA env, if present, must equal HEAD"
 }

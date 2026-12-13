@@ -1,7 +1,7 @@
 {
   "suite": "registry_dedup_xval",
-  "run_id": "run-714531bc32114bb7998c82763e460784",
-  "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
+  "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+  "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
   "total": 11,
   "passed": 11,
   "failed": 0,
@@ -55,12 +55,12 @@
     {
       "name": "10_independent_source_and_dialect_point_stats",
       "result": "PASS",
-      "detail": "links=21 deduped=19 independent=19"
+      "detail": "links=21 deduped=19 independent=6"
     },
     {
       "name": "11_same_speaker_cross_resource_conflict",
       "result": "PASS",
-      "detail": "same speaker cross-resource linked, region conflict"
+      "detail": "same speaker linked, unknown identity not confirmed"
     }
   ],
   "note": "fixtures synthetic/labelled; production real data = 0"

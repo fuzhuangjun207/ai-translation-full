@@ -30,17 +30,44 @@
   "real_dialect_points": 0,
   "deduped_resource_count": 0,
   "independent_source_count": 0,
+  "independent_source_analysis": {
+    "confirmed_independent_source_count": 0,
+    "unknown_identity_group_count": 0,
+    "pair_relationship_counts": {
+      "confirmed_distinct": 0,
+      "confirmed_same": 0,
+      "unknown_identity": 0,
+      "possible_repost": 0,
+      "same_creator": 0,
+      "same_speaker": 0
+    },
+    "group_count": 0,
+    "resource_count": 0
+  },
   "dialect_point_stats": {
     "by_candidate_dialect_point": {},
     "unknown_region_count": 0,
     "jiangxi_gan_sample": {
       "candidate_links": 0,
       "independent_sources": 0,
+      "source_analysis": {
+        "confirmed_independent_source_count": 0,
+        "unknown_identity_group_count": 0,
+        "pair_relationship_counts": {
+          "confirmed_distinct": 0,
+          "confirmed_same": 0,
+          "unknown_identity": 0,
+          "possible_repost": 0,
+          "same_creator": 0,
+          "same_speaker": 0
+        },
+        "group_count": 0
+      },
       "authorized": 0,
       "verified": 0,
       "trainable": 0
     },
-    "note": "unverified candidate points never count as real dialect points"
+    "note": "unverified candidate points never count as real dialect points; unknown identity never counts as a confirmed independent source"
   },
   "synthetic_fixture_resources_excluded": 0,
   "note": "production: candidate/authorized/verified/trainable/real dialect points = 0; generated search-plan task count reported separately, never as data"

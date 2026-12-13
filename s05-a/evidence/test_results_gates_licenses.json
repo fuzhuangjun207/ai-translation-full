@@ -1,7 +1,7 @@
 {
   "suite": "gates_licenses",
-  "run_id": "run-714531bc32114bb7998c82763e460784",
-  "commit_sha": "ee04379f0d1f794a728fb19d4cae558148b55a50",
+  "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
+  "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
   "total": 13,
   "passed": 13,
   "failed": 0,
@@ -65,7 +65,7 @@
     {
       "name": "12_hf_explicit_license_download_sha",
       "result": "PASS",
-      "detail": "HF explicit license reviewed -> download SHA record"
+      "detail": "HF explicit license + speaker commercial auth -> ok"
     },
     {
       "name": "13_unauthorized_download_rejected_audited",
