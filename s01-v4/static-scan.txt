@@ -10,4 +10,3 @@ PASS R9 无别名解构 __keyStore 异步方法 :: NONE
 PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
 NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
 D4 SCAN PASS
-exit=0

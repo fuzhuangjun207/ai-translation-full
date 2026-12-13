@@ -149,6 +149,42 @@ async function main() {
     await ctx.close();
   });
 
+
+  await t('导入前快照getItem异常:导入不开始+原数据不变+明确失败提示', async () => {
+    const { ctx, pg } = await freshPage();
+    await seedKeyAndOpen(pg);
+    await pg.evaluate(() => {
+      window.__getFault = 0;
+      const orig = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (k) {
+        if (k === 'appearance-theme' && window.__getFault === 0) {
+          window.__getFault++;
+          throw new Error('getItem injected failure');
+        }
+        return orig.call(this, k);
+      };
+    });
+    await pg.setInputFiles('#b1imp', backupFile({ 'appearance-theme': 'light', 'proai.settings.v1': settingsData }));
+    await pg.waitForFunction(() => document.querySelector('#b1msg').textContent.includes('导入前快照失败'), null, { timeout: 15000 });
+    const out = await pg.evaluate(() => ({
+      msg: document.querySelector('#b1msg').textContent,
+      theme: localStorage.getItem('appearance-theme'),
+      model: window.__keyStore.getSettings().model,
+      apiKey: window.__keyStore.getSettings().apiKey,
+      journal: localStorage.getItem('proai.import.journal.v1'),
+      preRestore: localStorage.getItem('batch1.preRestoreBackup.v1'),
+      fault: window.__getFault
+    }));
+    assert(out.fault >= 1, 'getItem故障注入未触发');
+    assert(out.msg.includes('导入未开始'), out.msg);
+    assert.strictEqual(out.theme, 'dark', '原数据不得修改');
+    assert.strictEqual(out.model, 'old-model');
+    assert.strictEqual(out.apiKey, 'KEEPME');
+    assert.strictEqual(out.journal, null, '导入不应开始/journal不应存在');
+    assert.strictEqual(out.preRestore, null, '快照失败不应写自动备份');
+    await ctx.close();
+  });
+
   await browser.close(); srv.close();
   console.log(lines.join('\n'));
   console.log(`TOTAL ${pass} PASS ${fail} FAIL`);

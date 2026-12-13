@@ -226,19 +226,26 @@
   KEY_RELATED[LS_SETTINGS] = 1; KEY_RELATED[SS_KEY] = 1;
   KEY_RELATED[LS_ENC] = 1; KEY_RELATED[LS_JOURNAL] = 1;
   function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
-  function validateSettingsSnapshot(v, allowNull) {
-    if (v == null) return allowNull ? { ok: true, value: null } : { ok: false, detail: 'settingsSnapshot 缺失' };
+  function validateSettingsSnapshot(v) {
+    /* 严格校验：batch1 实际导入始终传递完整快照，null/缺字段一律拒绝，
+       不用默认值掩盖截断或损坏数据。 */
+    if (v == null) return { ok: false, detail: 'settingsSnapshot 缺失（null 不允许）' };
     if (!isPlainObject(v)) return { ok: false, detail: 'settingsSnapshot 不是对象' };
+    var required = ['provider', 'baseURL', 'model', 'freeEnabled', 'keyStorageMode'];
     var allowed = { provider: 1, baseURL: 1, model: 1, freeEnabled: 1, keyStorageMode: 1 };
     var bad = Object.keys(v).filter(function (k) { return !allowed[k]; });
     if (bad.length) return { ok: false, detail: 'settingsSnapshot 含未登记字段：' + bad.join(',') };
-    if (('provider' in v && typeof v.provider !== 'string') ||
-        ('baseURL' in v && typeof v.baseURL !== 'string') ||
-        ('model' in v && typeof v.model !== 'string') ||
-        ('freeEnabled' in v && typeof v.freeEnabled !== 'boolean') ||
-        ('keyStorageMode' in v && ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0))
+    var missing = required.filter(function (k) { return !(k in v); });
+    if (missing.length) return { ok: false, detail: 'settingsSnapshot 缺少必需字段：' + missing.join(',') };
+    if (typeof v.provider !== 'string' || !v.provider ||
+        typeof v.baseURL !== 'string' ||
+        typeof v.model !== 'string' ||
+        typeof v.freeEnabled !== 'boolean' ||
+        ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0)
       return { ok: false, detail: 'settingsSnapshot 字段类型无效' };
-    return { ok: true, value: cleanSettings(v) };
+    return { ok: true, value: {
+      provider: v.provider, baseURL: v.baseURL, model: v.model,
+      freeEnabled: v.freeEnabled, keyStorageMode: v.keyStorageMode } };
   }
   /* 严格校验：结构/targetKeys/snapshot 必须一一对应，损坏绝不误报恢复成功 */
   function validateJournal(j) {
@@ -269,7 +276,7 @@
         return { ok: false, detail: 'journal.snapshot[' + snapKeys[n] + '] 不是字符串或 null' };
     }
     if (!('settingsSnapshot' in j)) return { ok: false, detail: 'journal.settingsSnapshot 缺失' };
-    var ss = validateSettingsSnapshot(j.settingsSnapshot, true);
+    var ss = validateSettingsSnapshot(j.settingsSnapshot);
     if (!ss.ok) return { ok: false, detail: 'journal.' + ss.detail };
     return { ok: true, journal: {
       id: j.id, startedAt: j.startedAt, phase: j.phase,
@@ -532,8 +539,7 @@
         if (curRaw !== journal.snapshot[k])
           throw new Error('导入前快照与当前数据不一致（' + k + '），导入未开始，请重新发起导入。');
       });
-      if (journal.settingsSnapshot &&
-          JSON.stringify(journal.settingsSnapshot) !== JSON.stringify(cleanSettings(st.settings)))
+      if (JSON.stringify(journal.settingsSnapshot) !== JSON.stringify(cleanSettings(st.settings)))
         throw new Error('导入前设置快照与当前设置不一致，导入未开始，请重新发起导入。');
       var wj = writeVerified('local', LS_JOURNAL, JSON.stringify(journal));
       if (!wj.ok) throw new Error('导入未开始：journal 写入失败（' + wj.detail + '）');
@@ -551,7 +557,7 @@
         },
         applySettings: function (imp) {
           if (!journal.settingsSnapshot)
-            throw new Error('导入计划未登记设置快照，禁止修改设置。导入事务已中止并回滚。');
+            throw new Error('导入计划设置快照不完整，禁止修改设置。导入事务已中止并回滚。');
           return applyImportedNonSensitiveSettingsInner(imp);
         }
       };

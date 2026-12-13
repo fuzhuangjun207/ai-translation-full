@@ -1,7 +1,7 @@
-diff --git a/batch1.js b/batch1.js
+diff --git abatch1.js bbatch1.js
 index 57accfc..8e417a0 100644
---- a/batch1.js
-+++ b/batch1.js
+--- abatch1.js
++++ bbatch1.js
 @@ -32,20 +32,23 @@
  
    /* ---------- A4 统一备份 ---------- */
@@ -129,10 +129,10 @@ index 57accfc..8e417a0 100644
          msg.textContent = r.ok ? ('恢复完成:' + r.restored + ' 类数据' + (r.migratedFrom ? '(旧格式 ' + r.migratedFrom + ' 已迁移)' : '') + (r.keyKept ? ';本机 Key 已保留' : '') + '。刷新页面生效。')
            : r.error;
        });
-diff --git a/batch2.js b/batch2.js
+diff --git abatch2.js bbatch2.js
 index 50261d8..e348414 100644
---- a/batch2.js
-+++ b/batch2.js
+--- abatch2.js
++++ bbatch2.js
 @@ -23,7 +23,7 @@ return issues}
  function diffWords(a,b){var A=String(a||'').split(/(\s+)/),B=String(b||'').split(/(\s+)/),setB={},setA={};B.forEach(function(w){setB[w]=1});A.forEach(function(w){setA[w]=1});
  return{a:A.map(function(w){return{w:w,same:!!setB[w]}}),b:B.map(function(w){return{w:w,same:!!setA[w]}})}}
@@ -142,10 +142,10 @@ index 50261d8..e348414 100644
  /*B5 字幕批量:操作 batch1.cues.v1*/
  function cues(){var c=jget('batch1.cues.v1',[]);return Array.isArray(c)?c:[]}
  function batchReplace(find,repl,field){var c=cues(),n=0;var backup=JSON.stringify(c);c.forEach(function(cue){var v=String(cue[field]||'');if(find&&v.indexOf(find)>=0){cue[field]=v.split(find).join(repl);n++}});if(n){jset('batch2.cuesBackup.v1',JSON.parse(backup));jset('batch1.cues.v1',c)}return n}
-diff --git a/batch5.js b/batch5.js
+diff --git abatch5.js bbatch5.js
 index c475013..af0bfc2 100644
---- a/batch5.js
-+++ b/batch5.js
+--- abatch5.js
++++ bbatch5.js
 @@ -5,7 +5,7 @@
  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
  function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+to+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
@@ -155,10 +155,10 @@ index c475013..af0bfc2 100644
  function visionOnce(url,model,key,dataUrl,timeout,src){
   var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
   var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
-diff --git a/index.html b/index.html
+diff --git aindex.html bindex.html
 index 9e37312..85949c9 100644
---- a/index.html
-+++ b/index.html
+--- aindex.html
++++ bindex.html
 @@ -29,7 +29,7 @@
    <link rel="stylesheet" href="./pro-ui.css?v=76"><link rel="stylesheet" href="./themes.css?v=76"><script>try{if(!localStorage.getItem("appearance-default-v53")){localStorage.setItem("appearance-theme","glacier");localStorage.setItem("appearance-default-v53","1")}var t=localStorage.getItem("appearance-theme")||"glacier";document.documentElement.setAttribute("data-appearance",t)}catch(e){document.documentElement.setAttribute("data-appearance","glacier")}</script><script>try{if(!localStorage.getItem("font-default-v53")){localStorage.setItem("font-scale","80");localStorage.setItem("font-default-v53","1")}var f=parseInt(localStorage.getItem("font-scale"),10);var z=((f>=80&&f<=140)?f:80)/100;document.documentElement.style.zoom=z;document.documentElement.style.setProperty("--fs-zoom",z)}catch(e){document.documentElement.style.zoom=0.8;document.documentElement.style.setProperty("--fs-zoom",0.8)}</script><style>/*v68 悬浮入口只进更多,不挡屏*/#weather-btn,#proBtn,#p0Btn,#pl-fab,.pl-fab,#callTranslateBtn{display:none!important}</style></head>
    <body>
@@ -168,12 +168,231 @@ index 9e37312..85949c9 100644
    <script src="./pro.js?v=76"></script><script src="./pro-vision.js?v=76"></script><script src="./pro-ai.js?v=76"></script><script src="./account.js?v=76"></script>
  <script src="./account-merge.js?v=76"></script><script src="./themes.js?v=76"></script>
      <script src="./p0-ai.js?v=76"></script>
-diff --git a/key-store.js b/key-store.js
+diff --git ap0-ai.js bp0-ai.js
+index 94b64fe..bcd708f 100644
+--- ap0-ai.js
++++ bp0-ai.js
+@@ -1,5 +1,5 @@
+ /*! p0-ai.js — AI智能中心 P0：上下文记忆翻译 / 专业领域翻译 / 反向检测增强 / 个人语言记忆
+- * 真实逻辑：LLM 走 proai.settings.v1（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
++ * 真实逻辑：LLM 走 AI助手设置（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
+  * 术语库/记忆/复习数据存本机 localStorage，可导出删除。无假评分、无虚假准确率。 */
+ (function(){
+ 'use strict';
+@@ -10,7 +10,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
+ 
+ /* ---------- LLM 通道（复用 AI助手设置） ---------- */
+ function llm(messages){
+-  var s=load('proai.settings.v1',{provider:'free',freeEnabled:true});
++  var s=window.__keyStore?window.__keyStore.getSettings():{provider:'free',freeEnabled:true};
+   var free=s.provider==='free'||!s.apiKey;
+   if(free&&s.freeEnabled===false)return Promise.reject(new Error('免费通道已关闭且未配置自带 Key'));
+   var url=free?'https://text.pollinations.ai/openai':(s.baseURL.replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL)?'':'/chat/completions'));
+diff --git apro-ai.js bpro-ai.js
+index b9577f1..31cf98e 100644
+--- apro-ai.js
++++ bpro-ai.js
+@@ -23,7 +23,6 @@
+   'use strict';
+ 
+   /* ---------------- 常量与设置 ---------------- */
+-  var LS_KEY = 'proai.settings.v1';
+   var FREE_ENDPOINT = 'https://text.pollinations.ai/openai';
+   var FREE_MODEL = 'openai';
+   var FREE_LABEL = '免费通道 · Pollinations（匿名档，可能限流）';
+@@ -40,24 +39,21 @@
+   var DEFAULTS = { provider: 'free', baseURL: '', model: '', apiKey: '', freeEnabled: true };
+ 
+   function loadSettings() {
+-    try {
+-      var raw = global.localStorage && global.localStorage.getItem(LS_KEY);
+-      if (!raw) return Object.assign({}, DEFAULTS);
+-      var s = JSON.parse(raw);
+-      return {
+-        provider: PRESETS[s.provider] ? s.provider : 'free',
+-        baseURL: String(s.baseURL || ''), model: String(s.model || ''),
+-        apiKey: String(s.apiKey || ''), freeEnabled: s.freeEnabled !== false
+-      };
+-    } catch (e) { return Object.assign({}, DEFAULTS); }
+-  }
+-  function saveSettings(s) {
+-    try { global.localStorage.setItem(LS_KEY, JSON.stringify(s)); return true; }
+-    catch (e) { return false; }
++    /* S01: 统一经 key-store 读取；localStorage 设置不含 Key 明文 */
++    if (global.__keyStore) {
++      var s = global.__keyStore.getSettings();
++      return { provider: PRESETS[s.provider] ? s.provider : 'free', baseURL: s.baseURL,
++        model: s.model, apiKey: s.apiKey, freeEnabled: s.freeEnabled,
++        keyStorageMode: s.keyStorageMode, hasEncryptedKey: s.hasEncryptedKey };
++    }
++    return Object.assign({}, DEFAULTS);
+   }
+-  function clearSettings() {
+-    try { global.localStorage.removeItem(LS_KEY); } catch (e) {}
++  function saveSettings(s, passphrase) {
++    if (!global.__keyStore) return Promise.reject(new Error('Key 存储模块未就绪'));
++    return global.__keyStore.saveSettings(s, passphrase);
+   }
++  function clearSettings() { return global.__keyStore ? global.__keyStore.clearAll() : Promise.reject(new Error('Key 存储模块未就绪')); }
++  function clearKeyOnly() { return global.__keyStore ? global.__keyStore.clearKey() : Promise.reject(new Error('Key 存储模块未就绪')); }
+ 
+   /* 当前生效通道：返回 {kind:'free'|'byok'|'none', label, reason} */
+   function activeChannel(s) {
+@@ -1242,7 +1238,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     card.appendChild(el('p', 'pai-note',
+       '两种通道二选一：① 免费通道（Pollinations 匿名档，无需 Key，2026-12-12 实测可用但会限流，文本会发送到其服务器）；' +
+       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
+-      'Key 只保存在本机浏览器 localStorage，不经过本站服务器（本站为静态页，无服务器）。'));
++      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认只保存在当前浏览器会话，关闭浏览器后失效；也可选择仅内存或口令加密长期保存。'));
+ 
+     card.appendChild(el('label', null, '服务商'));
+     var providerSel = document.createElement('select');
+@@ -1272,6 +1268,18 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     });
+     keyRow.appendChild(keyInput); keyRow.appendChild(showBtn);
+     byokWrap.appendChild(keyRow);
++    byokWrap.appendChild(el('label', null, 'Key 保存方式'));
++    var modeSel = document.createElement('select');
++    [['session','仅当前会话（推荐，关闭浏览器后失效）'],['memory','仅内存（刷新页面即失效）'],['encrypted','口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
++      var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
++    });
++    byokWrap.appendChild(modeSel);
++    var passInput = document.createElement('input');
++    passInput.type = 'password'; passInput.autocomplete = 'off';
++    passInput.placeholder = '加密口令（至少 8 位，忘记无法恢复）/ 解锁口令';
++    byokWrap.appendChild(passInput);
++    var unlockBtn = el('button', 'pai-btn pai-small', '解锁已加密保存的 Key'); unlockBtn.type = 'button';
++    byokWrap.appendChild(unlockBtn);
+     card.appendChild(byokWrap);
+ 
+     var freeWrap = el('label', 'pai-check');
+@@ -1281,14 +1289,15 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     card.appendChild(freeWrap);
+ 
+     card.appendChild(el('div', 'pai-warn',
+-      '⚠️ Key 安全须知：Key 存在 localStorage，同一浏览器里能运行脚本的页面理论上可读到它。' +
+-      '请勿在公用/他人设备上保存 Key；建议为本工具单独建一个可随时吊销、设额度上限的 Key；用完可在下方「清除全部设置」删除。'));
++      '⚠️ Key 安全须知：默认 Key 只存当前会话、不长期落盘；加密保存时本机只存密文。但解锁/会话期间，同一网站内能运行的脚本理论上仍可能读到 Key（防长期落盘，不防页面脚本攻击）。' +
++      '请勿在公用/他人设备上填写 Key；建议单独建可随时吊销、设额度上限的 Key；用完点「一键清除 API Key」。导出备份不含 Key。'));
+ 
+     var row = el('div', 'pai-row');
+     var saveBtn = el('button', 'pai-btn pai-primary', '保存设置'); saveBtn.type = 'button';
+     var testBtn = el('button', 'pai-btn', '测试连接（真实调用一次）'); testBtn.type = 'button';
+     var clearBtn = el('button', 'pai-btn', '清除全部设置（含 Key）'); clearBtn.type = 'button';
+-    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearBtn);
++    var clearKeyBtn = el('button', 'pai-btn', '一键清除 API Key'); clearKeyBtn.type = 'button';
++    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearKeyBtn); row.appendChild(clearBtn);
+     card.appendChild(row);
+ 
+     var status = el('div', 'pai-src');
+@@ -1303,9 +1312,14 @@ function (e) { box.fail(e, runBtn, goSettings);});
+       baseInput.value = s.baseURL || (PRESETS[s.provider] ? PRESETS[s.provider].baseURL : '');
+       modelInput.value = s.model || (PRESETS[s.provider] ? PRESETS[s.provider].model : '');
+       keyInput.value = s.apiKey || '';
++      modeSel.value = s.keyStorageMode || 'session';
++      unlockBtn.style.display = s.hasEncryptedKey && !s.apiKey ? '' : 'none';
+       freeCheck.checked = s.freeEnabled;
+       syncVisibility();
+       status.textContent = '当前通道：' + activeChannel(s).label;
++      var ks = global.__keyStore ? global.__keyStore.getSettings() : null;
++      if (ks && ks.importRecoveryState === 'recovered') { errBox.textContent = '✅ ' + (ks.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。'); errBox.style.display = ''; }
++      else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
+     }
+     function syncVisibility() {
+       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
+@@ -1325,6 +1339,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         baseURL: baseInput.value.trim(),
+         model: modelInput.value.trim(),
+         apiKey: keyInput.value.trim(),
++        keyStorageMode: modeSel.value,
+         freeEnabled: freeCheck.checked
+       };
+     }
+@@ -1336,18 +1351,39 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         if (!s.model) { errBox.textContent = '请填写 model（模型名）。'; errBox.style.display = ''; return; }
+         if (!s.apiKey) { errBox.textContent = '请填写 API Key；没有 Key 可切回免费通道。'; errBox.style.display = ''; return; }
+       }
+-      if (!saveSettings(s)) { errBox.textContent = '保存失败：浏览器拒绝写入 localStorage（可能为无痕模式或存储已满）。'; errBox.style.display = ''; return; }
+-      status.textContent = '已保存到本机 localStorage。当前通道：' + activeChannel(s).label;
+-      refreshBadge();
++      saveBtn.disabled = true; testBtn.disabled = true; clearKeyBtn.disabled = true; clearBtn.disabled = true;
++      saveSettings(s, passInput.value).then(function () {
++        passInput.value = '';
++        fill(); refreshBadge();
++        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label;
++      }).catch(function (e) { errBox.textContent = '保存失败：' + e.message; errBox.style.display = ''; })
++      .then(function () { saveBtn.disabled = false; testBtn.disabled = false; clearKeyBtn.disabled = false; clearBtn.disabled = false; });
++    });
++    unlockBtn.addEventListener('click', function () {
++      errBox.style.display = 'none';
++      unlockBtn.disabled = true;
++      global.__keyStore.unlock(passInput.value).then(function () {
++        passInput.value = ''; fill(); refreshBadge();
++        status.textContent = '✅ 已解锁加密保存的 Key（仅驻内存，刷新后需重新解锁）。';
++      }).catch(function (e) { errBox.textContent = '❌ ' + e.message; errBox.style.display = ''; })
++      .then(function () { unlockBtn.disabled = false; });
++    });
++    clearKeyBtn.addEventListener('click', function () {
++      if (!confirm('确定清除本机保存的 API Key？')) return;
++      clearKeyBtn.disabled = true;
++      clearKeyOnly().then(function () {
++        keyInput.value = ''; passInput.value = ''; fill(); refreshBadge();
++        status.textContent = '✅ API Key 已清除（会话、内存与加密密文均已删除）。';
++      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
++      .then(function () { clearKeyBtn.disabled = false; });
+     });
+     testBtn.addEventListener('click', function () {
+       // 先保存再测，保证测的是当前填写内容
+-      saveSettings(collect());
+-      refreshBadge();
++      var pendingSave = saveSettings(collect(), passInput.value);
+       errBox.style.display = 'none';
+       testBtn.disabled = true; testBtn.textContent = '测试中…';
+       status.textContent = '正在真实调用一次（发送「请只回复：连接成功」）…';
+-      chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 })
++      pendingSave.then(function () { refreshBadge(); return chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 }); })
+         .then(function (res) {
+           status.textContent = '✅ 连接成功。通道：' + res.channelLabel + '；模型回复：「' + res.text.slice(0, 60) + '」';
+         })
+@@ -1359,9 +1395,13 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         .then(function () { testBtn.disabled = false; testBtn.textContent = '测试连接（真实调用一次）'; });
+     });
+     clearBtn.addEventListener('click', function () {
+-      clearSettings();
+-      fill(); refreshBadge();
+-      status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
++      if (!confirm('确定清除全部设置（含 API Key）？')) return;
++      clearBtn.disabled = true;
++      clearSettings().then(function () {
++        fill(); refreshBadge();
++        status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
++      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
++      .then(function () { clearBtn.disabled = false; });
+     });
+ 
+     fill();
+diff --git apro.js bpro.js
+index 51439b4..ac78637 100644
+--- apro.js
++++ bpro.js
+@@ -41,9 +41,9 @@
+   }
+ 
+ 
+-  /* LLM 真接入：复用 AI助手设置 proai.settings.v1，免费 Pollinations / 自带Key */
++  /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
+   async function llmChat(prompt){
+-    var s={}; try{s=JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){}
++    var s=window.__keyStore?window.__keyStore.getSettings():{};
+     var free=!s.provider||s.provider==='free';
+     if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
+     var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));
+diff --git akey-store.js bkey-store.js
 new file mode 100644
-index 0000000..1e7079e
+index 0000000..f515116
 --- /dev/null
-+++ b/key-store.js
-@@ -0,0 +1,585 @@
++++ bkey-store.js
+@@ -0,0 +1,591 @@
 +/* key-store.js — S01 自带 API Key 安全存储（唯一入口，D4）
 + * 所有 Key 状态写入/删除/迁移/恢复统一经本文件验证原语；其他模块禁止绕过。
 + * 模式：session（默认，sessionStorage）/ memory（仅内存）/ encrypted
@@ -402,19 +621,26 @@ index 0000000..1e7079e
 +  KEY_RELATED[LS_SETTINGS] = 1; KEY_RELATED[SS_KEY] = 1;
 +  KEY_RELATED[LS_ENC] = 1; KEY_RELATED[LS_JOURNAL] = 1;
 +  function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
-+  function validateSettingsSnapshot(v, allowNull) {
-+    if (v == null) return allowNull ? { ok: true, value: null } : { ok: false, detail: 'settingsSnapshot 缺失' };
++  function validateSettingsSnapshot(v) {
++    /* 严格校验：batch1 实际导入始终传递完整快照，null/缺字段一律拒绝，
++       不用默认值掩盖截断或损坏数据。 */
++    if (v == null) return { ok: false, detail: 'settingsSnapshot 缺失（null 不允许）' };
 +    if (!isPlainObject(v)) return { ok: false, detail: 'settingsSnapshot 不是对象' };
++    var required = ['provider', 'baseURL', 'model', 'freeEnabled', 'keyStorageMode'];
 +    var allowed = { provider: 1, baseURL: 1, model: 1, freeEnabled: 1, keyStorageMode: 1 };
 +    var bad = Object.keys(v).filter(function (k) { return !allowed[k]; });
 +    if (bad.length) return { ok: false, detail: 'settingsSnapshot 含未登记字段：' + bad.join(',') };
-+    if (('provider' in v && typeof v.provider !== 'string') ||
-+        ('baseURL' in v && typeof v.baseURL !== 'string') ||
-+        ('model' in v && typeof v.model !== 'string') ||
-+        ('freeEnabled' in v && typeof v.freeEnabled !== 'boolean') ||
-+        ('keyStorageMode' in v && ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0))
++    var missing = required.filter(function (k) { return !(k in v); });
++    if (missing.length) return { ok: false, detail: 'settingsSnapshot 缺少必需字段：' + missing.join(',') };
++    if (typeof v.provider !== 'string' || !v.provider ||
++        typeof v.baseURL !== 'string' ||
++        typeof v.model !== 'string' ||
++        typeof v.freeEnabled !== 'boolean' ||
++        ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0)
 +      return { ok: false, detail: 'settingsSnapshot 字段类型无效' };
-+    return { ok: true, value: cleanSettings(v) };
++    return { ok: true, value: {
++      provider: v.provider, baseURL: v.baseURL, model: v.model,
++      freeEnabled: v.freeEnabled, keyStorageMode: v.keyStorageMode } };
 +  }
 +  /* 严格校验：结构/targetKeys/snapshot 必须一一对应，损坏绝不误报恢复成功 */
 +  function validateJournal(j) {
@@ -445,7 +671,7 @@ index 0000000..1e7079e
 +        return { ok: false, detail: 'journal.snapshot[' + snapKeys[n] + '] 不是字符串或 null' };
 +    }
 +    if (!('settingsSnapshot' in j)) return { ok: false, detail: 'journal.settingsSnapshot 缺失' };
-+    var ss = validateSettingsSnapshot(j.settingsSnapshot, true);
++    var ss = validateSettingsSnapshot(j.settingsSnapshot);
 +    if (!ss.ok) return { ok: false, detail: 'journal.' + ss.detail };
 +    return { ok: true, journal: {
 +      id: j.id, startedAt: j.startedAt, phase: j.phase,
@@ -708,8 +934,7 @@ index 0000000..1e7079e
 +        if (curRaw !== journal.snapshot[k])
 +          throw new Error('导入前快照与当前数据不一致（' + k + '），导入未开始，请重新发起导入。');
 +      });
-+      if (journal.settingsSnapshot &&
-+          JSON.stringify(journal.settingsSnapshot) !== JSON.stringify(cleanSettings(st.settings)))
++      if (JSON.stringify(journal.settingsSnapshot) !== JSON.stringify(cleanSettings(st.settings)))
 +        throw new Error('导入前设置快照与当前设置不一致，导入未开始，请重新发起导入。');
 +      var wj = writeVerified('local', LS_JOURNAL, JSON.stringify(journal));
 +      if (!wj.ok) throw new Error('导入未开始：journal 写入失败（' + wj.detail + '）');
@@ -727,7 +952,7 @@ index 0000000..1e7079e
 +        },
 +        applySettings: function (imp) {
 +          if (!journal.settingsSnapshot)
-+            throw new Error('导入计划未登记设置快照，禁止修改设置。导入事务已中止并回滚。');
++            throw new Error('导入计划设置快照不完整，禁止修改设置。导入事务已中止并回滚。');
 +          return applyImportedNonSensitiveSettingsInner(imp);
 +        }
 +      };
@@ -759,222 +984,3 @@ index 0000000..1e7079e
 +    storageMode: function () { return getSettings().keyStorageMode; }
 +  };
 +})(typeof window !== 'undefined' ? window : globalThis);
-diff --git a/p0-ai.js b/p0-ai.js
-index 94b64fe..bcd708f 100644
---- a/p0-ai.js
-+++ b/p0-ai.js
-@@ -1,5 +1,5 @@
- /*! p0-ai.js — AI智能中心 P0：上下文记忆翻译 / 专业领域翻译 / 反向检测增强 / 个人语言记忆
-- * 真实逻辑：LLM 走 proai.settings.v1（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
-+ * 真实逻辑：LLM 走 AI助手设置（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
-  * 术语库/记忆/复习数据存本机 localStorage，可导出删除。无假评分、无虚假准确率。 */
- (function(){
- 'use strict';
-@@ -10,7 +10,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
- 
- /* ---------- LLM 通道（复用 AI助手设置） ---------- */
- function llm(messages){
--  var s=load('proai.settings.v1',{provider:'free',freeEnabled:true});
-+  var s=window.__keyStore?window.__keyStore.getSettings():{provider:'free',freeEnabled:true};
-   var free=s.provider==='free'||!s.apiKey;
-   if(free&&s.freeEnabled===false)return Promise.reject(new Error('免费通道已关闭且未配置自带 Key'));
-   var url=free?'https://text.pollinations.ai/openai':(s.baseURL.replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL)?'':'/chat/completions'));
-diff --git a/pro-ai.js b/pro-ai.js
-index b9577f1..31cf98e 100644
---- a/pro-ai.js
-+++ b/pro-ai.js
-@@ -23,7 +23,6 @@
-   'use strict';
- 
-   /* ---------------- 常量与设置 ---------------- */
--  var LS_KEY = 'proai.settings.v1';
-   var FREE_ENDPOINT = 'https://text.pollinations.ai/openai';
-   var FREE_MODEL = 'openai';
-   var FREE_LABEL = '免费通道 · Pollinations（匿名档，可能限流）';
-@@ -40,24 +39,21 @@
-   var DEFAULTS = { provider: 'free', baseURL: '', model: '', apiKey: '', freeEnabled: true };
- 
-   function loadSettings() {
--    try {
--      var raw = global.localStorage && global.localStorage.getItem(LS_KEY);
--      if (!raw) return Object.assign({}, DEFAULTS);
--      var s = JSON.parse(raw);
--      return {
--        provider: PRESETS[s.provider] ? s.provider : 'free',
--        baseURL: String(s.baseURL || ''), model: String(s.model || ''),
--        apiKey: String(s.apiKey || ''), freeEnabled: s.freeEnabled !== false
--      };
--    } catch (e) { return Object.assign({}, DEFAULTS); }
--  }
--  function saveSettings(s) {
--    try { global.localStorage.setItem(LS_KEY, JSON.stringify(s)); return true; }
--    catch (e) { return false; }
-+    /* S01: 统一经 key-store 读取；localStorage 设置不含 Key 明文 */
-+    if (global.__keyStore) {
-+      var s = global.__keyStore.getSettings();
-+      return { provider: PRESETS[s.provider] ? s.provider : 'free', baseURL: s.baseURL,
-+        model: s.model, apiKey: s.apiKey, freeEnabled: s.freeEnabled,
-+        keyStorageMode: s.keyStorageMode, hasEncryptedKey: s.hasEncryptedKey };
-+    }
-+    return Object.assign({}, DEFAULTS);
-   }
--  function clearSettings() {
--    try { global.localStorage.removeItem(LS_KEY); } catch (e) {}
-+  function saveSettings(s, passphrase) {
-+    if (!global.__keyStore) return Promise.reject(new Error('Key 存储模块未就绪'));
-+    return global.__keyStore.saveSettings(s, passphrase);
-   }
-+  function clearSettings() { return global.__keyStore ? global.__keyStore.clearAll() : Promise.reject(new Error('Key 存储模块未就绪')); }
-+  function clearKeyOnly() { return global.__keyStore ? global.__keyStore.clearKey() : Promise.reject(new Error('Key 存储模块未就绪')); }
- 
-   /* 当前生效通道：返回 {kind:'free'|'byok'|'none', label, reason} */
-   function activeChannel(s) {
-@@ -1242,7 +1238,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
-     card.appendChild(el('p', 'pai-note',
-       '两种通道二选一：① 免费通道（Pollinations 匿名档，无需 Key，2026-12-12 实测可用但会限流，文本会发送到其服务器）；' +
-       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
--      'Key 只保存在本机浏览器 localStorage，不经过本站服务器（本站为静态页，无服务器）。'));
-+      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认只保存在当前浏览器会话，关闭浏览器后失效；也可选择仅内存或口令加密长期保存。'));
- 
-     card.appendChild(el('label', null, '服务商'));
-     var providerSel = document.createElement('select');
-@@ -1272,6 +1268,18 @@ function (e) { box.fail(e, runBtn, goSettings);});
-     });
-     keyRow.appendChild(keyInput); keyRow.appendChild(showBtn);
-     byokWrap.appendChild(keyRow);
-+    byokWrap.appendChild(el('label', null, 'Key 保存方式'));
-+    var modeSel = document.createElement('select');
-+    [['session','仅当前会话（推荐，关闭浏览器后失效）'],['memory','仅内存（刷新页面即失效）'],['encrypted','口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
-+      var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
-+    });
-+    byokWrap.appendChild(modeSel);
-+    var passInput = document.createElement('input');
-+    passInput.type = 'password'; passInput.autocomplete = 'off';
-+    passInput.placeholder = '加密口令（至少 8 位，忘记无法恢复）/ 解锁口令';
-+    byokWrap.appendChild(passInput);
-+    var unlockBtn = el('button', 'pai-btn pai-small', '解锁已加密保存的 Key'); unlockBtn.type = 'button';
-+    byokWrap.appendChild(unlockBtn);
-     card.appendChild(byokWrap);
- 
-     var freeWrap = el('label', 'pai-check');
-@@ -1281,14 +1289,15 @@ function (e) { box.fail(e, runBtn, goSettings);});
-     card.appendChild(freeWrap);
- 
-     card.appendChild(el('div', 'pai-warn',
--      '⚠️ Key 安全须知：Key 存在 localStorage，同一浏览器里能运行脚本的页面理论上可读到它。' +
--      '请勿在公用/他人设备上保存 Key；建议为本工具单独建一个可随时吊销、设额度上限的 Key；用完可在下方「清除全部设置」删除。'));
-+      '⚠️ Key 安全须知：默认 Key 只存当前会话、不长期落盘；加密保存时本机只存密文。但解锁/会话期间，同一网站内能运行的脚本理论上仍可能读到 Key（防长期落盘，不防页面脚本攻击）。' +
-+      '请勿在公用/他人设备上填写 Key；建议单独建可随时吊销、设额度上限的 Key；用完点「一键清除 API Key」。导出备份不含 Key。'));
- 
-     var row = el('div', 'pai-row');
-     var saveBtn = el('button', 'pai-btn pai-primary', '保存设置'); saveBtn.type = 'button';
-     var testBtn = el('button', 'pai-btn', '测试连接（真实调用一次）'); testBtn.type = 'button';
-     var clearBtn = el('button', 'pai-btn', '清除全部设置（含 Key）'); clearBtn.type = 'button';
--    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearBtn);
-+    var clearKeyBtn = el('button', 'pai-btn', '一键清除 API Key'); clearKeyBtn.type = 'button';
-+    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearKeyBtn); row.appendChild(clearBtn);
-     card.appendChild(row);
- 
-     var status = el('div', 'pai-src');
-@@ -1303,9 +1312,14 @@ function (e) { box.fail(e, runBtn, goSettings);});
-       baseInput.value = s.baseURL || (PRESETS[s.provider] ? PRESETS[s.provider].baseURL : '');
-       modelInput.value = s.model || (PRESETS[s.provider] ? PRESETS[s.provider].model : '');
-       keyInput.value = s.apiKey || '';
-+      modeSel.value = s.keyStorageMode || 'session';
-+      unlockBtn.style.display = s.hasEncryptedKey && !s.apiKey ? '' : 'none';
-       freeCheck.checked = s.freeEnabled;
-       syncVisibility();
-       status.textContent = '当前通道：' + activeChannel(s).label;
-+      var ks = global.__keyStore ? global.__keyStore.getSettings() : null;
-+      if (ks && ks.importRecoveryState === 'recovered') { errBox.textContent = '✅ ' + (ks.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。'); errBox.style.display = ''; }
-+      else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
-     }
-     function syncVisibility() {
-       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
-@@ -1325,6 +1339,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
-         baseURL: baseInput.value.trim(),
-         model: modelInput.value.trim(),
-         apiKey: keyInput.value.trim(),
-+        keyStorageMode: modeSel.value,
-         freeEnabled: freeCheck.checked
-       };
-     }
-@@ -1336,18 +1351,39 @@ function (e) { box.fail(e, runBtn, goSettings);});
-         if (!s.model) { errBox.textContent = '请填写 model（模型名）。'; errBox.style.display = ''; return; }
-         if (!s.apiKey) { errBox.textContent = '请填写 API Key；没有 Key 可切回免费通道。'; errBox.style.display = ''; return; }
-       }
--      if (!saveSettings(s)) { errBox.textContent = '保存失败：浏览器拒绝写入 localStorage（可能为无痕模式或存储已满）。'; errBox.style.display = ''; return; }
--      status.textContent = '已保存到本机 localStorage。当前通道：' + activeChannel(s).label;
--      refreshBadge();
-+      saveBtn.disabled = true; testBtn.disabled = true; clearKeyBtn.disabled = true; clearBtn.disabled = true;
-+      saveSettings(s, passInput.value).then(function () {
-+        passInput.value = '';
-+        fill(); refreshBadge();
-+        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label;
-+      }).catch(function (e) { errBox.textContent = '保存失败：' + e.message; errBox.style.display = ''; })
-+      .then(function () { saveBtn.disabled = false; testBtn.disabled = false; clearKeyBtn.disabled = false; clearBtn.disabled = false; });
-+    });
-+    unlockBtn.addEventListener('click', function () {
-+      errBox.style.display = 'none';
-+      unlockBtn.disabled = true;
-+      global.__keyStore.unlock(passInput.value).then(function () {
-+        passInput.value = ''; fill(); refreshBadge();
-+        status.textContent = '✅ 已解锁加密保存的 Key（仅驻内存，刷新后需重新解锁）。';
-+      }).catch(function (e) { errBox.textContent = '❌ ' + e.message; errBox.style.display = ''; })
-+      .then(function () { unlockBtn.disabled = false; });
-+    });
-+    clearKeyBtn.addEventListener('click', function () {
-+      if (!confirm('确定清除本机保存的 API Key？')) return;
-+      clearKeyBtn.disabled = true;
-+      clearKeyOnly().then(function () {
-+        keyInput.value = ''; passInput.value = ''; fill(); refreshBadge();
-+        status.textContent = '✅ API Key 已清除（会话、内存与加密密文均已删除）。';
-+      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
-+      .then(function () { clearKeyBtn.disabled = false; });
-     });
-     testBtn.addEventListener('click', function () {
-       // 先保存再测，保证测的是当前填写内容
--      saveSettings(collect());
--      refreshBadge();
-+      var pendingSave = saveSettings(collect(), passInput.value);
-       errBox.style.display = 'none';
-       testBtn.disabled = true; testBtn.textContent = '测试中…';
-       status.textContent = '正在真实调用一次（发送「请只回复：连接成功」）…';
--      chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 })
-+      pendingSave.then(function () { refreshBadge(); return chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 }); })
-         .then(function (res) {
-           status.textContent = '✅ 连接成功。通道：' + res.channelLabel + '；模型回复：「' + res.text.slice(0, 60) + '」';
-         })
-@@ -1359,9 +1395,13 @@ function (e) { box.fail(e, runBtn, goSettings);});
-         .then(function () { testBtn.disabled = false; testBtn.textContent = '测试连接（真实调用一次）'; });
-     });
-     clearBtn.addEventListener('click', function () {
--      clearSettings();
--      fill(); refreshBadge();
--      status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
-+      if (!confirm('确定清除全部设置（含 API Key）？')) return;
-+      clearBtn.disabled = true;
-+      clearSettings().then(function () {
-+        fill(); refreshBadge();
-+        status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
-+      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
-+      .then(function () { clearBtn.disabled = false; });
-     });
- 
-     fill();
-diff --git a/pro.js b/pro.js
-index 51439b4..ac78637 100644
---- a/pro.js
-+++ b/pro.js
-@@ -41,9 +41,9 @@
-   }
- 
- 
--  /* LLM 真接入：复用 AI助手设置 proai.settings.v1，免费 Pollinations / 自带Key */
-+  /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
-   async function llmChat(prompt){
--    var s={}; try{s=JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){}
-+    var s=window.__keyStore?window.__keyStore.getSettings():{};
-     var free=!s.provider||s.provider==='free';
-     if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
-     var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));

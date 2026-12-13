@@ -25,3 +25,11 @@ D4 R1-R10 PASS；D4夹具 evil FAIL exit1 正确；矩阵20/20；v4回归13/13�
 - 旧41项未原样重跑（场景并入矩阵+回归）。
 - assets bundle 未纳入 D4；D4 为正则扫描非完整安全保证；同源脚本直接写 localStorage 无法由 key-store 运行时阻止，靠 D4+审查。
 - 开发方自测非独立验收，不得称 S01 通过。
+
+## v5 增量（ChatGPT 对 a9e5f42 独立审查遗留，状态：已修改待测试）
+1. validateSettingsSnapshot 严格校验：拒绝 null，必需 provider/baseURL/model/freeEnabled/keyStorageMode 全部字段，类型严格，不用默认值掩盖截断/损坏；runImport 设置快照一致性无条件校验。
+2. 回归新增：settingsSnapshot 截断/null/缺字段/类型错误 journal 恢复失败、原数据保留、journal 不误删、不显示已回滚；缺字段导入计划未开始。回归 13→15 项。
+3. 集成新增：真实导入前 localStorage.getItem 异常，导入不开始、原数据/Key 不变、journal 与自动备份不存在、界面明确“导入前快照失败…导入未开始”。集成 4→5 项。
+4. smoke.cjs 增加断言：无 pageerror、saveSettings 成功且 Key 可读、clearKey 成功、清除后 apiKey 空/hasKey false、local/session/加密无残留；失败 exit 1。
+5. 重跑：D4 R1-R10 PASS、夹具 evil FAIL 正确、矩阵 20/20、回归 15/15、集成 5/5、smoke PASS，全部 exit=0（完整命令/日志见 test-log.txt）。
+未验证：iPhone Safari 真机未完成；旧 41 项未原样重跑；assets bundle 未纳入 D4，D4 非完整安全保证。开发方自测非独立验收，不宣布通过。

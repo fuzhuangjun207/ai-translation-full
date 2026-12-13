@@ -1,15 +1,21 @@
-== environment ==
+== env ==
 v24.22.1
 10.9.4
-playwright: tests/package.json ^1.49.0 (resolved via NODE_PATH this run)
+commands:
+node tests/d4-static-scan.cjs source
+node tests/d4-fixture-test.cjs
+node tests/s01-final-test.cjs
+node tests/s01-v4-regression.cjs
+NODE_PATH=<node_modules> node tests/s01-import-integration.cjs
+NODE_PATH=<node_modules> node tests/smoke.cjs
 
-$ node --check source/key-store.js
-exit=0
+== node --check ==
+OK source/key-store.js
+OK tests/s01-v4-regression.cjs
+OK tests/s01-import-integration.cjs
+OK tests/smoke.cjs
 
-$ node --check source/batch1.js
-exit=0
-
-$ node tests/d4-static-scan.cjs source
+== D4 ==
 PASS R1 键名字面量仅 key-store.js :: NONE
 PASS R2 key-store 无空 catch :: NONE
 PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
@@ -24,7 +30,7 @@ NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/
 D4 SCAN PASS
 exit=0
 
-$ node tests/d4-fixture-test.cjs
+== D4 fixture ==
 PASS R1 键名字面量仅 key-store.js :: NONE
 PASS R2 key-store 无空 catch :: NONE
 PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
@@ -57,7 +63,7 @@ PASS evil fixture correctly FAIL
 TOTAL PASS
 exit=0
 
-$ node tests/s01-final-test.cjs
+== matrix 20 ==
 PASS A session保存刷新恢复
 PASS A memory刷新失效无残留
 PASS A encrypted保存刷新锁定解锁换Key无口令拒绝
@@ -81,10 +87,10 @@ PASS C 切模式三两切换权威唯一
 TOTAL 20 PASS 0 FAIL
 exit=0
 
-$ node tests/s01-v4-regression.cjs
+== regression 15 ==
 PASS 正常导入登记键写入成功
 PASS 未登记键写入被拒且回滚
-PASS 未登记设置修改被拒
+PASS settingsSnapshot为null导入未开始
 PASS 计划snapshot缺键导入未开始
 PASS 计划snapshot多键/重复/Key键被拒
 PASS 快照过期与当前不一致终止
@@ -95,20 +101,24 @@ PASS journal回滚写入失败不报恢复成功
 PASS 并发导入串行第二快照过期被拒
 PASS 并发保存与导入串行一致
 PASS writeKey非字符串被拒回滚
-TOTAL 13 PASS 0 FAIL
+PASS settingsSnapshot截断/缺字段journal恢复失败保留原数据与journal
+PASS settingsSnapshot缺字段导入计划被拒未开始
+TOTAL 15 PASS 0 FAIL
 exit=0
 
-$ node tests/s01-import-integration.cjs
+== integration 5 ==
 playwright resolved via: playwright
 PASS 真实文件导入成功:设置恢复+Key保留+提示
 PASS 导入写入失败:回滚旧值+Key保留+失败提示
 PASS journal中断恢复:刷新后数据回滚+界面明确提示已回滚
 PASS pro-ai设置面板显示journal恢复回滚提示
-TOTAL 4 PASS 0 FAIL
+PASS 导入前快照getItem异常:导入不开始+原数据不变+明确失败提示
+TOTAL 5 PASS 0 FAIL
 exit=0
 
-$ node tests/smoke.cjs
+== smoke ==
 playwright resolved via: playwright
-{"a":"SMOKE","b":"","w":[]}
+{"saveOk":true,"a":"SMOKE","clearOk":true,"b":"","hasKey":false,"residue":{"settingsRaw":"{\"provider\":\"custom\",\"baseURL\":\"https://x\",\"model\":\"m\",\"freeEnabled\":true,\"keyStorageMode\":\"session\"}","sessionRaw":null,"encRaw":null},"w":[]}
 pageerrors []
+PASS smoke: 无pageerror+保存成功+清除成功+无残留
 exit=0
