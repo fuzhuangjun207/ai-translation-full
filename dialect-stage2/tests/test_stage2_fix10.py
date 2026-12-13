@@ -327,6 +327,26 @@ check_("D6 JSON 合成夹具真实覆盖清零且合成计数隔离",
        and rep3["real_coverage_records_AB_only"] == 0
        and rep3["synthetic_fixture_coverage"]
        ["synthetic_real_coverage_records_AB_only"] == 1)
+
+# fix13: JSON 自填 ID/granted 不构成证明; 历史真实口径夹具补齐独立
+# 来源+授权注册表实体 (测试构造), 原断言条数/点数/覆盖强度不变.
+def _fix13_registries(chains):
+    sources = [{"source_id": sid, "name": "测试构造来源" + sid,
+                "source_type": "public_dataset",
+                "license": "Test-Constructed-License-1.0",
+                "authorization_proof": proof,
+                "rights_status": rights, "revoked_at": None,
+                "expires_at": None, "review_status_text": "approved",
+                "pending_text": 0}
+               for sid, auth, proof, rights in chains]
+    auths = [{"authorization_id": auth, "source_id": sid,
+              "status": "granted", "review_status_text": "approved",
+              "scope_text": "allowed", "valid_from": "2020-01-01",
+              "valid_to": "2099-12-31", "revoked_at": None,
+              "pending_text": 0}
+             for sid, auth, proof, rights in chains]
+    return sources, auths
+
 real_fixture = [dict(fixture[0], record_id="r1", point_id="RP",
                      admin_code="361123", class_id="CLS-R",
                      source_id="SRC-R", source_authorization_id="AUTH-R",
@@ -334,7 +354,13 @@ real_fixture = [dict(fixture[0], record_id="r1", point_id="RP",
                      source_rights_status="confirmed",
                      auth_scope_text="allowed", corpus_origin="public_dataset",
                      point_source_id="SRC-POINT-R", point_source_license="Test-Constructed-License-1.0", point_source_proof="test-constructed-point-proof", point_source_rights_status="confirmed", point_source_authorization_id="AUTH-POINT-R", point_authorization_status="granted", point_auth_scope_text="allowed", admin_source_id="SRC-ADMIN-R", admin_source_license="Test-Constructed-License-1.0", admin_source_proof="test-constructed-admin-proof", admin_source_rights_status="confirmed", admin_source_authorization_id="AUTH-ADMIN-R", admin_authorization_status="granted", admin_auth_scope_text="allowed", class_source_id="SRC-CLASS-R", class_source_license="Test-Constructed-License-1.0", class_source_proof="test-constructed-class-proof", class_source_rights_status="confirmed", class_source_authorization_id="AUTH-CLASS-R", class_authorization_status="granted", class_auth_scope_text="allowed")]
-rep4 = check(real_fixture)   # 来源链完整的真实口径不被误清零
+_src_reg, _auth_reg = _fix13_registries([
+    ("SRC-R", "AUTH-R", "test-constructed-corpus-proof", "confirmed"),
+    ("SRC-POINT-R", "AUTH-POINT-R", "test-constructed-point-proof", "confirmed"),
+    ("SRC-ADMIN-R", "AUTH-ADMIN-R", "test-constructed-admin-proof", "confirmed"),
+    ("SRC-CLASS-R", "AUTH-CLASS-R", "test-constructed-class-proof", "confirmed")])
+rep4 = check(real_fixture, source_registry=_src_reg,
+             authorization_registry=_auth_reg)  # 注册表核验后真实口径不被误清零
 check_("D7 无合成声明时真实口径逻辑保持原断言强度",
        rep4["synthetic_fixture"] is False
        and rep4["real_coverage_records_AB_only"] == 1)

@@ -467,6 +467,26 @@ for p in (backup_path, restored_path):
 # --- 质量检查器: 条数 vs 点数 + 范围标记 ---
 # fix11/fix12: q1/q2 补齐四条来源链追溯字段成为真实口径记录 (测试构造,
 # 非真实覆盖), 原条数/点数/冲突检出断言强度不变.
+
+# fix13: JSON 自填 ID/granted 不构成证明; 历史真实口径夹具补齐独立
+# 来源+授权注册表实体 (测试构造), 原断言条数/点数/覆盖强度不变.
+def _fix13_registries(chains):
+    sources = [{"source_id": sid, "name": "测试构造来源" + sid,
+                "source_type": "public_dataset",
+                "license": "Test-Constructed-License-1.0",
+                "authorization_proof": proof,
+                "rights_status": rights, "revoked_at": None,
+                "expires_at": None, "review_status_text": "approved",
+                "pending_text": 0}
+               for sid, auth, proof, rights in chains]
+    auths = [{"authorization_id": auth, "source_id": sid,
+              "status": "granted", "review_status_text": "approved",
+              "scope_text": "allowed", "valid_from": "2020-01-01",
+              "valid_to": "2099-12-31", "revoked_at": None,
+              "pending_text": 0}
+             for sid, auth, proof, rights in chains]
+    return sources, auths
+
 _real_prov = {"admin_code": "361123", "class_id": "CLS-Q",
               "source_id": "SRC-Q", "source_authorization_id": "AUTH-Q",
               "source_license": "Test-Constructed-License-1.0",
@@ -491,7 +511,13 @@ fixture = [
      "authenticity_grade": "C", "verification_status": "unverified", "authorization_status": "pending",
      "version": 1, "auth_scope_text": "unknown"},
 ]
-rep = check(fixture)
+_src_reg, _auth_reg = _fix13_registries([
+    ("SRC-Q", "AUTH-Q", "test-constructed-corpus-proof", "confirmed"),
+    ("SRC-POINT-Q", "AUTH-POINT-Q", "test-constructed-point-proof", "confirmed"),
+    ("SRC-ADMIN-Q", "AUTH-ADMIN-Q", "test-constructed-admin-proof", "confirmed"),
+    ("SRC-CLASS-Q", "AUTH-CLASS-Q", "test-constructed-class-proof", "confirmed")])
+rep = check(fixture, source_registry=_src_reg,
+            authorization_registry=_auth_reg)
 check_("质量检查器区分条数与点数(同点2条=1点)",
        rep["grade_counts"].get("B") == 2 and rep["grade_points"].get("B") == 1
        and rep["real_coverage_records_AB_only"] == 2 and rep["real_coverage_points_AB_only"] == 1, rep["grade_points"])

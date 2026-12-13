@@ -567,6 +567,26 @@ check_("C10 CLI 混合库 --synthetic-fixture 真实不被清零",
        == {"real": 1, "synthetic": 1, "unknown": 1}, cli.returncode)
 
 # ===== D. JSON 逐条分类四类回归 =====
+
+# fix13: JSON 自填 ID/granted 不构成证明; 历史真实口径夹具补齐独立
+# 来源+授权注册表实体 (测试构造), 原断言条数/点数/覆盖强度不变.
+def _fix13_registries(chains):
+    sources = [{"source_id": sid, "name": "测试构造来源" + sid,
+                "source_type": "public_dataset",
+                "license": "Test-Constructed-License-1.0",
+                "authorization_proof": proof,
+                "rights_status": rights, "revoked_at": None,
+                "expires_at": None, "review_status_text": "approved",
+                "pending_text": 0}
+               for sid, auth, proof, rights in chains]
+    auths = [{"authorization_id": auth, "source_id": sid,
+              "status": "granted", "review_status_text": "approved",
+              "scope_text": "allowed", "valid_from": "2020-01-01",
+              "valid_to": "2099-12-31", "revoked_at": None,
+              "pending_text": 0}
+             for sid, auth, proof, rights in chains]
+    return sources, auths
+
 real_json = {"record_id": "j-real", "point_id": "JP-R",
              "admin_code": "361123", "class_id": "CLS-JR",
              "mandarin_text": "甲", "dialect_text": "表达甲",
@@ -587,8 +607,14 @@ unknown_json = {"record_id": "j-unk", "point_id": "JP-U",
                 "verification_status": "unverified",
                 "authorization_status": "granted", "version": 1,
                 "source_id": "SRC-JU"}
+_src_reg, _auth_reg = _fix13_registries([
+    ("SRC-JR", "AUTH-JR", "test-constructed-corpus-proof", "confirmed"),
+    ("SRC-POINT-JR", "AUTH-POINT-JR", "test-constructed-point-proof", "confirmed"),
+    ("SRC-ADMIN-JR", "AUTH-ADMIN-JR", "test-constructed-admin-proof", "confirmed"),
+    ("SRC-CLASS-JR", "AUTH-CLASS-JR", "test-constructed-class-proof", "confirmed")])
 mixed_json = check([synth_json, real_json, unknown_json],
-                   synthetic_fixture=True)
+                   synthetic_fixture=True, source_registry=_src_reg,
+                   authorization_registry=_auth_reg)
 evidence["mixed_json"] = mixed_json
 check_("D1 JSON 混合逐条隔离真实不被清零未知不误计",
        mixed_json["classification_counts"]
@@ -609,8 +635,11 @@ check_("D2 JSON 纯合成声明计合成真实0",
              synthetic_fixture=True)["classification_counts"]
        == {"real": 0, "synthetic": 1, "unknown": 0})
 check_("D3 JSON 纯真实口径计真实",
-       check([real_json])["real_dialect_data"] == 1
-       and check([real_json], synthetic_fixture=True)
+       check([real_json], source_registry=_src_reg,
+             authorization_registry=_auth_reg)["real_dialect_data"] == 1
+       and check([real_json], synthetic_fixture=True,
+                 source_registry=_src_reg,
+                 authorization_registry=_auth_reg)
        ["real_dialect_data"] == 1)
 check_("D4 JSON 纯未知不计真实",
        check([unknown_json])["classification_counts"]

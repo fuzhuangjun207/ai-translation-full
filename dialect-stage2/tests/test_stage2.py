@@ -71,6 +71,26 @@ summ = db.execute("SELECT total_points,real_corpus_points_AB,locally_verified_po
 expect("覆盖汇总按DISTINCT方言点", summ == (2, 1, 1))
 
 # 质量检查器: 合成问题集
+
+# fix13: JSON 自填 ID/granted 不构成证明; 历史真实口径夹具补齐独立
+# 来源+授权注册表实体 (测试构造), 原断言条数/点数/覆盖强度不变.
+def _fix13_registries(chains):
+    sources = [{"source_id": sid, "name": "测试构造来源" + sid,
+                "source_type": "public_dataset",
+                "license": "Test-Constructed-License-1.0",
+                "authorization_proof": proof,
+                "rights_status": rights, "revoked_at": None,
+                "expires_at": None, "review_status_text": "approved",
+                "pending_text": 0}
+               for sid, auth, proof, rights in chains]
+    auths = [{"authorization_id": auth, "source_id": sid,
+              "status": "granted", "review_status_text": "approved",
+              "scope_text": "allowed", "valid_from": "2020-01-01",
+              "valid_to": "2099-12-31", "revoked_at": None,
+              "pending_text": 0}
+             for sid, auth, proof, rights in chains]
+    return sources, auths
+
 fixture = [
  {"record_id":"1","point_id":"P1","mandarin_text":"甲","dialect_text":"甲","authenticity_grade":"E","verification_status":"unverified","authorization_status":"not_applicable_legacy","version":1,"lexicon_key":"地区甲"},
  {"record_id":"2","point_id":"P1","mandarin_text":"甲","dialect_text":"甲","authenticity_grade":"E","verification_status":"unverified","authorization_status":"not_applicable_legacy","version":1,"lexicon_key":"地区甲"},
@@ -82,7 +102,13 @@ fixture = [
  # 授权缺失按未知处理, 真实覆盖只计本条, 原断言强度不变.
  {"record_id":"7","point_id":"P3","admin_code":"361123","class_id":"CLS-T","mandarin_text":"戊","dialect_text":"测试表达戊","authenticity_grade":"B","verification_status":"unverified","authorization_status":"granted","version":1,"source_id":"SRC-T","source_authorization_id":"AUTH-T","source_license":"Test-Constructed-License-1.0","source_rights_status":"confirmed","auth_scope_text":"allowed","corpus_origin":"public_dataset","point_source_id":"SRC-POINT-T","point_source_license":"Test-Constructed-License-1.0","point_source_proof":"test-constructed-point-proof","point_source_rights_status":"confirmed","point_source_authorization_id":"AUTH-POINT-T","point_authorization_status":"granted","point_auth_scope_text":"allowed","admin_source_id":"SRC-ADMIN-T","admin_source_license":"Test-Constructed-License-1.0","admin_source_proof":"test-constructed-admin-proof","admin_source_rights_status":"confirmed","admin_source_authorization_id":"AUTH-ADMIN-T","admin_authorization_status":"granted","admin_auth_scope_text":"allowed","class_source_id":"SRC-CLASS-T","class_source_license":"Test-Constructed-License-1.0","class_source_proof":"test-constructed-class-proof","class_source_rights_status":"confirmed","class_source_authorization_id":"AUTH-CLASS-T","class_authorization_status":"granted","class_auth_scope_text":"allowed"},
 ]
-rep = check(fixture)
+_src_reg, _auth_reg = _fix13_registries([
+    ("SRC-T", "AUTH-T", "test-constructed-corpus-proof", "confirmed"),
+    ("SRC-POINT-T", "AUTH-POINT-T", "test-constructed-point-proof", "confirmed"),
+    ("SRC-ADMIN-T", "AUTH-ADMIN-T", "test-constructed-admin-proof", "confirmed"),
+    ("SRC-CLASS-T", "AUTH-CLASS-T", "test-constructed-class-proof", "confirmed")])
+rep = check(fixture, source_registry=_src_reg,
+            authorization_registry=_auth_reg)
 expect("检出重复", rep["issue_counts"].get("duplicate") == 1)
 expect("检出同形", rep["issue_counts"].get("homograph") == 3)
 expect("检出共用词库组", rep["shared_lexicon_groups"] == [["地区乙","地区甲"]] or

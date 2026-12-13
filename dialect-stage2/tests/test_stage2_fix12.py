@@ -461,6 +461,26 @@ check_("D5 CLI 孤立无来源点 total_points=0 unknown=1",
        and cli_rep.get("real_dialect_data") == 0, cli.returncode)
 
 # ===== E. JSON 来源链同口径 =====
+
+# fix13: JSON 自填 ID/granted 不构成证明; 历史真实口径夹具补齐独立
+# 来源+授权注册表实体 (测试构造), 原断言条数/点数/覆盖强度不变.
+def _fix13_registries(chains):
+    sources = [{"source_id": sid, "name": "测试构造来源" + sid,
+                "source_type": "public_dataset",
+                "license": "Test-Constructed-License-1.0",
+                "authorization_proof": proof,
+                "rights_status": rights, "revoked_at": None,
+                "expires_at": None, "review_status_text": "approved",
+                "pending_text": 0}
+               for sid, auth, proof, rights in chains]
+    auths = [{"authorization_id": auth, "source_id": sid,
+              "status": "granted", "review_status_text": "approved",
+              "scope_text": "allowed", "valid_from": "2020-01-01",
+              "valid_to": "2099-12-31", "revoked_at": None,
+              "pending_text": 0}
+             for sid, auth, proof, rights in chains]
+    return sources, auths
+
 def json_chain(prefix, suffix):
     out = {}
     for pre in ("point", "admin", "class"):
@@ -487,12 +507,24 @@ real_json = dict(
      "corpus_origin": "public_dataset"}, **json_chain("x", "J12"))
 no_point_json = dict(real_json, record_id="j12-nopoint",
                      point_id="JP12-U", point_source_id=None)
+# fix13: 区划权利未确认须由注册表实体证明 (自填 unknown 与注册表
+# confirmed 不一致只会报 mismatch), 故改用独立区划来源实体.
 admin_bad_json = dict(real_json, record_id="j12-adminbad",
                       point_id="JP12-A",
+                      admin_source_id="SRC-ADMIN-BADJ12",
+                      admin_source_authorization_id="AUTH-ADMIN-BADJ12",
                       admin_source_rights_status="unknown")
 synth_json = dict(real_json, record_id="j12-synth", point_id="JP12-S",
                   source_license="Synthetic-License")
-mixed_json = check([real_json, no_point_json, admin_bad_json, synth_json])
+_src_reg, _auth_reg = _fix13_registries([
+    ("SRC-CORPUS-J12", "AUTH-CORPUS-J12", "test-constructed-corpus-proof", "confirmed"),
+    ("SRC-POINT-J12", "AUTH-POINT-J12", "test-constructed-point-proof", "confirmed"),
+    ("SRC-ADMIN-J12", "AUTH-ADMIN-J12", "test-constructed-admin-proof", "confirmed"),
+    ("SRC-CLASS-J12", "AUTH-CLASS-J12", "test-constructed-class-proof", "confirmed"),
+    ("SRC-ADMIN-BADJ12", "AUTH-ADMIN-BADJ12", "test-constructed-admin-proof", "unknown")])
+mixed_json = check([real_json, no_point_json, admin_bad_json, synth_json],
+                   source_registry=_src_reg,
+                   authorization_registry=_auth_reg)
 evidence["mixed_json"] = mixed_json
 check_("E1 JSON 点来源缺失/区划权利未确认 unknown, 完整链 real, 合成隔离",
        mixed_json["classification_counts"]
