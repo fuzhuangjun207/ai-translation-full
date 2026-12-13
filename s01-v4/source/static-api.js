@@ -126,7 +126,7 @@
   }
   function ttsToast(msg) {
     try { var d = document.getElementById("tts-toast"); if (!d) { d = document.createElement("div"); d.id = "tts-toast";
-      d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.92);color:#fff;border-radius:999px;padding:8px 16px;font-size:14px";
+      d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);border-radius:999px;padding:8px 16px;font-size:14px";
       document.body.appendChild(d); } d.textContent = msg; d.style.display = "block";
       clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.display = "none"; }, 2600); } catch (e) {}
   }
@@ -397,7 +397,7 @@
         if (window.ttsToast) {}
         var t = document.createElement("div");
         t.textContent = "识别语言已切换：" + label().replace("🎙 识别语言：", "");
-        t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px";
+        t.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);padding:10px 16px;border-radius:999px;font-size:14px";
         document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2200);
       };
       document.body.appendChild(b);
@@ -570,7 +570,7 @@
     var el = document.getElementById("stt-toast");
     if (!el) {
       el = document.createElement("div"); el.id = "stt-toast";
-      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9999;background:rgba(15,23,42,.95);color:#e2e8f0;padding:10px 16px;border-radius:999px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+      el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:9999;background:var(--ui-surface);color:var(--ui-text);padding:10px 16px;border-radius:999px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)";
       document.body.appendChild(el);
     }
     el.textContent = msg; el.style.display = msg ? "block" : "none";
@@ -660,7 +660,7 @@
     var showBanner = function () {
       if (document.getElementById("wechat-tip")) return;
       var b = document.createElement("div"); b.id = "wechat-tip";
-      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:#b45309;color:#fff;padding:10px 14px;font-size:14px;line-height:1.5;text-align:center";
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9998;background:var(--ui-warn);color:var(--ui-on-accent);padding:10px 14px;font-size:14px;line-height:1.5;text-align:center";
       b.textContent = "微信里语音识别可能不可用：请点右上角「···」→「在浏览器打开」，并允许麦克风。打字翻译在微信里可正常用。";
       document.body.appendChild(b);
     };
@@ -789,7 +789,7 @@
     var card = document.getElementById("weather-card");
     if (!card) {
       card = document.createElement("div"); card.id = "weather-card";
-      card.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:rgba(8,20,38,.96);color:#e2e8f0;border:1px solid rgba(125,211,252,.35);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:15px;line-height:1.6";
+      card.style.cssText = "position:fixed;left:12px;right:12px;bottom:150px;z-index:9997;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:20px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:15px;line-height:1.6";
       document.body.appendChild(card);
     }
     card.innerHTML = "";
@@ -800,14 +800,14 @@
     detail.id = "weather-detail";
     detail.textContent = "体感 " + w.feels + "°C · 湿度 " + w.humidity + "% · 风速 " + w.wind + " km/h · 今日 " + w.low + "°C ~ " + w.high + "°C";
     var text = document.createElement("div");
-    text.id = "weather-broadcast"; text.style.cssText = "margin-top:6px;color:#bae6fd";
+    text.id = "weather-broadcast"; text.style.cssText = "margin-top:6px;color:var(--ui-accent)";
     text.textContent = w.broadcast;
     var row = document.createElement("div"); row.style.cssText = "margin-top:10px;display:flex;gap:10px";
     var speakBtn = document.createElement("button"); speakBtn.textContent = "🔊 播报";
-    speakBtn.style.cssText = "background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-size:15px";
+    speakBtn.style.cssText = "background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:8px 18px;font-size:15px";
     speakBtn.onclick = function () { if (window.TTSManager) { window.TTSManager.initFromGesture(); window.TTSManager.speak(w.broadcast, w.lang); } };
     var closeBtn = document.createElement("button"); closeBtn.textContent = "关闭";
-    closeBtn.style.cssText = "background:transparent;color:#94a3b8;border:1px solid #475569;border-radius:999px;padding:8px 18px;font-size:15px";
+    closeBtn.style.cssText = "background:transparent;color:var(--ui-muted);border:1px solid var(--ui-border);border-radius:999px;padding:8px 18px;font-size:15px";
     closeBtn.onclick = function () { card.remove(); };
     row.appendChild(speakBtn); row.appendChild(closeBtn);
     card.appendChild(title); card.appendChild(detail); card.appendChild(text); card.appendChild(row);
@@ -817,7 +817,7 @@
     if (document.getElementById("weather-btn") || !document.body) return;
     var b = document.createElement("button");
     b.id = "weather-btn"; b.textContent = "🌦 天气";
-    b.style.cssText = "display:none!important;position:fixed;left:14px;bottom:96px;z-index:9997;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    b.style.cssText = "display:none!important;position:fixed;left:14px;bottom:96px;z-index:9997;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
     b.onclick = async function () {
       b.textContent = "🌦 查询中…";
       try {
@@ -1307,7 +1307,7 @@
       if (document.getElementById("tts-enable-btn")) return; try { if (localStorage.getItem(PREFIX + "tts-unlocked")) return; } catch (e) {}
       var b = document.createElement("button");
       b.id = "tts-enable-btn"; b.textContent = "🔊 启用朗读";
-      b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:#0ea5e9;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+      b.style.cssText = "position:fixed;right:14px;bottom:96px;z-index:9999;background:var(--ui-accent);color:var(--ui-on-accent);border:0;border-radius:999px;padding:10px 16px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35)";
       b.onclick = function () { TTS.initFromGesture(); TTS.speak("朗读已启用", "zh"); };
       document.body.appendChild(b);
     });

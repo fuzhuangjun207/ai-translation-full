@@ -10,10 +10,18 @@
     ["sakura","樱花粉","#f8eef2","#b04a72","#f2c4d6"],
     ["forest","森林绿","#0a140f","#7fd6a8","#21392c"]
   ];
+  var DARK={deepblue:1,deepblack:1,forest:1};
+  function modeOf(v){return DARK[v]?"dark":"light";}
+  function current(){var v="glacier";try{v=localStorage.getItem(KEY)||"glacier";}catch(e){}return THEMES.some(function(t){return t[0]===v;})?v:"glacier";}
+  var asserting=false;
   function apply(v){
-    v=v||"glacier";
-    if(v)document.documentElement.setAttribute("data-appearance",v);
-    else document.documentElement.removeAttribute("data-appearance");
+    v=THEMES.some(function(t){return t[0]===v;})?v:"glacier";
+    var mode=modeOf(v);asserting=true;
+    document.documentElement.setAttribute("data-appearance",v);
+    document.documentElement.setAttribute("data-theme-mode",mode);
+    document.documentElement.setAttribute("data-theme",mode);
+    document.documentElement.style.colorScheme=mode;
+    asserting=false;
     try{localStorage.setItem(KEY,v||"");}catch(e){}
     var meta=document.querySelector('meta[name="theme-color"]');
     var t=THEMES.filter(function(x){return x[0]===v;})[0];
@@ -21,8 +29,17 @@
     document.querySelectorAll(".theme-swatch").forEach(function(b){
       b.setAttribute("aria-pressed",String(b.dataset.theme===v));
     });
+    try{document.dispatchEvent(new CustomEvent("appearance-theme-change",{detail:{theme:v,mode:mode}}));}catch(e){}
   }
-  window.AppearanceTheme={apply:apply,list:THEMES};
+  window.AppearanceTheme={apply:apply,list:THEMES,current:current,modeOf:modeOf,
+    onChange:function(fn){document.addEventListener("appearance-theme-change",function(e){fn(e.detail);});}};
+  window.addEventListener("storage",function(e){if(e.key===KEY)apply(e.newValue||"glacier");});
+  /* React 外观模式(auto/light/dark)会写 data-theme;主题为唯一来源,外部改动一律回正 */
+  new MutationObserver(function(){
+    if(asserting)return;
+    var v=current(),mode=modeOf(v),h=document.documentElement;
+    if(h.getAttribute("data-theme")!==mode||h.getAttribute("data-theme-mode")!==mode||h.getAttribute("data-appearance")!==v)apply(v);
+  }).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","data-theme-mode","data-appearance"]});
   function picker(){
     var cur="glacier";try{cur=localStorage.getItem(KEY)||"glacier";}catch(e){}
     var wrap=document.createElement("div");wrap.className="theme-picker";wrap.id="themePicker";

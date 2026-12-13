@@ -6,7 +6,7 @@
 "use strict";
 function toast(msg,ms){
   var d=document.createElement("div");d.textContent=msg;
-  d.style.cssText="position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(20,28,44,.96);color:#fff;padding:10px 18px;border-radius:14px;font-size:13px;z-index:99999;max-width:88vw;text-align:center;pointer-events:none;line-height:1.5";
+  d.style.cssText="position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ui-surface);color:var(--ui-text);padding:10px 18px;border-radius:14px;font-size:13px;z-index:99999;max-width:88vw;text-align:center;pointer-events:none;line-height:1.5";
   document.body.appendChild(d);setTimeout(function(){d.remove()},ms||3200);
 }
 /* 1. Friendly free-channel rate-limit prompt (called by batch8 retry) */
@@ -17,16 +17,16 @@ window.__fcToast=function(delay){
 };
 /* 2. More-button contrast */
 var css="#recog-lang-btn,#b8-lockpill,#dialectBar{display:none!important}"
- +"#moreBtn{background:#0284c7!important;color:#fff!important;border:1px solid #38bdf8!important;font-weight:700!important;box-shadow:0 6px 20px rgba(2,132,199,.55)!important}"
- +"#moreMenu button{color:#f1f5f9!important}"
- +".b9-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-bottom:1px solid #263650}"
- +".b9-cards button{background:#16233c!important;border:1px solid #2b4a73!important;border-radius:12px;padding:12px 8px!important;font-size:14px!important;text-align:center!important;font-weight:600}"
- +".b9-rec{grid-column:1/-1;color:var(--dim,#7dd3fc);font-size:12px;padding:2px 4px;font-weight:600}"
- +"#moreMenu .b9-cards button,#moreMenu button[data-fs]{color:#fff!important}"
+ +"#moreBtn{background:var(--ui-accent)!important;color:var(--ui-on-accent)!important;border:1px solid var(--ui-accent)!important;font-weight:700!important;box-shadow:0 6px 20px rgba(2,132,199,.55)!important}"
+ +"#moreMenu button{color:var(--ui-text)!important}"
+ +".b9-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-bottom:1px solid var(--ui-border)}"
+ +".b9-cards button{background:var(--ui-surface-2)!important;border:1px solid var(--ui-border)!important;border-radius:12px;padding:12px 8px!important;font-size:14px!important;text-align:center!important;font-weight:600}"
+ +".b9-rec{grid-column:1/-1;color:var(--ui-muted);font-size:12px;padding:2px 4px;font-weight:600}"
+ +"#moreMenu .b9-cards button,#moreMenu button[data-fs]{color:var(--ui-text)!important}"
  +"html[data-appearance] #moreMenu>button{color:var(--text)!important}"
- +".pv-block.b9-sel{outline:3px solid #38bdf8!important;outline-offset:1px}"
+ +".pv-block.b9-sel{outline:3px solid var(--ui-accent)!important;outline-offset:1px}"
  +"@keyframes b9pulse{0%,100%{box-shadow:0 0 0 0 rgba(56,189,248,.7)}50%{box-shadow:0 0 0 8px rgba(56,189,248,0)}}"
- +"#b8-lockpill.b9-hint{animation:b9pulse 1.2s infinite;border-color:#38bdf8!important;color:#fff!important}";
+ +"#b8-lockpill.b9-hint{animation:b9pulse 1.2s infinite;border-color:var(--ui-accent)!important;color:var(--ui-on-accent)!important}";
 var st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
 /* 3. Language detection dynamic display + unlock hint on the lock pill */
@@ -79,7 +79,7 @@ function enhanceDialectSelect(sel){
   });
   var search=document.createElement("input");
   search.type="search";search.placeholder="🔍 搜索方言，如：玉山 / 河南 / 粤语";
-  search.style.cssText="clear:both;display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:6px 0;font-size:15px";
+  search.style.cssText="clear:both;display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);margin:6px 0;font-size:15px";
   sel.parentNode.insertBefore(search,sel);
   search.addEventListener("input",function(){
     var q=search.value.trim();
@@ -89,7 +89,7 @@ function enhanceDialectSelect(sel){
   /* mode switch: 打字 / 开麦 */
   var modeBtn=document.createElement("button");
   modeBtn.type="button";modeBtn.textContent="模式：打字（点切开麦）";
-  modeBtn.style.cssText="float:right;border-radius:999px;padding:8px 14px;font-size:13px;margin:0 0 4px;background:#1e293b;color:#e2e8f0;border:1px solid #334155";
+  modeBtn.style.cssText="float:right;border-radius:999px;padding:8px 14px;font-size:13px;margin:0 0 4px;background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border)";
   sel.parentNode.insertBefore(modeBtn,search);
   var micMode=false;
   modeBtn.onclick=function(){
@@ -136,7 +136,7 @@ function injectCards(){
    ["🌦 天气播报","天气"],["📞 通话翻译","通话翻译"],["🎓 学习词典","学习"]
   ].concat([["🎙 识别语言","__lang"],["📲 添加到主屏幕","__pwa"]]).forEach(function(c){
     var b=document.createElement("button");b.type="button";b.textContent=c[0];
-    if(c[1]===rec.first)b.style.borderColor="#38bdf8";
+    if(c[1]===rec.first)b.style.borderColor="var(--ui-accent)";
     b.onclick=function(e){e.stopPropagation();
       if(c[1]==="__lang"){var lb=document.getElementById("recog-lang-btn");if(lb){lb.click();setTimeout(injectCardsRefresh,300);}else toast("识别语言入口加载中");return;}
       if(c[1]==="__pwa"){try{localStorage.removeItem("batch9.pwaDismissed")}catch(err){}showPwa();return;}
@@ -158,7 +158,7 @@ function enhanceOcr(){
       var bar=document.getElementById("b9-ocrbar");
       if(!bar){
         bar=document.createElement("div");bar.id="b9-ocrbar";
-        bar.style.cssText="position:fixed;left:12px;right:12px;bottom:130px;z-index:9997;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6";
+        bar.style.cssText="position:fixed;left:12px;right:12px;bottom:130px;z-index:9997;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6";
         document.body.appendChild(bar);
       }
       bar.textContent="";
@@ -184,7 +184,7 @@ function enhanceVocab(){
       guide.innerHTML="👉 这样添加生词：<br>1. 在翻译页输入单词翻译<br>2. 点结果旁的 ☆ 收藏<br>3. 回到这里就能复习啦";
       el.appendChild(guide);
       var cta=document.createElement("button");cta.type="button";cta.textContent="🚀 去翻译一个词（已帮你填好示例）";
-      cta.style.cssText="margin-top:10px;border-radius:999px;padding:10px 18px;background:#0284c7;color:#fff;border:0;font-weight:700;font-size:14px";
+      cta.style.cssText="margin-top:10px;border-radius:999px;padding:10px 18px;background:var(--ui-accent);color:var(--ui-on-accent);border:0;font-weight:700;font-size:14px";
       cta.onclick=function(){
         document.querySelectorAll("button").forEach(function(b){if((b.textContent||"").trim()==="翻译")b.click();});
         setTimeout(function(){
@@ -207,11 +207,11 @@ function showPwa(){
   if(document.getElementById("b9-pwa"))return;
   var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   var bar=document.createElement("div");bar.id="b9-pwa";
-  bar.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:9990;background:rgba(15,23,42,.97);color:#e2e8f0;border:1px solid #2b4a73;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
+  bar.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);z-index:9990;background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6";
   bar.innerHTML="📲 <b>添加到主屏幕</b>，像 App 一样打开："
     +(isIOS?"点浏览器下方「分享」→「添加到主屏幕」":(deferredPrompt?"点下方按钮安装":"点浏览器菜单「安装应用 / 添加到主屏幕」"))
     +'<div style="margin-top:8px;display:flex;gap:8px">'
-    +(deferredPrompt?'<button id="b9-pwa-go" style="border-radius:999px;padding:8px 16px;background:#0284c7;color:#fff;border:0;font-weight:700">添加到主屏幕</button>':"")
+    +(deferredPrompt?'<button id="b9-pwa-go" style="border-radius:999px;padding:8px 16px;background:var(--ui-accent);color:var(--ui-on-accent);border:0;font-weight:700">添加到主屏幕</button>':"")
     +'<button id="b9-pwa-x" style="border-radius:999px;padding:8px 16px">知道了</button></div>';
   document.body.appendChild(bar);
   var x=bar.querySelector("#b9-pwa-x");

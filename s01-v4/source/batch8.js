@@ -116,7 +116,7 @@ function clickByText(texts){
 function toast(msg){
   var d=document.createElement("div");
   d.textContent=msg;
-  d.style.cssText="position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(20,28,44,.95);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;z-index:99999;pointer-events:none";
+  d.style.cssText="position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ui-surface);color:var(--ui-text);padding:8px 16px;border-radius:999px;font-size:13px;z-index:99999;pointer-events:none";
   document.body.appendChild(d);
   setTimeout(function(){d.remove();},1600);
 }

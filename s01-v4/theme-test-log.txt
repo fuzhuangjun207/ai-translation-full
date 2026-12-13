@@ -1,0 +1,32 @@
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS 主页 glacier+系统深色: mode=light :: {"app":"glacier","mode":"light","dt":"light","body":"rgb(237, 241, 247)"}
+PASS 主页背景为浅色 :: rgb(237, 241, 247)
+PASS 更多菜单浅色 :: rgb(255, 255, 255)
+ENTRIES ["🎙 识别语言：中文(锁定)","🌦 天气","Pro 功能","Pro 视觉","🛡 数据与术语","🧠 记忆与质量","🚀 高级工具","📷 快速拍照翻译","📸 拍照识物翻译","🤖 AI 助手","⚙️ 设置中心","🧪 创新实验室","🧬 创新二期","📞 通话翻译","学习 · 词典","词典","学习挑战","离线词典","🧠 AI智能中心","🗣 方言翻译","ℹ️ 关于作者"]
+PASS AI助手面板浅色(系统深色下) :: {"panel":"rgb(237, 241, 247)","card":"rgb(251, 253, 254)","cardText":"rgb(20, 48, 74)","input":"rgb(251, 253, 254)/rgb(22, 34, 47)","btn":"rgb(37, 104, 173)/rgb(255, 255, 255)"}
+PASS AI卡片浅色+深字 :: rgb(251, 253, 254) rgb(20, 48, 74)
+PASS 已打开AI界面切深色立即更新 :: {"mode":"dark","panel":"rgb(6, 8, 12)","card":"rgb(16, 20, 28)","text":"rgb(237, 242, 248)","body":"rgb(6, 8, 12)"}
+PASS 刷新后深色持久 :: {"app":"deepblack","mode":"dark","body":"rgb(6, 8, 12)"}
+PASS 7主题mode派生 :: glacier:light,snow:light,deepblue:dark,deepblack:dark,warm:light,sakura:light,forest:dark
+PASS 外部data-theme改动回正为主题mode :: light
+PASS 入口[Pro 功能]白色主题面板浅色 :: Pro 功能 {"z":9999,"bg":"rgb(237, 241, 247)","id":"proPanel"}
+PASS 入口[Pro 视觉]白色主题面板浅色 :: Pro 视觉 {"z":0,"bg":"rgb(237, 241, 247)","id":"pv-panel"}
+PASS 入口[🛡 数据与术语]白色主题面板浅色 :: 🛡 数据与术语 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[🧠 记忆与质量]白色主题面板浅色 :: 🧠 记忆与质量 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[🚀 高级工具]白色主题面板浅色 :: 🚀 高级工具 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[📷 快速拍照翻译]白色主题面板浅色 :: 📷 快速拍照翻译 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[📸 拍照识物翻译]白色主题面板浅色 :: 📸 拍照识物翻译 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[🤖 AI 助手]白色主题面板浅色 :: 🤖 AI 助手 {"z":10002,"bg":"rgb(237, 241, 247)","id":"proAiPanel"}
+PASS 入口[⚙️ 设置中心]白色主题面板浅色 :: ⚙️ 设置中心 {"z":10001,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[🧪 创新实验室]白色主题面板浅色 :: 🧪 创新实验室 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[🧬 创新二期]白色主题面板浅色 :: 🧬 创新二期 {"z":10002,"bg":"rgb(237, 241, 247)","id":""}
+PASS 入口[📞 通话翻译]白色主题面板浅色 :: 📞 通话翻译 {"z":9999,"bg":"rgb(237, 241, 247)","id":"callTranslatePanel"}
+PASS 入口[学习 · 词典]白色主题面板浅色 :: 学习 · 词典 {"z":2147483002,"bg":"rgb(237, 241, 247)","id":"pl-panel"}
+PASS 入口[词典]白色主题面板浅色 :: 词典 {"z":2147483002,"bg":"rgb(237, 241, 247)","id":"pl-panel"}
+PASS 入口[学习挑战]白色主题面板浅色 :: 学习挑战 {"z":2147483002,"bg":"rgb(237, 241, 247)","id":"pl-panel"}
+PASS 入口[离线词典]白色主题面板浅色 :: 离线词典 {"z":2147483002,"bg":"rgb(237, 241, 247)","id":"pl-panel"}
+PASS 入口[🧠 AI智能中心]白色主题面板浅色 :: 🧠 AI智能中心 {"z":0,"bg":"rgb(237, 241, 247)","id":"p0Panel(direct)"}
+PASS 入口[🗣 方言翻译]白色主题面板浅色 :: 🗣 方言翻译 {"z":10001,"bg":"rgb(237, 241, 247)","id":"dialectPanel"}
+PASS 入口[ℹ️ 关于作者]白色主题面板浅色 :: ℹ️ 关于作者 {"z":10002,"bg":"rgb(237, 241, 247)","id":"aboutAuthorPanel"}
+PASS 无pageerror(除已知SW跨域)
+THEME TEST 29 PASS 0 FAIL

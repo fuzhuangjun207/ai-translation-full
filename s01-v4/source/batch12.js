@@ -64,17 +64,17 @@ var GROUPS=[
 ];
 function buildCard(dark){
   var card=document.createElement("div");card.id="featureGuideCard";
-  card.style.cssText="background:"+(dark?"#111c30":"var(--surface,#fff)")+";border:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";border-radius:16px;padding:14px;margin-top:12px;color:"+(dark?"#e2e8f0":"var(--text,#16324a)");
+  card.style.cssText="background:"+"var(--ui-surface)"+";border:1px solid "+"var(--ui-border)"+";border-radius:16px;padding:14px;margin-top:12px;color:"+"var(--ui-text)";
   var title=document.createElement("div");title.textContent="📖 功能使用";
   title.style.cssText="font-weight:700;font-size:16px";card.appendChild(title);
   var sub=document.createElement("div");sub.textContent="全部功能入口与用法，点分组展开，可搜索。";
   sub.style.cssText="font-size:13px;opacity:.75;margin:6px 0 10px;line-height:1.6";card.appendChild(sub);
   var search=document.createElement("input");search.type="search";search.placeholder="🔍 搜索功能，如：方言 / 拍照 / 备份";
-  search.style.cssText="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";background:"+(dark?"#0a1220":"var(--surface-alt,#eef4fa)")+";color:inherit;font-size:15px;margin-bottom:8px";
+  search.style.cssText="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid "+"var(--ui-border)"+";background:"+"var(--ui-surface-2)"+";color:inherit;font-size:15px;margin-bottom:8px";
   card.appendChild(search);
   GROUPS.forEach(function(g,gi){
     var det=document.createElement("details");if(gi===0)det.open=true;
-    det.style.cssText="border-top:1px solid "+(dark?"#263650":"var(--border,#dbe7f3)")+";padding:8px 0";
+    det.style.cssText="border-top:1px solid "+"var(--ui-border)"+";padding:8px 0";
     var sum=document.createElement("summary");sum.textContent=g[0];
     sum.style.cssText="font-weight:700;font-size:15px;cursor:pointer;padding:4px 0";det.appendChild(sum);
     g[1].forEach(function(it){
