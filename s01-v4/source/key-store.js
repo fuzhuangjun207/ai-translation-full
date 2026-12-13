@@ -1,6 +1,7 @@
 /* key-store.js — S01 自带 API Key 安全存储（唯一入口，D4）
  * 所有 Key 状态写入/删除/迁移/恢复统一经本文件验证原语；其他模块禁止绕过。
- * 模式：session（默认，sessionStorage）/ memory（仅内存）/ encrypted
+ * 模式：persistent（默认，用户要求长期保存不过期，localStorage 明文，手动一键清除才删）/
+ * session（sessionStorage）/ memory（仅内存）/ encrypted
  * （PBKDF2-SHA256 21万次 + AES-GCM-256，密文存 localStorage，解锁后仅驻内存）。
  * 非敏感设置存 localStorage，永不写 apiKey 明文；旧版明文启动迁移：
  * 先写会话并回读逐字一致，才删明文；任一步失败保留明文权威+常驻警告（D1）。
@@ -12,6 +13,7 @@
   var LS_SETTINGS = 'proai.settings.v1';
   var SS_KEY = 'proai.sessionKey.v1';
   var LS_ENC = 'proai.key.enc.v1';
+  var LS_PERSIST = 'proai.persistentKey.v1';
   var LS_JOURNAL = 'proai.import.journal.v1';
   var memoryKey = '';
   var verifiedEncryptedKey = null;
@@ -60,7 +62,7 @@
   function restoreRaw(kind, key, raw) {
     return raw == null ? removeVerified(kind, key) : writeVerified(kind, key, raw);
   }
-  function normalizeMode(m) { return (m === 'memory' || m === 'encrypted' || m === 'session') ? m : 'session'; }
+  function normalizeMode(m) { return (m === 'memory' || m === 'encrypted' || m === 'session' || m === 'persistent') ? m : 'persistent'; }
   function cleanSettings(s) {
     return {
       provider: s.provider || 'free', baseURL: String(s.baseURL || ''),
@@ -80,17 +82,20 @@
     var set = readStrict('local', LS_SETTINGS);
     var enc = readStrict('local', LS_ENC);
     var ses = readStrict('session', SS_KEY);
+    var per = readStrict('local', LS_PERSIST);
     var bad = [];
     if (set.status === 'unavailable') bad.push('设置存储不可用');
     if (enc.status === 'unavailable') bad.push('加密记录存储不可用');
     if (ses.status === 'unavailable') bad.push('会话存储不可用');
+    if (per.status === 'unavailable') bad.push('长期 Key 存储不可用');
     var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
     if (parsed.status === 'corrupt') bad.push('设置数据损坏（已保留原数据，未覆盖）');
     return {
-      ok: bad.length === 0, readFailed: (set.status==='unavailable'||enc.status==='unavailable'||ses.status==='unavailable'), detail: bad.join('；'),
+      ok: bad.length === 0, readFailed: (set.status==='unavailable'||enc.status==='unavailable'||ses.status==='unavailable'||per.status==='unavailable'), detail: bad.join('；'),
       settingsRaw: set.status === 'ok' ? set.value : null,
       encRaw: enc.status === 'ok' ? enc.value : null,
       sessionRaw: ses.status === 'ok' ? ses.value : null,
+      persistRaw: per.status === 'ok' ? per.value : null,
       parsed: parsed, memoryKey: memoryKey, verifiedEncryptedKey: verifiedEncryptedKey
     };
   }
@@ -99,6 +104,7 @@
     var r1 = restoreRaw('local', LS_SETTINGS, snap.settingsRaw); if (!r1.ok) fails.push(r1.detail);
     var r2 = restoreRaw('local', LS_ENC, snap.encRaw); if (!r2.ok) fails.push(r2.detail);
     var r3 = restoreRaw('session', SS_KEY, snap.sessionRaw); if (!r3.ok) fails.push(r3.detail);
+    var r4 = restoreRaw('local', LS_PERSIST, snap.persistRaw); if (!r4.ok) fails.push(r4.detail);
     if (!fails.length) { memoryKey = snap.memoryKey; verifiedEncryptedKey = snap.verifiedEncryptedKey; }
     return fails;
   }
@@ -116,6 +122,7 @@
     var set = readStrict('local', LS_SETTINGS);
     var enc = readStrict('local', LS_ENC);
     var ses = readStrict('session', SS_KEY);
+    var per = readStrict('local', LS_PERSIST);
     var jr = readStrict('local', LS_JOURNAL);
     var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
     var warnings = [];
@@ -124,6 +131,7 @@
     if (parsed.status === 'corrupt') { storageState = 'corrupt'; warnings.push('本机设置数据损坏，已保留原数据未覆盖；请清除全部设置后重新填写。'); }
     if (set.status === 'unavailable') warnings.push('localStorage 不可用，设置与加密 Key 无法确认。');
     if (ses.status === 'unavailable') warnings.push('sessionStorage 不可用，会话 Key 无法确认。');
+    if (per.status === 'unavailable') warnings.push('localStorage 不可用，长期保存的 Key 无法确认。');
     var legacyKey = parsed.legacyKey;
     var migrationState = 'none';
     if (legacyKey) {
@@ -151,7 +159,7 @@
     if (importRecovery.state === 'failed') warnings.push('未完成导入的自动恢复失败：' + importRecovery.detail);
     if (importRecovery.state === 'recovered') warnings.push('检测到上次备份导入未完成，已自动回滚到导入前状态，未完成导入的数据未生效；API Key 未受影响。');
     return {
-      set: set, enc: enc, ses: ses, journal: jr, parsed: parsed,
+      set: set, enc: enc, ses: ses, per: per, journal: jr, parsed: parsed,
       settings: parsed.settings, mode: mode, legacyKey: legacyKey,
       migrationState: migrationState, storageState: storageState, warnings: warnings
     };
@@ -161,6 +169,11 @@
     if (st.mode === 'session') {
       if (st.ses.status === 'ok') return st.ses.value || '';
       if (st.ses.status === 'unavailable') return memoryKey;
+      return '';
+    }
+    if (st.mode === 'persistent') {
+      if (st.per.status === 'ok') return st.per.value || '';
+      if (st.per.status === 'unavailable') return memoryKey;
       return '';
     }
     if (st.mode === 'memory') return memoryKey;
@@ -224,7 +237,7 @@
   /* ---- 导入 journal 恢复（D2，加载时先于消费方） ---- */
   var KEY_RELATED = {};
   KEY_RELATED[LS_SETTINGS] = 1; KEY_RELATED[SS_KEY] = 1;
-  KEY_RELATED[LS_ENC] = 1; KEY_RELATED[LS_JOURNAL] = 1;
+  KEY_RELATED[LS_ENC] = 1; KEY_RELATED[LS_JOURNAL] = 1; KEY_RELATED[LS_PERSIST] = 1;
   function isPlainObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function validateSettingsSnapshot(v) {
     /* 严格校验：batch1 实际导入始终传递完整快照，null/缺字段一律拒绝，
@@ -241,7 +254,7 @@
         typeof v.baseURL !== 'string' ||
         typeof v.model !== 'string' ||
         typeof v.freeEnabled !== 'boolean' ||
-        ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0)
+        ['session', 'memory', 'encrypted', 'persistent'].indexOf(v.keyStorageMode) < 0)
       return { ok: false, detail: 'settingsSnapshot 字段类型无效' };
     return { ok: true, value: {
       provider: v.provider, baseURL: v.baseURL, model: v.model,
@@ -332,8 +345,23 @@
     importRecovery = { state: 'recovered', detail: '未完成导入已回滚到导入前状态' };
     return { ok: true, recovered: true };
   }
+  /* 用户要求长期保存不过期：旧会话模式自动迁长期（先写长期回读，再改设置删会话） */
+  function migrateSessionToPersistentSync() {
+    var st = deriveState();
+    if (st.parsed.status === 'corrupt' || st.legacyKey || st.mode !== 'session') return { ok: true };
+    var key = (st.ses.status === 'ok' && st.ses.value) ? st.ses.value : '';
+    if (key) {
+      var w = writeVerified('local', LS_PERSIST, key);
+      if (!w.ok) return { ok: false, detail: w.detail };
+    }
+    var w2 = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'persistent' }));
+    if (!w2.ok) return { ok: false, detail: w2.detail };
+    if (key) { memoryKey = key; removeVerified('session', SS_KEY); }
+    return { ok: true, migrated: true };
+  }
   recoverJournalSync();
   migrateLegacySync();
+  migrateSessionToPersistentSync();
 
   /* ---- 加密 ---- */
   function b64(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return global.btoa(s); }
@@ -428,24 +456,35 @@
         return decryptRecord(back.value, passphrase).then(function (pt) {
           if (pt !== key) failWithRollback('保存失败：密文解密验证与新 Key 不一致');
           return commitAndCleanup(
-            [function () { return removeVerified('session', SS_KEY); }],
+            [function () { return removeVerified('session', SS_KEY); }, function () { return removeVerified('local', LS_PERSIST); }],
             function () { memoryKey = key; verifiedEncryptedKey = key; });
         }, function (e) { failWithRollback('保存失败：密文解密验证失败（' + e.message + '）'); });
       });
+    }
+    if (mode === 'persistent' && key) {
+      var wp = writeVerified('local', LS_PERSIST, key);
+      if (!wp.ok) failWithRollback('保存失败：' + wp.detail);
+      return Promise.resolve(commitAndCleanup(
+        [function () { return removeVerified('session', SS_KEY); },
+         function () { return removeVerified('local', LS_ENC); }],
+        function () { memoryKey = key; verifiedEncryptedKey = null; }));
     }
     if (mode === 'session' && key) {
       var ws = writeVerified('session', SS_KEY, key);
       if (!ws.ok) failWithRollback('保存失败：' + ws.detail);
       return Promise.resolve(commitAndCleanup(
-        [function () { return removeVerified('local', LS_ENC); }],
+        [function () { return removeVerified('local', LS_ENC); },
+         function () { return removeVerified('local', LS_PERSIST); }],
         function () { memoryKey = key; verifiedEncryptedKey = null; }));
     }
     /* memory / encrypted保留密文 / 空 Key：先提交设置，再清理旧副本 */
     return Promise.resolve(commitAndCleanup(
       mode === 'encrypted'
-        ? [function () { return removeVerified('session', SS_KEY); }]
+        ? [function () { return removeVerified('session', SS_KEY); },
+           function () { return removeVerified('local', LS_PERSIST); }]
         : [function () { return removeVerified('session', SS_KEY); },
-           function () { return removeVerified('local', LS_ENC); }],
+           function () { return removeVerified('local', LS_ENC); },
+           function () { return removeVerified('local', LS_PERSIST); }],
       function () {
         if (mode === 'encrypted') { if (key) { memoryKey = key; verifiedEncryptedKey = key; } }
         else { memoryKey = key; verifiedEncryptedKey = null; }
@@ -476,13 +515,14 @@
     var fails = [];
     var r1 = removeVerified('session', SS_KEY); if (!r1.ok) fails.push(r1.detail);
     var r2 = removeVerified('local', LS_ENC); if (!r2.ok) fails.push(r2.detail);
+    var r2b = removeVerified('local', LS_PERSIST); if (!r2b.ok) fails.push(r2b.detail);
     if (all) {
       var r3 = removeVerified('local', LS_SETTINGS); if (!r3.ok) fails.push(r3.detail);
     } else if (!fails.length) {
       var st = deriveState();
       if (st.parsed.status === 'corrupt') fails.push('设置数据损坏，无法确认其中无明文 Key；请使用清除全部设置');
       else {
-        var w = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
+        var w = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'persistent' }));
         if (!w.ok) fails.push(w.detail);
       }
     }
