@@ -1,7 +1,7 @@
 {
   "suite": "s05a1_remediation",
-  "run_id": "run-2ceeac3060484abc9e61a192637c03c1",
-  "commit_sha": "4e73de492477d256b368aad133ef8e9fd87c92cd",
+  "run_id": "run-7b3e023c755941fa8de9c5cf5df1a12f",
+  "commit_sha": "3a0f14152e53f5a9978236ca7619041f59f4ebd3",
   "total": 22,
   "passed": 22,
   "failed": 0,
@@ -65,17 +65,17 @@
     {
       "name": "12_same_name_creator_not_two_sources",
       "result": "PASS",
-      "detail": "same-name creator cross-platform = 1 source, not 2"
+      "detail": "same-name claimed creator = 1 claimed group, 0 confirmed"
     },
     {
       "name": "13_same_speaker_not_two_sources",
       "result": "PASS",
-      "detail": "same speaker cross-platform = 1 source"
+      "detail": "same speaker claimed = 1 group, 0 confirmed"
     },
     {
       "name": "14_repost_one_original_and_confirmed_distinct",
       "result": "PASS",
-      "detail": "repost multi-platform = 1 original; distinct = 2"
+      "detail": "repost claimed=0 confirmed; claimed distinct!=confirmed"
     },
     {
       "name": "15_metadata_only_cannot_speech_verify",
