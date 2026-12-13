@@ -1271,7 +1271,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     card.appendChild(el('p', 'pai-note',
       '两种通道二选一：① 免费通道（Pollinations 匿名档，无需 Key，2026-12-12 实测可用但会限流，文本会发送到其服务器）；' +
       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
-      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认长期保存在本机浏览器、不过期，关闭浏览器重开仍在，直到你点「一键清除 API Key」手动删除；也可选择仅当前会话、仅内存或口令加密保存。'));
+      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认仅当前会话保存，关闭浏览器后失效；也可选择仅内存，或口令加密长期保存（本机只存密文，每次打开需解锁）。'));
 
     var providerWrap = el('div', 'pai-provider-wrap');
     providerWrap.style.cssText = 'display:block;visibility:visible;opacity:1';
@@ -1315,7 +1315,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     var modeSel = document.createElement('select');
     modeSel.id = 'paiKeyModeSel'; modeSel.className = 'pai-key-mode-sel';
     modeSel.style.cssText = 'display:block;visibility:visible;opacity:1;width:100%;min-height:48px;color:var(--ui-text);background-color:var(--ui-surface);-webkit-appearance:menulist;appearance:auto;font-size:16px';
-    [['persistent','▼ 长期保存（不过期，手动删除）'],['session','▼ 仅当前会话（关闭浏览器后失效）'],['memory','▼ 仅内存（刷新页面即失效）'],['encrypted','▼ 口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
+    [['session','▼ 仅当前会话（默认，关闭浏览器后失效）'],['memory','▼ 仅内存（刷新页面即失效）'],['encrypted','▼ 口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
       var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
     });
     byokWrap.appendChild(modeSel);
@@ -1364,7 +1364,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     card.appendChild(freeWrap);
 
     card.appendChild(el('div', 'pai-warn',
-      '⚠️ Key 安全须知：默认长期保存在本机浏览器（明文）、不过期，手动点「一键清除 API Key」才删除；同一网站内能运行的脚本理论上可能读到 Key，勿在公用/他人设备长期保存。加密保存时本机只存密文。' +
+      '⚠️ Key 安全须知：默认仅当前会话保存，关闭浏览器后失效，localStorage 不保存 Key 明文；同一网站内能运行的脚本理论上可能读到 Key。加密长期保存时本机只存密文。' +
       '请勿在公用/他人设备上填写 Key；建议单独建可随时吊销、设额度上限的 Key；用完点「一键清除 API Key」。导出备份不含 Key。'));
 
     var row = el('div', 'pai-row');
@@ -1387,7 +1387,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
       baseInput.value = s.baseURL || (PRESETS[s.provider] ? PRESETS[s.provider].baseURL : '');
       modelInput.value = s.model || (PRESETS[s.provider] ? PRESETS[s.provider].model : '');
       keyInput.value = s.apiKey || '';
-      modeSel.value = s.keyStorageMode || 'persistent';
+      modeSel.value = s.keyStorageMode || 'session';
       lockedEncrypted = !!(s.hasEncryptedKey && !s.apiKey);
       if (lockedEncrypted) modeSel.value = 'encrypted';
       freeCheck.checked = s.freeEnabled;

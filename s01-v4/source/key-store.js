@@ -1,9 +1,8 @@
 /* key-store.js — S01 自带 API Key 安全存储（唯一入口，D4）
  * 所有 Key 状态写入/删除/迁移/恢复统一经本文件验证原语；其他模块禁止绕过。
- * 模式：persistent（默认，用户要求长期保存不过期，localStorage 明文，手动一键清除才删）/
- * session（sessionStorage）/ memory（仅内存）/ encrypted
+ * 模式：session（默认，sessionStorage，关闭浏览器后失效）/ memory（仅内存）/ encrypted
  * （PBKDF2-SHA256 21万次 + AES-GCM-256，密文存 localStorage，解锁后仅驻内存）。
- * 非敏感设置存 localStorage，永不写 apiKey 明文；旧版明文启动迁移：
+ * 非敏感设置存 localStorage，永不写 apiKey 明文；旧版明文（含已废弃 persistentKey）启动迁移：
  * 先写会话并回读逐字一致，才删明文；任一步失败保留明文权威+常驻警告（D1）。
  * 导入 journal 不含 Key（D2）；存储不可用清除明确失败（D3）。
  * 同源脚本在解锁/会话期间仍可能读到 Key：防长期落盘，不防 XSS。
@@ -62,7 +61,7 @@
   function restoreRaw(kind, key, raw) {
     return raw == null ? removeVerified(kind, key) : writeVerified(kind, key, raw);
   }
-  function normalizeMode(m) { return (m === 'memory' || m === 'encrypted' || m === 'session' || m === 'persistent') ? m : 'persistent'; }
+  function normalizeMode(m) { return (m === 'memory' || m === 'encrypted' || m === 'session') ? m : 'session'; }
   function cleanSettings(s) {
     return {
       provider: s.provider || 'free', baseURL: String(s.baseURL || ''),
@@ -131,7 +130,7 @@
     if (parsed.status === 'corrupt') { storageState = 'corrupt'; warnings.push('本机设置数据损坏，已保留原数据未覆盖；请清除全部设置后重新填写。'); }
     if (set.status === 'unavailable') warnings.push('localStorage 不可用，设置与加密 Key 无法确认。');
     if (ses.status === 'unavailable') warnings.push('sessionStorage 不可用，会话 Key 无法确认。');
-    if (per.status === 'unavailable') warnings.push('localStorage 不可用，长期保存的 Key 无法确认。');
+    if (per.status === 'unavailable') warnings.push('localStorage 不可用，旧版明文 Key 无法确认。');
     var legacyKey = parsed.legacyKey;
     var migrationState = 'none';
     if (legacyKey) {
@@ -145,6 +144,16 @@
     } else if (legacyKey === '') {
       migrationState = 'failed';
       warnings.push('旧版设置中仍有空 apiKey 字段待清理，刷新将重试迁移。');
+    }
+    var persistKey = (per.status === 'ok' && per.value) ? per.value : '';
+    if (persistKey && !legacyKey) {
+      if (ses.status === 'ok' && ses.value && ses.value !== persistKey) {
+        migrationState = 'conflict';
+        warnings.push('旧版长期明文 Key 与会话中已有不同的 Key，两份均保留未删除；请确认后手动清除或重新保存。明文仍在本机，勿在公用设备使用。');
+      } else {
+        migrationState = 'failed';
+        warnings.push('旧版 API Key 明文仍保存在本机（迁移未完成）。为避免丢失唯一副本已保留明文；请释放存储空间或退出无痕模式后刷新重试，或尽快手动清除/更换该 Key。勿在公用设备使用。');
+      }
     }
     var mode = parsed.settings.keyStorageMode;
     if (!legacyKey) {
@@ -160,7 +169,7 @@
     if (importRecovery.state === 'recovered') warnings.push('检测到上次备份导入未完成，已自动回滚到导入前状态，未完成导入的数据未生效；API Key 未受影响。');
     return {
       set: set, enc: enc, ses: ses, per: per, journal: jr, parsed: parsed,
-      settings: parsed.settings, mode: mode, legacyKey: legacyKey,
+      settings: parsed.settings, mode: mode, legacyKey: legacyKey, persistKey: persistKey,
       migrationState: migrationState, storageState: storageState, warnings: warnings
     };
   }
@@ -171,11 +180,7 @@
       if (st.ses.status === 'unavailable') return memoryKey;
       return '';
     }
-    if (st.mode === 'persistent') {
-      if (st.per.status === 'ok') return st.per.value || '';
-      if (st.per.status === 'unavailable') return memoryKey;
-      return '';
-    }
+    if (st.persistKey && st.mode === 'session' && !(st.ses.status === 'ok' && st.ses.value)) return st.persistKey;
     if (st.mode === 'memory') return memoryKey;
     return (memoryKey && verifiedEncryptedKey === memoryKey) ? memoryKey : '';
   }
@@ -254,7 +259,7 @@
         typeof v.baseURL !== 'string' ||
         typeof v.model !== 'string' ||
         typeof v.freeEnabled !== 'boolean' ||
-        ['session', 'memory', 'encrypted', 'persistent'].indexOf(v.keyStorageMode) < 0)
+        ['session', 'memory', 'encrypted'].indexOf(v.keyStorageMode) < 0)
       return { ok: false, detail: 'settingsSnapshot 字段类型无效' };
     return { ok: true, value: {
       provider: v.provider, baseURL: v.baseURL, model: v.model,
@@ -345,23 +350,35 @@
     importRecovery = { state: 'recovered', detail: '未完成导入已回滚到导入前状态' };
     return { ok: true, recovered: true };
   }
-  /* 用户要求长期保存不过期：旧会话模式自动迁长期（先写长期回读，再改设置删会话） */
-  function migrateSessionToPersistentSync() {
+  /* 已废弃 persistent 明文迁移：先写会话回读逐字一致，再删明文并改 session；失败保留明文+警告 */
+  function migratePersistentPlaintextSync() {
     var st = deriveState();
-    if (st.parsed.status === 'corrupt' || st.legacyKey || st.mode !== 'session') return { ok: true };
-    var key = (st.ses.status === 'ok' && st.ses.value) ? st.ses.value : '';
-    if (key) {
-      var w = writeVerified('local', LS_PERSIST, key);
-      if (!w.ok) return { ok: false, detail: w.detail };
+    if (st.parsed.status === 'corrupt' || st.legacyKey) return { ok: true, migrated: false };
+    if (!st.persistKey) {
+      if (st.set.status === 'ok' && st.set.value.indexOf('persistent') >= 0)
+        writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
+      return { ok: true, migrated: false };
     }
-    var w2 = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'persistent' }));
-    if (!w2.ok) return { ok: false, detail: w2.detail };
-    if (key) { memoryKey = key; removeVerified('session', SS_KEY); }
+    var key = st.persistKey;
+    if (st.ses.status === 'ok' && st.ses.value && st.ses.value !== key)
+      return { ok: false, detail: '会话中已有不同 Key，旧明文与会话副本均保留' };
+    if (!(st.ses.status === 'ok' && st.ses.value === key)) {
+      var w = writeVerified('session', SS_KEY, key);
+      if (!w.ok) return { ok: false, detail: w.detail + '；旧明文已保留，未删除唯一副本' };
+      var back = readStrict('session', SS_KEY);
+      if (back.status !== 'ok' || back.value !== key)
+        return { ok: false, detail: '会话回读与旧 Key 不一致；旧明文已保留' };
+    }
+    var rm = removeVerified('local', LS_PERSIST);
+    if (!rm.ok) return { ok: false, detail: rm.detail + '；会话副本已验证，旧明文仍保留，下次加载自动续清理' };
+    var w2 = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
+    if (!w2.ok) return { ok: false, detail: w2.detail + '；旧明文已删除，会话副本已验证' };
+    migratedLegacy = true; memoryKey = key; verifiedEncryptedKey = null;
     return { ok: true, migrated: true };
   }
   recoverJournalSync();
   migrateLegacySync();
-  migrateSessionToPersistentSync();
+  migratePersistentPlaintextSync();
 
   /* ---- 加密 ---- */
   function b64(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return global.btoa(s); }
@@ -461,14 +478,6 @@
         }, function (e) { failWithRollback('保存失败：密文解密验证失败（' + e.message + '）'); });
       });
     }
-    if (mode === 'persistent' && key) {
-      var wp = writeVerified('local', LS_PERSIST, key);
-      if (!wp.ok) failWithRollback('保存失败：' + wp.detail);
-      return Promise.resolve(commitAndCleanup(
-        [function () { return removeVerified('session', SS_KEY); },
-         function () { return removeVerified('local', LS_ENC); }],
-        function () { memoryKey = key; verifiedEncryptedKey = null; }));
-    }
     if (mode === 'session' && key) {
       var ws = writeVerified('session', SS_KEY, key);
       if (!ws.ok) failWithRollback('保存失败：' + ws.detail);
@@ -522,7 +531,7 @@
       var st = deriveState();
       if (st.parsed.status === 'corrupt') fails.push('设置数据损坏，无法确认其中无明文 Key；请使用清除全部设置');
       else {
-        var w = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'persistent' }));
+        var w = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
         if (!w.ok) fails.push(w.detail);
       }
     }
@@ -537,7 +546,7 @@
   }
   function clearKey() { return enqueue(function () { return clearInner(false); }); }
   function clearAll() { return enqueue(function () { return clearInner(true); }); }
-  function retryMigration() { return enqueue(function () { assertNoPendingJournal(); var r = migrateLegacySync(); if (!r.ok) throw new Error(r.detail); return true; }); }
+  function retryMigration() { return enqueue(function () { assertNoPendingJournal(); var r = migrateLegacySync(); if (!r.ok) throw new Error(r.detail); var r2 = migratePersistentPlaintextSync(); if (!r2.ok) throw new Error(r2.detail); return true; }); }
   function recoverImport() { return enqueue(function () { var r = recoverJournalSync(); if (!r.ok) throw new Error(r.detail); migrateLegacySync(); return true; }); }
 
   /* ---- 导入专用接口（D2/D4） ---- */

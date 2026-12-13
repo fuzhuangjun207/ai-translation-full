@@ -23,6 +23,6 @@ index 全部资源 ?v=77、内联 V="77"、sw-refresh-77、sw.js CACHE=ai-transl
 
 ## 五、已知问题
 1. OVH 匿名免费额度每 IP 每模型每年 1 次（与官方文档 2 次/分钟不一致），移动共享出口已耗尽，免费识图不可用，需自带 Key。
-2. Key 默认长期明文保存为用户明确要求，与 S01 默认会话设计相反，待 GPT 审查确认；公用设备风险已文案提示。
+2. ~~Key 默认长期明文保存~~ 已按 GPT 阻塞审查恢复 S01：默认 session、localStorage 禁明文、旧 persistent 明文迁移删除，见 S01_STORAGE_SECURITY_FIX.md；待 GPT 复审。
 3. 3 张新图真实 Gemini 完整率/耗时待真机逐图记录；自动化为 mock 解析测试。
 4. 正式线上仍 v76 未部署，gh-pages 853ef749 未改。
