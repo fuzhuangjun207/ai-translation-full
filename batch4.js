@@ -5,7 +5,7 @@ function gtx(t,to){return fetch('https://translate.googleapis.com/translate_a/si
 function compress(file,max,enhance){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,(max||1280)/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);var x=c.getContext('2d');if(enhance)x.filter='contrast(1.4) grayscale(1) brightness(1.1)';x.drawImage(bmp,0,0,c.width,c.height);return c})}
 function loadTess(){return window.__ocrCdn.load()}
 var workerP=null;
-function worker(){if(!workerP)workerP=loadTess().then(function(){return window.__ocrCdn.createWorker('eng+chi_sim')});return workerP}
+function worker(){if(!workerP)workerP=loadTess().then(function(){return window.__ocrCdn.createWorker('chi_sim+eng')});return workerP}
 function ocr(canvas,onp){return worker().then(function(w){return w.recognize(canvas)}).then(function(r){return r.data})}
 window.__batch4={compress:compress,gtx:gtx};
 var btn=document.createElement('button');btn.textContent='📷 快速拍照翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';

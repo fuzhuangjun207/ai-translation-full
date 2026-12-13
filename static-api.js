@@ -881,6 +881,9 @@
       await window.__ocrCdn.load(); // v65 多源备用,国内镜像优先
       var dataUrl = "data:" + (a.mimeType || "image/jpeg") + ";base64," + a.dataBase64;
       var out = await window.__ocrCdn.recognize(dataUrl, "chi_sim+eng");
+      // v72:乱码主导不显示,segments为空时界面提示靠近文字重新拍
+      if (out && out.data && out.data.__lowQuality)
+        return { detectedLang: "zh", segments: [], fullSource: "", fullTranslation: "" };
       var text = ((out && out.data && out.data.text) || "").trim();
       if (!text) return { detectedLang: "en", segments: [], fullSource: "", fullTranslation: "" };
       // v64 整段翻译:先过滤乱码行,再把碎行合并成段落整段翻译,不再逐碎行翻
@@ -920,7 +923,8 @@
             (ln.match(/[\u3400-\u9fff]/g) || []).length < 2) return false;
         return true;
       }).map(cleanLine);
-      if (!lines.length) lines = rawLines.map(cleanLine);
+      // v72:过滤后无有效行=识别不清,不再把乱码原文兜底显示
+      if (!lines.length) return { detectedLang: "zh", segments: [], fullSource: "", fullTranslation: "" };
       // 碎行合并成段:没句末标点就接续,段长够了或遇句号才断段
       var paras = [], cur = "";
       lines.forEach(function (ln) {

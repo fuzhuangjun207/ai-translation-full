@@ -13,6 +13,12 @@
     var meaningful = cjk + letters + digits;
     if (!meaningful) return true;                       // 纯符号: . | ( =
     if (meaningful / compact.length < 0.5) return true; // 符号占一半以上
+    // v72:整段乱码词过半,即使夹几个中文也算乱码(朋友截图那种)
+    var toks = s.split(/\s+/).filter(Boolean);
+    if (toks.length >= 6 && window.__ocrCdn && window.__ocrCdn.tokenGarbage) {
+      var g = toks.filter(window.__ocrCdn.tokenGarbage).length;
+      if (g / toks.length >= 0.5) return true;
+    }
     if (cjk >= 2) return false;                         // 有中文实词就保留
     if (compact.length <= 2) return true;               // L / ET / 单字碎片
     if (!cjk && !digits) {
@@ -69,7 +75,25 @@
         var selSrc = ps[1] ? ps[1].textContent : "";
         sel.style.display = isGarbage(selSrc) ? "none" : "";
       }
-      if (!keptTrans.length) continue;
+      if (!keptTrans.length) {
+        // v72:全部乱码被过滤,不显示乱码,提示重拍
+        var rc = box.querySelector("#b15-full");
+        var rsig = "retake>>" + dropped;
+        if (!rc) {
+          rc = document.createElement("section"); rc.id = "b15-full";
+          rc.className = "card-accent bubble-in mt-3 p-5";
+          var hd = box.firstElementChild;
+          if (hd && hd.nextSibling) box.insertBefore(rc, hd.nextSibling); else box.appendChild(rc);
+        }
+        if (rc.getAttribute("data-sig") !== rsig) {
+          rc.setAttribute("data-sig", rsig); rc.textContent = "";
+          var rp = document.createElement("p");
+          rp.className = "text-[17px] font-medium leading-relaxed";
+          rp.textContent = "这张没识别清楚（已隐藏乱码）。请靠近文字、光线充足、别反光倾斜，再拍一次。";
+          rc.appendChild(rp);
+        }
+        continue;
+      }
       var full = joinParts(keptTrans);
       var sig = keptSrc.join("|") + ">>" + full + ">>" + dropped;
       var card = box.querySelector("#b15-full");
