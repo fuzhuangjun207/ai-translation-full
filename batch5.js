@@ -6,6 +6,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+to+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
 function compress(file,max,q){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,max/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)})}
 function settings(){try{return JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){return{}}}
+
+function cleanName(v){v=String(v==null?'':v).replace(/```[a-z]*/gi,'').replace(/[*#>`]/g,'').trim();return v}
+function isGibberish(v){if(!v||v.length>24)return true;if(/[\uFFFD\u0000-\u001f]/.test(v))return true;var cjk=(v.match(/[\u3400-\u9fff]/g)||[]).length;if(!cjk)return true;var bad=(v.match(/[^\u3400-\u9fffA-Za-z0-9 \-·]/g)||[]).length;return bad>Math.max(1,v.length*0.25)}
+function parseVision(txt,src){txt=String(txt||'').replace(/```(?:json)?/gi,'').trim();var start=txt.indexOf('{'),end=txt.lastIndexOf('}');if(start<0||end<=start)throw new Error('识别结果格式异常');var j;try{j=JSON.parse(txt.slice(start,end+1))}catch(e){throw new Error('识别结果格式异常')}
+ var zh=cleanName(j.zh);if(zh==='无法确定'||isGibberish(zh))throw new Error('无法确定物体');
+ var en=cleanName(j.en);if(!/^[A-Za-z][A-Za-z \-']*$/.test(en))en='';
+ var alt=(Array.isArray(j.alt)?j.alt:[]).map(cleanName).filter(function(a){return a&&a!==zh&&!isGibberish(a)}).slice(0,3);
+ return{zh:zh,en:en,alt:alt,desc:cleanName(j.desc).slice(0,80),src:src}}
 function visionOnce(url,model,key,dataUrl,timeout,src){
  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
  var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
@@ -14,9 +22,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
   .then(function(d){var txt=((d.choices||[])[0]||{}).message&&d.choices[0].message.content||'';
-   var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('未返回结果');
-   var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
-   return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:src}});
+   return parseVision(txt,src)});
 }
 function visionLLMRaw(dataUrl,limit){
  var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
@@ -26,17 +32,20 @@ var OVH='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
 function freeChain(dataUrl,limit){
  // 免费多通道(免Key,OVH匿名每模型独立限流):强模型优先,依次降级
  var chain=[
-  [OVH,'Qwen3.5-397B-A17B',25000,'视觉AI·Qwen3.5-397B'],
-  [OVH,'Qwen3.8-27B',20000,'视觉AI·Qwen3.8'],
-  [OVH,'qwen3-vl-30b-a3b',20000,'视觉AI·Qwen3-VL'],
-  [OVH,'Qwen2.5-VL-72B-Instruct',18000,'视觉AI·Qwen2.5-VL-72B'],
-  [OVH,'Qwen3.6-27B',18000,'视觉AI·Qwen3.6'],
-  ['https://text.pollinations.ai/openai','openai-large',18000,'视觉AI·Pollinations大模型'],
-  ['https://text.pollinations.ai/openai','openai',15000,'视觉AI·Pollinations']];
+  [OVH,'Qwen3.5-397B-A17B',14000,'视觉AI·Qwen3.5-397B'],
+  [OVH,'Qwen3.8-27B',14000,'视觉AI·Qwen3.8'],
+  [OVH,'qwen3-vl-30b-a3b',12000,'视觉AI·Qwen3-VL'],
+  [OVH,'Qwen2.5-VL-72B-Instruct',12000,'视觉AI·Qwen2.5-VL-72B'],
+  [OVH,'Qwen3.6-27B',12000,'视觉AI·Qwen3.6'],
+  ['https://text.pollinations.ai/openai','openai-large',12000,'视觉AI·Pollinations大模型'],
+  ['https://text.pollinations.ai/openai','openai',10000,'视觉AI·Pollinations']];
  if(limit)chain=chain.slice(0,limit);
  var i=0;
  function next(){if(i>=chain.length)return Promise.reject(new Error('视觉通道忙'));
   var c=chain[i++];return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(next)}
+ if(chain.length>=2){var a=chain[0],b=chain[1];i=2;
+  return new Promise(function(resolve,reject){var failed=0,done=false;
+   [a,b].forEach(function(c){visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).then(function(r){if(!done){done=true;resolve(r)}},function(){if(++failed===2&&!done)next().then(resolve,reject)})})})}
  return next();
 }
 var BG_RE=/地板|地面|墙面|墙壁|天花板|桌面|背景|木纹|瓷砖|地毯|窗帘|窗户|房顶|路面|草地/;
@@ -61,7 +70,7 @@ function visionRetry(dataUrl){
  .catch(function(){throw new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试')});
 }
 function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionRetry(small)})}
-window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl};
+window.__batch5={visionLLM:visionRetry,compress:compress,visionFromDataUrl:visionFromDataUrl,parseVision:parseVision,isGibberish:isGibberish};
 var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
 var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null,lastResult=null;

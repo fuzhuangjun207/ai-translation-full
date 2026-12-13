@@ -61,7 +61,7 @@
       var p=(to==='zh-CN')?Promise.resolve(r.zh):(to==='en'&&r.en)?Promise.resolve(r.en):gtx(r.zh,to).catch(function(){return r.en||r.zh});
       return p.then(function(target){
         $('b16out').innerHTML='<div style="text-align:center;padding:14px 0">'
-          +'<div style="font-size:42px;font-weight:800;line-height:1.2">'+esc(target)+'</div>'
+          +'<div style="color:var(--dim,#64748b);font-size:13px">物体识别结果（非OCR文字）</div><div style="font-size:42px;font-weight:800;line-height:1.2">'+esc(target)+'</div>'
           +'<div style="font-size:20px;margin-top:8px">中文：'+esc(r.zh)+(r.en?'　·　English: '+esc(r.en):'')+'</div>'
           +(r.alt&&r.alt.length?'<div style="color:var(--dim,#64748b);margin-top:6px">也可能是：'+esc(r.alt.join('、'))+'</div>':'')
           +'<div style="color:var(--dim,#64748b);font-size:12px;margin-top:6px">来源：'+esc(r.src)+(r.prob?' · 置信度 '+Math.round(r.prob*100)+'%':'')+'</div>'
@@ -73,11 +73,11 @@
     $('b16file').onchange=function(){
       var f=this.files[0]; if(!f)return;
       if(!window.__batch5){$('b16status').textContent='识物组件加载中，请稍后再试。';return}
-      last=null; $('b16out').innerHTML=''; $('b16status').textContent='识别物体中…';
+      last=null; $('b16out').innerHTML=''; $('b16status').textContent='步骤1/3 压缩图片中…';
       var t0=Date.now();
       window.__batch5.compress(f,1024,0.82).then(function(dataUrl){
         $('b16img').src=dataUrl; $('b16img').style.display='block';
-        $('b16status').textContent='视觉AI识别中…（多通道重试，可能稍慢）';
+        $('b16status').textContent='步骤2/3 视觉AI识别物体中…';
         return window.__batch5.visionLLM(dataUrl);
       }).then(function(r){last=r;return render(r).then(function(){$('b16status').textContent='完成，用时 '+((Date.now()-t0)/1000).toFixed(1)+' 秒'})})
       .catch(function(e){$('b16status').textContent='';$('b16out').innerHTML='<p>没识别出来：'+esc(e.message)+'。请让物体占满画面、光线充足再拍。</p>'});

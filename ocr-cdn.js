@@ -114,7 +114,7 @@
         img.onload = function () {
           try {
             var longSide = Math.max(img.width, img.height) || 1;
-            var scale = longSide < 1800 ? Math.min(2.2, 1800 / longSide) : Math.min(1, 2400 / longSide);
+            var scale = longSide < 1400 ? Math.min(1.8, 1400 / longSide) : Math.min(1, 1800 / longSide); // 速度:预处理上限1800,避免2400大图拖慢
             var c = document.createElement("canvas");
             c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
             var x = c.getContext("2d", { willReadFrequently: true });
