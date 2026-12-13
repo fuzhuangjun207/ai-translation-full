@@ -17,7 +17,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
  var ctl=('AbortController' in window)?new AbortController():null;
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
-  .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var he=new Error('HTTP '+r.status);he.status=r.status;he.retryAfter=(r.headers&&r.headers.get)?r.headers.get('retry-after'):null;var bt=(r.text?r.text():Promise.resolve('')).catch(function(){return ''});return bt.then(function(t){he.body=String(t||'').slice(0,160);throw he})}return r.json()})
+  .then(function(r){if(timer)clearTimeout(timer);if(!r.ok){var he=new Error('HTTP '+r.status);he.status=r.status;he.retryAfter=(r.headers&&r.headers.get)?r.headers.get('retry-after'):null;he.rlLimit=(r.headers&&r.headers.get)?(r.headers.get('x-ratelimit-limit-year')||r.headers.get('ratelimit-limit')):null;he.rlRemaining=(r.headers&&r.headers.get)?(r.headers.get('x-ratelimit-remaining-year')||r.headers.get('ratelimit-remaining')):null;var bt=(r.text?r.text():Promise.resolve('')).catch(function(){return ''});return bt.then(function(t){he.body=String(t||'').slice(0,160);throw he})}return r.json()})
   .then(function(d){var mc=((d.choices||[])[0]||{}).message&&d.choices[0].message.content;var txt=Array.isArray(mc)?mc.map(function(x){return x&&x.text||''}).join(''):(mc||'');
    var m=txt.match(/\{[\s\S]*\}/);if(!m)throw new Error('未返回结果');
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
@@ -97,17 +97,17 @@ function freeChain(dataUrl,limit,ctx){
  // 免费通道(OVH匿名免Key):匿名额度按IP限流且很紧,每张照片最多试4个模型,绝不三轮重复轰炸烧额度。
  // Pollinations文本模型已标注vision:false(2026-12-13实测),不再用作识物通道。
  // 2026-12-13真机+沙箱实测:gemma-4/nemotron匿名档429或返回非JSON,已移除。
- // 四模型同属OVH一家,匿名额度按IP+模型分别限流(移动网络共享IP易耗尽);
+ // 2026-12-13原始响应头实测:ratelimit-limit=1,x-ratelimit-limit-year=1,remaining=0,retry-after约159万秒(至次年1月1日UTC);即网关实际按出口IP+模型每年1次(与文档2次/分钟不符)。运营商移动数据经CGNAT共享公网出口,同出口其他用户与本人此前请求共用这1次,无法区分是谁用掉;非手机热点。
  // 只留两个真VL模型:首个429只再试第二个模型一次就停,绝不轮询烧额度。
  var chain=[
   [OVH,'qwen3-vl-30b-a3b',20000,'视觉AI·Qwen3-VL'],
   [OVH,'Qwen2.5-VL-72B-Instruct',20000,'视觉AI·Qwen2.5-VL-72B']];
  if(limit)chain=chain.slice(0,limit);
  var i=0;
- function next(lastErr){if(i>=chain.length){var e=lastErr||new Error('视觉通道忙');e.freeErrors=ctx?ctx.freeErrors:[];return Promise.reject(e)}
-  var c=chain[i++];
+ function next(lastErr){if(ctx&&(ctx.freeCount||0)>=2){var e0=lastErr||new Error('免费请求已达每张2次上限');e0.freeErrors=ctx.freeErrors||[];return Promise.reject(e0)}if(i>=chain.length){var e=lastErr||new Error('视觉通道忙');e.freeErrors=ctx?ctx.freeErrors:[];return Promise.reject(e)}
+  var c=chain[i++];if(ctx)ctx.freeCount=(ctx.freeCount||0)+1;
   return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(function(err){
-   if(ctx){ctx.freeErrors=ctx.freeErrors||[];ctx.freeErrors.push(c[1]+':'+(err.status?'HTTP '+err.status+(err.retryAfter?'(Retry-After '+err.retryAfter+')':'')+(err.body&&/rate limit/i.test(err.body)?' API rate limit exceeded':''):String(err&&err.message||err)))}
+   if(ctx){ctx.freeErrors=ctx.freeErrors||[];ctx.freeErrors.push(c[1]+':'+(err.status?'HTTP '+err.status+(err.retryAfter?'(Retry-After '+err.retryAfter+'秒)':'')+(err.rlLimit?'(限额'+err.rlLimit+'/年,剩余'+err.rlRemaining+')':'')+(err.body&&/rate limit/i.test(err.body)?' API rate limit exceeded':''):String(err&&err.message||err)))}
    return next(err)});
  }
  return next();
@@ -133,7 +133,7 @@ function visionRetryInner(dataUrl,ctx){
  function diag(e){
   var errs=(ctx&&ctx.freeErrors)||[];
   var rl=errs.filter(function(x){return x.indexOf('HTTP 429')>=0}).length;
-  if(rl)return new Error('免费视觉通道限流(HTTP 429,OVH匿名额度按IP限流,移动网络共享IP容易用完)。已停止继续请求以免烧额度。请过几分钟再拍、换Wi-Fi网络,或在AI助手设置里填自己的免费Gemini Key(长期稳定)。通道记录:'+errs.join('; '));
+  if(rl)return new Error('免费视觉通道限流(HTTP 429)。OVH网关原始响应头显示匿名限额为每个出口IP每个模型每年1次、剩余0次,等几分钟不会恢复(运营商移动数据共享公网出口,同出口额度可能已被用掉)。已停止继续请求。长期稳定请在AI助手设置里填自己的免费Gemini Key;换一个网络出口IP可能有未用额度但不保证。通道记录:'+errs.join('; '));
   return new Error('视觉AI没认出来,请让物体占满画面中央、光线充足再拍,或稍后再试。通道记录:'+(errs.join('; ')||String(e&&e.message||e)));
  }
  return attempt(dataUrl).catch(function(e){
