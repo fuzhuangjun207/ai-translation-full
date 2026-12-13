@@ -19,3 +19,13 @@
 ## 备份
 - 数据库与对象存储分别备份、加密、异地副本；备份访问需双人审批并审计。
 - 定期恢复演练校验 SHA256 清单与墓碑重放；演练结果记录日期、负责人、抽查对象数。
+
+## 数据库层强制（schema v2 整改）
+
+`usable_audio` 继承录音同意（`scope_audio=1`、未撤回/未到期）、来源录音
+授权（`scope_audio=allowed` 且复审通过、在有效期）、质量 pass 与撤回/
+删除状态；无录音同意的音频登记即被触发器拒绝。墓碑状态机
+pending -> primary_deleted -> backup_purged -> verified 由触发器校验，
+跳级/回退/删除被拒。恢复备份必须先运行
+`tools/replay_tombstones.py` 重放墓碑并确认 `tombstone_violations`
+为空、写入 `backup_restore_log` 后才可开放读取。

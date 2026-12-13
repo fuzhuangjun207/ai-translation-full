@@ -45,3 +45,12 @@
 - 文字：普通话、方言、释义、语境四者对应；同形词、多义词显式标记。
 - 重复：同点同词同表达去重；不同发音人同表达保留为多条证据并关联，不合并抹除。
 - 入库前跑 `tools/dialect_quality_check.py`，问题清零或逐条说明后才可入库。
+
+## 7. 数据库层强制（schema v2 整改）
+
+上述分项授权已由数据库触发器/视图强制，不再只是规范约定：五范围独立
+（含再分发 `scope_redistribution`），无对应范围不进相应用途可用集、
+入用途集被拒；同意不存在/范围全空/撤回/到期一律排除；来源授权须有
+`source_authorization` 记录（许可+证明+范围+有效期+复审），仅证明非空
+不够；手动改 `authorization_status='granted'` 被拒。详见
+`AUTHORIZATION_AND_CONSENT.md` 与 `MIGRATION.md`。

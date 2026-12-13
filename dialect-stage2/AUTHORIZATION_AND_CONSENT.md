@@ -1,0 +1,73 @@
+# 来源授权与发音人同意说明（S04 第二阶段整改，schema v2）
+
+状态：数据库层强制已落地并有合成数据反向测试；**尚未采集真实语料、未有真实
+发音人签署、未训练**。本文件不构成法律意见，正式采集/商业/训练前须法律与
+伦理审查。数据库只能校验授权记录的范围/期限/复审状态齐全，不能核验外部
+证明文件真伪或签署人权限——那是登记与复审流程的责任。
+
+## 1. 来源授权：已知 ≠ 权利确认
+
+- `data_source` 只登记来源已知信息。`authorization_proof` 非空**不构成授权**。
+- 权利确认以 `source_authorization` 记录为准：许可名、证明引用、五范围
+  （文字/录音/商业/AI训练/再分发，每范围 `allowed/forbidden/unknown/
+  needs_application`）、状态、复审状态、有效期、授权人、依据，缺一不可。
+- 只有 `status=granted + review_status=approved + 未撤销 + 在有效期内 +
+  对应范围=allowed`，且来源层 `license` 非空、`rights_status=confirmed`、
+  未撤销/未到期，语料才进相应用途可用集。商业与再分发另查来源层
+  `commercial_use/redistribution=allowed`（双层，任一层 unknown/forbidden/
+  needs_application 即不进相应用途集）。
+- B 级入库即要求有效文字授权；C 级只要求来源已知（`source_id+point_id`），
+  权利未确认时只进 `candidate_corpus`，`corpus_rights_state` 明确区分
+  `source_known` 与 `rights_confirmed_text`。
+- `authorization_status='granted'` 不能手动改出：插入或更新置 granted 时
+  触发器核查真实授权记录范围 + 发音人文字同意，无则拒绝。A 级升级同理，
+  另须当地核验 `correct`。
+- 来源/授权撤销或到期、同意撤回或到期：可用视图联查即时自动退出，
+  不依赖同步语料行。撤销不可逆。
+- 授权或来源权利字段任何变更：必须先设 `session_context.actor/basis`，
+  触发器记录前后值/操作者/时间/依据入 `audit_log`，入
+  `authorization_review_queue`，且授权置 `pending_review`——复审通过前
+  不生效（fail-closed）。复审结论同样审计并结案队列。
+
+## 2. 发音人同意五范围独立
+
+| 范围 | 字段 | 无此范围的后果（数据库层） |
+|---|---|---|
+| 文字 | `scope_text` | 不进 `usable_text_corpus`；以 granted 入库被拒；入文字用途集被拒 |
+| 录音 | `scope_audio` | 音频登记被拒；不进 `usable_audio` |
+| 商业 | `scope_commercial` | 不进 `usable_commercial_corpus`；入商业用途集被拒 |
+| AI训练 | `scope_ai_training` | 不进 `usable_training_corpus`；入训练用途集被拒 |
+| 再分发 | `scope_redistribution` | 不进 `usable_export_corpus`；入导出用途集被拒 |
+
+- 默认全否、逐项勾选；五范围全空的同意记录禁止登记；同意不存在、已撤回
+  或已到期，一律不进任何可用集。
+- 范围互不推导：`scope_audio=1, scope_text=0` 只进音频集，不进文字集
+  （音频可用不要求文字范围，但要求录音同意 + 来源录音授权 + 质量 pass）。
+- 公开数据集语料无发音人时不查同意，但仍须来源授权对应范围。
+- 撤回：置 `withdrawn_at`（须操作者+依据）后文字/音频/商业/训练/导出
+  全退出，自动建墓碑，撤回不可逆、撤回后范围不可再改。
+
+## 3. 用途集与覆盖口径
+
+- 用途集成员表 `dataset_membership` 入集触发器逐项查对应可用视图，
+  无范围授权在数据库层被拒绝入集，不是仅靠视图看不见。成员在撤回/撤销
+  后可能变 stale，质量检查器 DB 模式会列出待清理成员。
+- 覆盖统一从可用视图取：`point_coverage` 条数口径区分候选/建档/真实
+  （可用 A/B）/核验（可用 A）/录音/商业/训练/导出；`coverage_summary`
+  点数口径一律 `COUNT(DISTINCT point_id)`，区分候选点/建档点/真实点/
+  核验点/录音点。质量检查器条数与点数分开报告。
+
+## 4. 审计、墓碑与恢复
+
+- `audit_log`/`record_version_log` append-only：普通 UPDATE/DELETE/直写
+  插入被触发器拒绝；语料增/改/升级/撤回、授权/同意/音频/墓碑/用途集
+  变更自动留痕（前后值、操作者、UTC 时间、依据）。语料每次更新必须
+  `version=version+1`。
+- 墓碑 `data_deletion_log` 状态只能
+  `pending -> primary_deleted -> backup_purged -> verified` 单向推进，
+  跳级/回退/改实体/删除被拒；各阶段时间戳与复核人必填。
+- 恢复备份：开放读取前必须先用 `tools/replay_tombstones.py` 导出主库
+  墓碑并重放到恢复库，`tombstone_violations` 为空、写
+  `backup_restore_log` 后才可开放。已墓碑 ID 重新插入被拒，防复活。
+- 局限：拥有数据库文件写权限者可绕过触发器。生产须最小权限、审计
+  外送/WORM、备份加密与双人审批，本 schema 不宣称防特权篡改。

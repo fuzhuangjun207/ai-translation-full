@@ -23,19 +23,21 @@ db.executemany("INSERT INTO dialect_point(point_id,admin_code,point_name,granula
 expect("同县多方言点并存", db.execute(
     "SELECT COUNT(*) FROM dialect_point WHERE admin_code='361123'").fetchone()[0] == 2)
 
-db.execute("INSERT INTO data_source(source_id,name,source_type,commercial_use,redistribution,authorization_proof) VALUES('S-TEST','合成测试来源','field_collection','unknown','unknown','synthetic-proof-ref')")
+db.execute("UPDATE session_context SET actor='tester',basis='synthetic test' WHERE id=1")
+db.execute("INSERT INTO data_source(source_id,name,source_type,license,commercial_use,redistribution,authorization_proof,rights_status) VALUES('S-TEST','合成测试来源','field_collection','Synthetic-License','allowed','allowed','synthetic-proof-ref','confirmed')")
+db.execute("INSERT INTO source_authorization(auth_id,source_id,license_name,proof_ref,scope_text,scope_audio,scope_commercial,scope_ai_training,scope_redistribution,review_status) VALUES('AUTH-TEST','S-TEST','Synthetic-License','synthetic-proof','allowed','allowed','allowed','allowed','allowed','approved')")
 db.execute("INSERT INTO speaker(speaker_id,point_id,age_band) VALUES('SP-TEST','P-TEST-1','45-59')")
-db.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_text,scope_audio,document_ref) VALUES('C-TEST','SP-TEST','2026-12-14',1,1,'test-only')")
+db.execute("INSERT INTO consent_record(consent_id,speaker_id,signed_at,scope_text,scope_audio,scope_commercial,scope_ai_training,scope_redistribution,document_ref) VALUES('C-TEST','SP-TEST','2026-12-14',1,1,1,1,1,'test-only')")
 
 def rec(rid, grade, verif, auth, m="测试词", d="合成表达", point="P-TEST-1"):
     db.execute("""INSERT INTO corpus_record(record_id,record_type,point_id,mandarin_text,dialect_text,
-      speaker_id,source_id,authenticity_grade,authorization_status,verification_status,
-      created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-      (rid,"word",point,m,d,"SP-TEST","S-TEST",grade,auth,verif,"2026-12-14","2026-12-14"))
+      speaker_id,consent_id,source_id,authenticity_grade,authorization_status,verification_status,
+      created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+      (rid,"word",point,m,d,"SP-TEST","C-TEST","S-TEST",grade,auth,verif,"2026-12-14","2026-12-14"))
 
 rec("R-A","C","unverified","granted")
 db.execute("INSERT INTO verification_record VALUES('V-A','R-A','local_user','VERIFIER-TEST','correct','synthetic','2026-12-14')")
-db.execute("UPDATE corpus_record SET authenticity_grade='A',verification_status='locally_verified' WHERE record_id='R-A'")
+db.execute("UPDATE corpus_record SET authenticity_grade='A',verification_status='locally_verified',version=version+1 WHERE record_id='R-A'")
 rec("R-B","B","unverified","granted", m="测试词二", d="合成表达二")
 rec("R-D","D","unverified","pending", m="测试词三", d="AI草稿表达")
 rec("R-E","E","unverified","not_applicable_legacy", m="旧词", d="旧表达")
@@ -51,7 +53,7 @@ try:
     expect("D级标已核验被约束拒绝", False)
 except sqlite3.IntegrityError:
     expect("D级标已核验被约束拒绝", True)
-db.execute("UPDATE corpus_record SET withdrawn=1 WHERE record_id='R-B'")
+db.execute("UPDATE corpus_record SET withdrawn=1,authorization_status='withdrawn',version=version+1 WHERE record_id='R-B'")
 expect("撤回后退出可用集", "R-B" not in {r[0] for r in db.execute("SELECT record_id FROM usable_corpus")})
 cov = db.execute("SELECT real_records,verified_records FROM point_coverage WHERE point_id='P-TEST-1'").fetchone()
 expect("覆盖分子只认A/B授权且撤回不计", cov == (1, 1))
@@ -79,6 +81,7 @@ expect("检出A级无核验/授权缺失/音频缺失",
 expect("检出D级误标核验", "5" in rep["issues"]["grade_D_marked_verified"])
 expect("检出撤回仍可用", "6" in rep["issues"]["withdrawn_still_usable"])
 expect("真实覆盖只计A/B", rep["real_coverage_records_AB_only"] == 1 and rep["draft_or_legacy_DE_excluded"] == 4)
+expect("质量检查器条数与点数分开", rep["grade_counts"].get("E") == 3 and rep["grade_points"].get("E") == 2)
 
 failed = [n for n, v in ok if not v]
 print(f"\n{len(ok)-len(failed)}/{len(ok)} PASS")
