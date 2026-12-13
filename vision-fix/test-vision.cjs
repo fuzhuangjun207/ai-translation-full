@@ -10,4 +10,5 @@ t('alt filtered',()=>{const r=P('{"zh":"柜子","alt":["�#@","储物柜"]}','x
 t('蚊帐语义冲突拒识',()=>{try{P('{"desc":"木质柜门带抽屉和金属把手","zh":"蚊帐","en":"mosquito net"}','x');throw 0}catch(e){if(!/不可信/.test(e.message))throw e}});
 t('蚊帐无特征拒识',()=>{try{P('{"desc":"画面中央主体","zh":"蚊帐","en":"mosquito net"}','x');throw 0}catch(e){if(!/不可信/.test(e.message))throw e}});
 t('柜子一致通过',()=>{const r=P('{"desc":"木质柜门带抽屉把手","zh":"柜子","en":"cabinet"}','x');if(r.zh!=='柜子')throw 0});
+t('抽屉局部不冒充柜子整体',()=>{const r=P('{\"desc\":\"木质柜体带抽屉和金属把手\",\"zh\":\"抽屉\",\"en\":\"drawer\"}','x');if(r.zh!=='柜子'||!/局部/.test(r.part))throw new Error(JSON.stringify(r))});
 console.log(pass+'/'+(pass+fail));process.exit(fail?1:0)

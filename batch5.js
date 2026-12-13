@@ -18,7 +18,7 @@ function parseVision(txt,src){txt=String(txt||'').replace(/```(?:json)?/gi,'').t
  if(/蚊帐|纱帐|床幔/.test(zh)&&!/蚊|纱|帐|幔/.test(desc))throw new Error('识别结果不可信(语义冲突),请重拍');
  if(/柜|抽屉|把手|柜门/.test(desc)&&!/柜|橱|抽屉/.test(zh))throw new Error('识别结果不可信(语义冲突),请重拍');
  if(/蚊帐|纱帐/.test(desc)&&!/蚊帐|纱帐|床/.test(zh))throw new Error('识别结果不可信(语义冲突),请重拍');
- return{zh:zh,en:en,alt:alt,desc:desc,src:src}}
+ var part='';if(zh==='抽屉'&&/柜|把手|柜门/.test(desc)){part='抽屉（局部部件）';zh='柜子';en='cabinet'}return{zh:zh,en:en,alt:alt,desc:desc,part:part,src:src}}
 function visionOnce(url,model,key,dataUrl,timeout,src,ctlOut){
  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
  var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
