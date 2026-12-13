@@ -1,4 +1,12 @@
-# iPhone Safari真机测试入口与步骤(未执行,不得冒充)
-入口: 独立测试环境需将本分支dialect-stage1-v2/selector.html及data/静态托管后用iPhone Safari打开(当前未部署,无公开真机URL;Chromium 390x844模拟视口不是iPhone真机)
-步骤: 1打开selector.html等乡镇加载;2选河北省确认石家庄/长安区乡镇16;3切桥西区乡镇17;4切北京市东城区17;5切浙江省/温州市/龙港市确认乡镇missing;6确认行政村missing;7截图记录机型/iOS/Safari版本
-状态: 待真机执行,未标记通过
+# iPhone Safari真机测试(待用户执行,未标记通过)
+入口: https://fuzhuangjun207.github.io/dialect-selector-test/
+对应: ai-translation-full dialect-stage1 基线 ad92265126a1b8def2e0c65f3f1d2380c55b9b60 选择器与数据;非正式线上
+步骤:
+1 iPhone Safari打开入口,等乡镇加载完成(不再显示加载中)
+2 选河北省→石家庄市→长安区,核对乡镇16个
+3 切桥西区,核对乡镇17个(下级刷新)
+4 切北京市→东城区,核对乡镇17个
+5 切浙江省→温州市→龙港市,确认乡镇显示missing
+6 确认行政村显示missing
+7 记录机型/iOS版本/截图,反馈加载错误或页面异常
+状态: 待真机执行
