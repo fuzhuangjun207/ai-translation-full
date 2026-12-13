@@ -1,0 +1,36 @@
+run_id=run-a39bd1c812f74424817a7907b3f8596e
+commit_sha=ba81046a02468ccc18a79e1baa586f7f2a8c58f8
+head_before=ba81046a02468ccc18a79e1baa586f7f2a8c58f8
+head_after=ba81046a02468ccc18a79e1baa586f7f2a8c58f8
+===== s05b_search exit=0 =====
+PASS 01_channel_access_assessment 19 channels assessed
+PASS 02_github_official_api_connector_mock https://github.com/example/gan-fixture
+PASS 03_hf_zenodo_official_api_connectors_mock hf+zenodo parsed
+PASS 04_no_lawful_api_channels_refuse_automation manual-only channels refuse automation
+PASS 05_rate_limit_recorded_as_failure github:rate_limited_http_429
+PASS 06_real_batch_import_gate_a_only runs=15 candidates=20 gateA only
+PASS 07_repeat_search_no_pollution re-import creates no duplicates
+PASS 08_unknown_region_preserved unknown stays unknown
+PASS 09_unauthorized_cannot_enter_download_or_training no B/training without authorization
+PASS 10_search_records_traceable_and_separate runs traceable, failures recorded, counts separate
+PASS 11_same_creator_not_independent_source claimed same creator never confirmed independent
+PASS 12_production_candidate_stats {"search_runs_executed": 15, "candidate_resource_links": 20, "authorized_resources": 0, "trainable_data": 0}
+{"suite": "s05b_search", "total": 12, "passed": 12, "failed": 0}
+
+===== s05b2_dual_mode exit=0 =====
+PASS 01_dual_mode_routing douyin/kuaishou/bilibili dual-mode
+PASS 02_login_takeover_handoff_flow takeover-ee3c91d668ba486e
+PASS 03_takeover_never_collects_credentials credentials rejected everywhere
+PASS 04_captcha_rate_limit_pause captcha/rate-limit pause, no bypass
+PASS 05_takeover_expiry expired ticket needs re-login
+PASS 06_task_enqueue_idempotent deterministic task_key dedup
+PASS 07_takeover_task_park_and_resume takeover task parks then resumes
+PASS 08_crash_recovery_persistent stale running recovered, completed untouched
+PASS 09_retry_backoff_and_exhaustion backoff + exhaustion
+PASS 10_platform_status_integrity 19 platforms, 3 verified, takeover awaiting user
+PASS 11_verification_batch_import 2 new gate-A candidates, kuaishou no-result recorded
+PASS 12_combined_candidate_stats 22 candidates total, all gate A
+{"suite": "s05b2_dual_mode", "total": 12, "passed": 12, "failed": 0}
+
+===== s05a_full_regression exit=0 =====
+{"run_id": "run-1389d7025da947398e8f4ae9b8201346", "commit_sha": "809a36cae03cc34a6ff8053d65bf4b06b030577e", "head_before": "809a36cae03cc34a6ff8053d65bf4b06b030577e", "head_after": "809a36cae03cc34a6ff8053d65bf4b06b030577e", "head_final": "809a36cae03cc34a6ff8053d65bf4b06b030577e", "run_validation_errors": [], "total": 100, "passed": 100, "failed": 0, "blocked": 0, "all_suites_accepted": true}
