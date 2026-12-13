@@ -1,0 +1,27 @@
+diff --git a/s01-v4/tests/s01-old41-gap.cjs b/s01-v4/tests/s01-old41-gap.cjs
+index 50e029a..ae543d1 100644
+--- a/s01-v4/tests/s01-old41-gap.cjs
++++ b/s01-v4/tests/s01-old41-gap.cjs
+@@ -21,6 +21,22 @@ await new Promise(r=>srv.listen(0,r));const url=`http://127.0.0.1:${srv.address(
+ const browser=await chromium.launch();
+ await t('2导出不含Key密码哈希盐',async()=>{const ctx=await browser.newContext();const pg=await ctx.newPage();pg.on('dialog',d=>d.accept());await pg.goto(url);await pg.waitForFunction(()=>window.__keyStore&&window.__batch1Panel,null,{timeout:15000});const out=await pg.evaluate(async()=>{await window.__keyStore.saveSettings({provider:'custom',baseURL:'https://x',model:'m',apiKey:'EXPORTSECRET',keyStorageMode:'session',freeEnabled:true});localStorage.setItem('acct_users_v1',JSON.stringify([{passwordHash:'HASHVAL',salt:'SALTVAL'}]));localStorage.setItem('batch1.test',JSON.stringify({apiKey:'NESTEDSECRET',password:'PWVAL',hash:'H2',salt:'S2',keep:'yes'}));window.__batch1Panel.open();return true;});const [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#b1exp')]);const p=await dl.path();const txt=fs.readFileSync(p,'utf8');for(const x of ['EXPORTSECRET','HASHVAL','SALTVAL','NESTEDSECRET','PWVAL','apiKey','passwordHash','salt'])assert(!txt.includes(x),x+' leaked: '+txt.slice(0,500));assert(txt.includes('yes'));await ctx.close();});
+ await t('7数据面板清除失败UI明确提示不误报',async()=>{const ctx=await browser.newContext();const pg=await ctx.newPage();pg.on('dialog',d=>d.accept());await pg.goto(url);await pg.waitForFunction(()=>window.__keyStore&&window.__batch1Panel,null,{timeout:15000});await pg.evaluate(async()=>{await window.__keyStore.saveSettings({provider:'custom',baseURL:'https://x',model:'m',apiKey:'CLEARKEY',keyStorageMode:'session',freeEnabled:true});const orig=Storage.prototype.removeItem;Storage.prototype.removeItem=function(k){throw new Error('remove blocked');};window.__batch1Panel.open();});await pg.click('#b1clearkey');await pg.waitForFunction(()=>document.querySelector('#b1msg').textContent.includes('清除失败'),null,{timeout:15000});const msg=await pg.evaluate(()=>document.querySelector('#b1msg').textContent);assert(msg.includes('未确认清除'),msg);assert(!msg.includes('API Key 已清除。'),msg);await ctx.close();});
++
++await t('3b设置界面风险文案真实浏览器可见',async()=>{const ctx=await browser.newContext({viewport:{width:1280,height:900}});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));await pg.goto(url);await pg.waitForFunction(()=>window.__keyStore&&window.ProAI,null,{timeout:15000});
++await pg.evaluate(()=>{const host=document.createElement('div');host.id='proai-gap-host';host.style.cssText='position:relative;z-index:99999;background:#fff';document.body.appendChild(host);window.ProAI.mount(host);host.querySelector('[data-tab="settings"]').click();const card=[...host.querySelectorAll('h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sel=card.querySelector('select');sel.value='custom';sel.dispatchEvent(new Event('change',{bubbles:true}));host.scrollIntoView();});
++await pg.waitForTimeout(300);
++const checks=['本站不内置任何共享 Key','默认只保存在当前浏览器会话','关闭浏览器后失效','Key 保存方式','请勿在公用/他人设备上填写 Key','一键清除 API Key','导出备份不含 Key','Key 安全须知'];
++for(const txt of checks){
++  const loc=pg.locator('#proai-gap-host').getByText(txt,{exact:false}).filter({visible:true}).first();
++  assert(await loc.count()>0,'未渲染: '+txt);
++  await loc.scrollIntoViewIfNeeded();
++  assert(await loc.isVisible(),'不可见(隐藏/未渲染): '+txt);
++  const box=await loc.boundingBox();assert(box&&box.width>0&&box.height>0,'无布局尺寸: '+txt+' '+JSON.stringify(box));
++  const vis=await loc.evaluate(el=>{const cs=getComputedStyle(el);const r=el.getBoundingClientRect();let anc=el,hidden=false;while(anc){const a=getComputedStyle(anc);if(a.display==='none'||a.visibility==='hidden'||Number(a.opacity)===0)hidden=true;anc=anc.parentElement;}return{hidden,display:cs.display,visibility:cs.visibility,opacity:cs.opacity,rect:{x:r.x,y:r.y,w:r.width,h:r.height},inDoc:document.contains(el)};});
++  assert(vis.inDoc&&!vis.hidden&&vis.rect.w>0&&vis.rect.h>0,'位置/可见性异常: '+txt+' '+JSON.stringify(vis));
++}
++const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proai-gap-host h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sels=[...card.querySelectorAll('select')];const m=sels.find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,display:getComputedStyle(m).display,w:r.width,h:r.height};});assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0&&mode.display!=='none','Key保存方式下拉不可见: '+JSON.stringify(mode));
++assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
+ await browser.close();srv.close();
+ console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
+ })();

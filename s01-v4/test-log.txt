@@ -1,5 +1,5 @@
-== commands ==
-node tests/d4-static-scan.cjs source
+== commands (NODE_PATH=/home/hatch/workspace/ui-tools/node_modules; reviewer: cd tests && npm install && npx playwright install chromium && cd ..) ==
+$ node tests/d4-static-scan.cjs source
 PASS R1 键名字面量仅 key-store.js :: NONE
 PASS R2 key-store 无空 catch :: NONE
 PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
@@ -13,7 +13,7 @@ PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
 NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
 D4 SCAN PASS
 exit=0
-node tests/d4-fixture-test.cjs
+$ node tests/d4-fixture-test.cjs
 PASS R1 键名字面量仅 key-store.js :: NONE
 PASS R2 key-store 无空 catch :: NONE
 PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
@@ -45,7 +45,7 @@ evil exit=1
 PASS evil fixture correctly FAIL
 TOTAL PASS
 exit=0
-node tests/s01-final-test.cjs
+$ node tests/s01-final-test.cjs
 PASS A session保存刷新恢复
 PASS A memory刷新失效无残留
 PASS A encrypted保存刷新锁定解锁换Key无口令拒绝
@@ -68,7 +68,7 @@ PASS B 解锁删SS失败不回退旧Key警告
 PASS C 切模式三两切换权威唯一
 TOTAL 20 PASS 0 FAIL
 exit=0
-node tests/s01-v4-regression.cjs
+$ node tests/s01-v4-regression.cjs
 PASS 正常导入登记键写入成功
 PASS 未登记键写入被拒且回滚
 PASS settingsSnapshot为null导入未开始
@@ -86,7 +86,7 @@ PASS settingsSnapshot截断/缺字段journal恢复失败保留原数据与journa
 PASS settingsSnapshot缺字段导入计划被拒未开始
 TOTAL 15 PASS 0 FAIL
 exit=0
-node tests/s01-import-integration.cjs
+$ node tests/s01-import-integration.cjs
 playwright resolved via: playwright
 PASS 真实文件导入成功:设置恢复+Key保留+提示
 PASS 导入写入失败:回滚旧值+Key保留+失败提示
@@ -95,7 +95,7 @@ PASS pro-ai设置面板显示journal恢复回滚提示
 PASS 导入前快照getItem异常:导入不开始+原数据不变+明确失败提示
 TOTAL 5 PASS 0 FAIL
 exit=0
-node tests/s01-old41-gap.cjs
+$ node tests/s01-old41-gap.cjs
 playwright resolved via: playwright
 PASS 1会话结束后Key失效
 PASS 4导入回滚后刷新重新解锁
@@ -104,15 +104,16 @@ PASS 6切会话写入失败原加密不变
 PASS 3设置风险文案正确
 PASS 2导出不含Key密码哈希盐
 PASS 7数据面板清除失败UI明确提示不误报
-TOTAL 7 PASS 0 FAIL
+PASS 3b设置界面风险文案真实浏览器可见
+TOTAL 8 PASS 0 FAIL
 exit=0
-node tests/smoke.cjs
+$ node tests/smoke.cjs
 playwright resolved via: playwright
 {"saveOk":true,"a":"SMOKE","clearOk":true,"b":"","hasKey":false,"residue":{"settingsRaw":"{\"provider\":\"custom\",\"baseURL\":\"https://x\",\"model\":\"m\",\"freeEnabled\":true,\"keyStorageMode\":\"session\"}","sessionRaw":null,"encRaw":null},"w":[]}
 pageerrors []
 PASS smoke: 无pageerror+保存成功+清除成功+无残留
 exit=0
-node tests/assets-scan.cjs
+$ node tests/assets-scan.cjs
 FILE index-ByxmakCm.js bytes=479403 sha256=5d999ac066e2d8f643acf66464da2b3cf4db44781242ecd7dfcef7288fd03843
 PASS assets无proai.settings :: 0
 PASS assets无proai.key :: 0

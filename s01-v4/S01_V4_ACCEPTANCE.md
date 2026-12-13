@@ -33,3 +33,8 @@ D4 R1-R10 PASS；D4夹具 evil FAIL exit1 正确；矩阵20/20；v4回归13/13�
 4. smoke.cjs 增加断言：无 pageerror、saveSettings 成功且 Key 可读、clearKey 成功、清除后 apiKey 空/hasKey false、local/session/加密无残留；失败 exit 1。
 5. 重跑：D4 R1-R10 PASS、夹具 evil FAIL 正确、矩阵 20/20、回归 15/15、集成 5/5、smoke PASS，全部 exit=0（完整命令/日志见 test-log.txt）。
 未验证：iPhone Safari 真机未完成；旧 41 项未原样重跑；assets bundle 未纳入 D4，D4 非完整安全保证。开发方自测非独立验收，不宣布通过。
+
+## v8 增量（旧41第14项真实浏览器可见性，状态：已修改待测试）
+gap 新增 3b：Playwright 真实打开应用、mount ProAI、点击设置 tab、服务商切 custom 显示 Key 保存区，逐项断言风险提示/会话保存/关闭失效/Key保存方式下拉/禁公用设备/一键清除/备份不含Key/Key安全须知实际可见（count>0、isVisible、boundingBox>0、祖先无 display:none/visibility:hidden/opacity:0），隐藏未渲染位置异常即 FAIL；无 pageerror。原7项保留，gap 7→8 项。
+重跑：D4 PASS、夹具正确FAIL、矩阵20/20、回归15/15、集成5/5、gap8/8、smoke PASS、assets PASS，全部 exit=0，完整日志 test-log.txt。
+未验证：iPhone Safari 真机未完成。开发方自测非独立验收，不宣布通过。
