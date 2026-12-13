@@ -1,0 +1,194 @@
+[
+  {
+    "file": "test1-poster-dark.png",
+    "sha256": "407710b375bc56f755f4a96471ba586cb21fce1f3d7cf71410ad2405fdf360ac",
+    "bytes": 47527,
+    "kind": "vision",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 1646,
+    "at_utc": "2026-12-13T17:31:58.964823+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "j9Yea-KlCICF1sgPrPL5qA4",
+    "usage": {
+      "promptTokenCount": 1286,
+      "candidatesTokenCount": 56,
+      "totalTokenCount": 1342,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 184
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\"desc\": \"画面中央为一块深蓝色背景的图书馆告示牌，上面印有黄色和白色的英文字母文本。\", \"zh\": \"告示牌\", \"en\": \"notice board\", \"alt\": [\"通知\", \"标牌\", \"公告栏\"]}"
+  },
+  {
+    "file": "test1-poster-dark.png",
+    "sha256": "407710b375bc56f755f4a96471ba586cb21fce1f3d7cf71410ad2405fdf360ac",
+    "bytes": 47527,
+    "kind": "ocr",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 1634,
+    "at_utc": "2026-12-13T17:31:55.007568+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "i9Yea_DgCMyz_PUP5vSk8Ac",
+    "usage": {
+      "promptTokenCount": 1298,
+      "candidatesTokenCount": 143,
+      "totalTokenCount": 1441,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 196
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\n  \"detectedLang\": \"en\",\n  \"segments\": [\n    {\n      \"source\": \"Library Notice\",\n      \"translation\": \"图书馆通知\"\n    },\n    {\n      \"source\": \"Please return books\\nbefore Friday.\\nLate fees apply\\nafter 7 days.\",\n      \"translation\": \"请在周五前归还图书。\\n逾期 7 天将收取滞纳金。\"\n    },\n    {\n      \"source\": \"Open 9 AM - 9 PM\",\n      \"translation\": \"营业时间：上午 9 点至晚上 9 点\"\n    }\n  ]\n}"
+  },
+  {
+    "file": "test2-manual-smallfont.png",
+    "sha256": "6375cccd0e212ced6353044479d676c38c281f30910b237715001d84fa370a88",
+    "bytes": 54957,
+    "kind": "vision",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 3056,
+    "at_utc": "2026-12-13T17:32:02.023359+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "kNYea-O0J4SpjdoPuMqh-A0",
+    "usage": {
+      "promptTokenCount": 1286,
+      "candidatesTokenCount": 37,
+      "totalTokenCount": 1323,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 184
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\"desc\":\"画面中央显示的是一份带有英文标题和操作步骤的使用说明书页面\",\"zh\":\"用户手册\",\"en\":\"User Manual\",\"alt\":[\"说明书\",\"操作指南\"]}"
+  },
+  {
+    "file": "test2-manual-smallfont.png",
+    "sha256": "6375cccd0e212ced6353044479d676c38c281f30910b237715001d84fa370a88",
+    "bytes": 54957,
+    "kind": "ocr",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 1922,
+    "at_utc": "2026-12-13T17:32:03.948183+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "k9Yea4GTK4ez0PEP59n_uAc",
+    "usage": {
+      "promptTokenCount": 1298,
+      "candidatesTokenCount": 314,
+      "totalTokenCount": 1612,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 196
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\n  \"detectedLang\": \"en\",\n  \"segments\": [\n    {\n      \"source\": \"User Manual\",\n      \"translation\": \"用户手册\"\n    },\n    {\n      \"source\": \"Step 1: Charge the device for two hours.\",\n      \"translation\": \"第 1 步：为设备充电两小时。\"\n    },\n    {\n      \"source\": \"Step 2: Press and hold the power button.\",\n      \"translation\": \"第 2 步：按住电源按钮。\"\n    },\n    {\n      \"source\": \"Step 3: Connect to Wi-Fi in Settings.\",\n      \"translation\": \"第 3 步：在设置中连接 Wi-Fi。\"\n    },\n    {\n      \"source\": \"Warning: Do not use near water.\",\n      \"translation\": \"警告：请勿在水源附近使用。\"\n    },\n    {\n      \"source\": \"Keep away from children under 3 years.\",\n      \"translation\": \"请远离 3 岁以下儿童。\"\n    },\n    {\n      \"source\": \"Model X200 Battery 5000 mAh\",\n      \"translation\": \"型号 X200 电池 5000 毫安时\"\n    },\n    {\n      \"source\": \"Made in China\",\n      \"translation\": \"中国制造\"\n    }\n  ]\n}"
+  },
+  {
+    "file": "test3-mixed-color.png",
+    "sha256": "7136dab22c9f71ca9f9d4a2970d297afb3a83294ad88726679f7a80bf4a34424",
+    "bytes": 47758,
+    "kind": "vision",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 2897,
+    "at_utc": "2026-12-13T17:32:06.847624+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "ldYea5WwI-WOmtkPvoTiyQ8",
+    "usage": {
+      "promptTokenCount": 1286,
+      "candidatesTokenCount": 42,
+      "totalTokenCount": 1328,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 184
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\"desc\": \"画面中主要是一个带有促销文字的告示牌或招牌。\", \"zh\": \"招牌\", \"en\": \"sign\", \"alt\": [\"告示牌\", \"海报\"]}"
+  },
+  {
+    "file": "test3-mixed-color.png",
+    "sha256": "7136dab22c9f71ca9f9d4a2970d297afb3a83294ad88726679f7a80bf4a34424",
+    "bytes": 47758,
+    "kind": "ocr",
+    "model_requested": "gemini-3.5-flash-lite",
+    "http_status": 200,
+    "elapsed_ms": 1507,
+    "at_utc": "2026-12-13T17:32:08.357623+00:00",
+    "retries": 0,
+    "fallback": null,
+    "model_version": "gemini-3.5-flash-lite",
+    "response_id": "mNYea_m1GuyBm9cP7vzKkQg",
+    "usage": {
+      "promptTokenCount": 1298,
+      "candidatesTokenCount": 180,
+      "totalTokenCount": 1478,
+      "promptTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1102
+        },
+        {
+          "modality": "TEXT",
+          "tokenCount": 196
+        }
+      ],
+      "serviceTier": "standard"
+    },
+    "finish_reason": "STOP",
+    "raw_text": "{\n  \"detectedLang\": \"en\",\n  \"segments\": [\n    {\n      \"source\": \"SALE 50% OFF\",\n      \"translation\": \"特价 5 折\"\n    },\n    {\n      \"source\": \"Fresh Coffee\",\n      \"translation\": \"新鲜咖啡\"\n    },\n    {\n      \"source\": \"Daily Special\",\n      \"translation\": \"每日特惠\"\n    },\n    {\n      \"source\": \"Buy One Get One Free\",\n      \"translation\": \"买一送一\"\n    },\n    {\n      \"source\": \"Today Only!\",\n      \"translation\": \"仅限今日！\"\n    },\n    {\n      \"source\": \"Thank you!\",\n      \"translation\": \"谢谢！\"\n    }\n  ]\n}"
+  }
+]
