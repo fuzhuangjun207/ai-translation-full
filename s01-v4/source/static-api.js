@@ -894,13 +894,13 @@
       if (window.__batch5 && window.__batch5.ocrVision) {
         try {
           var vr = await window.__batch5.ocrVision(dataUrl, toLang);
-          if (vr && vr.segments && vr.segments.length) return vr;
+          if (vr && vr.segments && vr.segments.length) { var info='ℹ️ 模型 '+(vr.model||'未知')+((vr.diag&&vr.diag.fallback)?'（原模型不可用已切换）':'')+' · 耗时 '+(((vr.diag&&vr.diag.totalMs)||0)/1000).toFixed(1)+'s · '+(window.__BUILD__?window.__BUILD__.version+' '+window.__BUILD__.sha:''); vr.segments.push({source:info,translation:info}); return vr; }
           if (vr && vr.engine) return vr; // 视觉确认无文字:如实空结果,不再本地乱认
         } catch (e) {
           // 自带Key已配置却视觉失败:如实报错带环节,禁止静默落本地Tesseract把乱码当结果(2026-12-13真机根因)
           var ks = window.__keyStore ? window.__keyStore.getSettings() : {};
           if (ks && ks.apiKey && ks.provider && ks.provider !== 'free') {
-            var msg = 'Gemini视觉OCR失败(' + (e && e.message || e) + ')。已停止,未用本地乱码冒充结果,请检查网络/Key后重试。';
+            var msg = 'Gemini视觉OCR失败(模型 '+(ks.model||'未知')+': '+(e && e.message || e)+((e&&e.body)?' '+e.body:'')+')。已停止,未切换第三方、未用本地乱码冒充结果,请检查网络/Key后重试。';
             return { detectedLang: 'en', segments: [{ source: '⚠️ ' + msg, translation: msg }], fullSource: msg, fullTranslation: msg, engine: 'vision-ocr-error' };
           }
         }
