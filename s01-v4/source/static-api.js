@@ -420,17 +420,26 @@
   var MM = { zh: "zh-CN", "zh-TW": "zh-CN", cht: "zh-CN", yue: "zh-CN", tl: "tl", haw: "haw" };
   function mmLang(l) { return MM[l] || l; }
   function detectLang(text) {
+    // 按各文字系统占比判断,不再"出现一个汉字就判中文":
+    // 英文牌子OCR常把图标误认成1个汉字(如"的"),旧逻辑误判zh导致中文->中文不翻译(2026-12-13真机)
     var t = text || "";
-    if (/[\u3040-\u30ff]/.test(t)) return "ja";
-    if (/[\uac00-\ud7af]/.test(t)) return "ko";
-    if (/[\u4e00-\u9fff]/.test(t)) return "zh";
-    if (/[\u0400-\u04ff]/.test(t)) return "ru";
-    if (/[\u0600-\u06ff]/.test(t)) return "ar";
-    if (/[\u0590-\u05ff]/.test(t)) return "he";
-    if (/[\u0900-\u097f]/.test(t)) return "hi";
-    if (/[\u0e00-\u0e7f]/.test(t)) return "th";
-    if (/[\u0370-\u03ff]/.test(t)) return "el";
-    return "en";
+    function n(re) { return (t.match(re) || []).length; }
+    var kana = n(/[\u3040-\u30ff]/g), hangul = n(/[\uac00-\ud7af]/g),
+        cjk = n(/[\u4e00-\u9fff]/g), latin = n(/[A-Za-z\u00c0-\u024f]/g);
+    var scripts = [["ru", n(/[\u0400-\u04ff]/g)], ["ar", n(/[\u0600-\u06ff]/g)],
+      ["he", n(/[\u0590-\u05ff]/g)], ["hi", n(/[\u0900-\u097f]/g)],
+      ["th", n(/[\u0e00-\u0e7f]/g)], ["el", n(/[\u0370-\u03ff]/g)]];
+    scripts.sort(function (a, b) { return b[1] - a[1]; });
+    if (kana >= 2 && kana * 2 >= latin) return "ja";
+    if (hangul >= 2 && hangul * 2 >= latin) return "ko";
+    // 汉字信息密度高,按2倍权重与拉丁字母比;少量误认汉字不翻盘
+    if (cjk && cjk * 2 >= latin && cjk * 2 >= scripts[0][1]) return "zh";
+    if (scripts[0][1] >= 2 && scripts[0][1] >= latin) return scripts[0][0];
+    if (latin) return "en";
+    if (cjk) return "zh";
+    if (kana) return "ja";
+    if (hangul) return "ko";
+    return scripts[0][1] ? scripts[0][0] : "en";
   }
   function chunks(text, max) {
     if (text.length <= max) return [text];
@@ -951,7 +960,7 @@
       });
       if (cur) paras.push(cur);
       var fullSource = paras.join("\n\n");
-      var from = detectLang(fullSource), to = a.to || "zh";
+      var from = detectLang(fullSource), to = (a.to === "zh-CN" || a.to === "zh-TW" || a.to === "cht") ? "zh" : (a.to || "zh");
       var segments = [];
       for (var i = 0; i < paras.length; i++)
         segments.push({ source: paras[i], translation: from === to ? paras[i] : await translateText(paras[i], from, to) });
