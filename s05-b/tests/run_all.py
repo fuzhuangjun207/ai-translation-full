@@ -53,6 +53,27 @@ def main():
                        "accepted": ok, "results": data.get("results", [])})
         shutil.copyfile(dest, evidence / "test_results_s05b_search.json") \
             if dest.exists() else None
+        # 1b) S05-B2 dual-mode suite
+        dest2 = td / "s05b2.json"
+        env_b2 = dict(env, S05B2_RESULT_JSON=str(dest2))
+        pb = subprocess.run([sys.executable, str(ROOT/"tests"/"test_s05b2_dual_mode.py")],
+                            capture_output=True, text=True, env=env_b2, timeout=300)
+        raw.append(f"===== s05b2_dual_mode exit={pb.returncode} =====\n"
+                   + pb.stdout + pb.stderr)
+        datab = json.loads(dest2.read_text(encoding="utf-8")) if dest2.exists() else {}
+        okb = (pb.returncode == 0 and datab.get("run_id") == run_id
+               and datab.get("commit_sha") == head_before
+               and datab.get("failed") == 0 and datab.get("blocked") == 0)
+        suites.append({"suite": "s05b2_dual_mode", "exit_code": pb.returncode,
+                       "run_id": datab.get("run_id"),
+                       "commit_sha": datab.get("commit_sha"),
+                       "total": datab.get("total", 0),
+                       "passed": datab.get("passed", 0),
+                       "failed": datab.get("failed", 0),
+                       "blocked": datab.get("blocked", 0),
+                       "accepted": okb, "results": datab.get("results", [])})
+        if dest2.exists():
+            shutil.copyfile(dest2, evidence / "test_results_s05b2_dual_mode.json")
         # 2) Full S05-A regression in isolated copy with its own git repo
         copy = td / "repo"
         shutil.copytree(REPO / "s05-a", copy / "s05-a",

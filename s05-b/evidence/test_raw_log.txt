@@ -1,7 +1,7 @@
-run_id=run-75d1b3987c4947fa82f5252b2f7e79be
-commit_sha=1d383027b018144cc3cdfbaf9fd322308b7aef3b
-head_before=1d383027b018144cc3cdfbaf9fd322308b7aef3b
-head_after=1d383027b018144cc3cdfbaf9fd322308b7aef3b
+run_id=run-84b702d584ea4c48981111714a70c3bf
+commit_sha=6ca922dceb3bb801c931a2dab1694f7819b25098
+head_before=6ca922dceb3bb801c931a2dab1694f7819b25098
+head_after=6ca922dceb3bb801c931a2dab1694f7819b25098
 ===== s05b_search exit=0 =====
 PASS 01_channel_access_assessment 19 channels assessed
 PASS 02_github_official_api_connector_mock https://github.com/example/gan-fixture
@@ -17,5 +17,20 @@ PASS 11_same_creator_not_independent_source claimed same creator never confirmed
 PASS 12_production_candidate_stats {"search_runs_executed": 15, "candidate_resource_links": 20, "authorized_resources": 0, "trainable_data": 0}
 {"suite": "s05b_search", "total": 12, "passed": 12, "failed": 0}
 
+===== s05b2_dual_mode exit=0 =====
+PASS 01_dual_mode_routing douyin/kuaishou/bilibili dual-mode
+PASS 02_login_takeover_handoff_flow takeover-4335cdeb725a4100
+PASS 03_takeover_never_collects_credentials credentials rejected everywhere
+PASS 04_captcha_rate_limit_pause captcha/rate-limit pause, no bypass
+PASS 05_takeover_expiry expired ticket needs re-login
+PASS 06_task_enqueue_idempotent deterministic task_key dedup
+PASS 07_takeover_task_park_and_resume takeover task parks then resumes
+PASS 08_crash_recovery_persistent stale running recovered, completed untouched
+PASS 09_retry_backoff_and_exhaustion backoff + exhaustion
+PASS 10_platform_status_integrity 19 platforms, 3 verified, takeover awaiting user
+PASS 11_verification_batch_import 2 new gate-A candidates, kuaishou no-result recorded
+PASS 12_combined_candidate_stats 22 candidates total, all gate A
+{"suite": "s05b2_dual_mode", "total": 12, "passed": 12, "failed": 0}
+
 ===== s05a_full_regression exit=0 =====
-{"run_id": "run-16229976f26e4335a8edc78486ba9d8c", "commit_sha": "3708e7c8bdd4fed538cbb5e5988d7ca2ecfb18af", "head_before": "3708e7c8bdd4fed538cbb5e5988d7ca2ecfb18af", "head_after": "3708e7c8bdd4fed538cbb5e5988d7ca2ecfb18af", "head_final": "3708e7c8bdd4fed538cbb5e5988d7ca2ecfb18af", "run_validation_errors": [], "total": 100, "passed": 100, "failed": 0, "blocked": 0, "all_suites_accepted": true}
+{"run_id": "run-095fb02d59f848b38aaf7b61be464104", "commit_sha": "8239bebf98e1c6c8626042a0bdc86587df3f85f7", "head_before": "8239bebf98e1c6c8626042a0bdc86587df3f85f7", "head_after": "8239bebf98e1c6c8626042a0bdc86587df3f85f7", "head_final": "8239bebf98e1c6c8626042a0bdc86587df3f85f7", "run_validation_errors": [], "total": 100, "passed": 100, "failed": 0, "blocked": 0, "all_suites_accepted": true}
