@@ -1,0 +1,37 @@
+{
+  "suite": "run_all_binding",
+  "run_id": "run-ae5ae10e7e374655b5ce01355b22bc77",
+  "commit_sha": "1d383027b018144cc3cdfbaf9fd322308b7aef3b",
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "blocked": 0,
+  "results": [
+    {
+      "name": "01_reread_head_change_failure_persisted",
+      "result": "PASS",
+      "detail": "re-read HEAD change rewrites report as failure"
+    },
+    {
+      "name": "02_stable_head_and_tamper_rejected",
+      "result": "PASS",
+      "detail": "stable HEAD passes; tampered head_final rejected"
+    },
+    {
+      "name": "03_env_sha_mismatch_refused",
+      "result": "PASS",
+      "detail": "env SHA mismatch refuses without running suites"
+    },
+    {
+      "name": "04_unreadable_head_fail_closed",
+      "result": "PASS",
+      "detail": "unreadable HEAD fails closed"
+    },
+    {
+      "name": "05_source_tree_sha256_stable",
+      "result": "PASS",
+      "detail": "source_tree_sha256=de04e8919814e4ae..."
+    }
+  ],
+  "note": "fixtures synthetic/labelled; production real data = 0"
+}
