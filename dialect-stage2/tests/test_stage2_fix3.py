@@ -26,6 +26,36 @@ def actor(a="tester-1", basis="synthetic fix3 test"):
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (a, basis)); db.commit()
 def ids(view, col="record_id"): return {r[0] for r in db.execute(f"SELECT {col} FROM {view}")}
 VIEWS = ("usable_text_corpus","usable_commercial_corpus","usable_training_corpus","usable_export_corpus")
+
+# fix4: pending 解除须先复审批准(review_status=approved + 当前周期逐用途队列 resolved), 再单独清 pending
+def _approve(entity, eid, purposes):
+    actor("reviewer-2", "re-review approved synthetic")
+    if entity == "auth":
+        db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM source_authorization WHERE auth_id=?", (eid,)).fetchone()
+        where, params = "auth_id=?", (eid,)
+    else:
+        db.execute("UPDATE data_source SET review_status='approved' WHERE source_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM data_source WHERE source_id=?", (eid,)).fetchone()
+        where, params = "source_id=? AND auth_id IS NULL", (eid,)
+    for pur in purposes:
+        latest = db.execute(f"SELECT status FROM authorization_review_queue WHERE {where} "
+                            "AND cycle_id IS ? AND affected_scopes=? ORDER BY rowid DESC LIMIT 1",
+                            (*params, cyc[0], pur)).fetchone()
+        if not latest or latest[0] == "rejected":
+            db.execute("INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id) "
+                       "VALUES('RQ-TEST-'||lower(hex(randomblob(6))),?,?,?,?,?)",
+                       (cyc[1], eid if entity == "auth" else None,
+                        "re-review after rejection synthetic", pur, cyc[0]))
+        db.execute(f"UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',"
+                   f"resolved_at=?,resolution_basis='re-review approved synthetic' WHERE {where} "
+                   "AND cycle_id IS ? AND affected_scopes=? AND status IN ('pending','in_review')",
+                   (NOW, *params, cyc[0], pur))
+    db.commit()
+def approve_auth(aid, purposes): _approve("auth", aid, purposes)
+def approve_source(sid, purposes): _approve("source", sid, purposes)
+ALL_PURPOSES = ["text","audio","commercial","ai_training","redistribution"]
+
 actor()
 db.executemany("INSERT INTO admin_division(code,name,parent_code,level,data_version) VALUES(?,?,?,?,?)",
     [("CN","中国",None,"country","synthetic"),("361123","玉山县","CN","county","synthetic")])
@@ -62,16 +92,17 @@ before = db.execute(f"SELECT {RIGHTS} FROM source_authorization WHERE auth_id='A
 actor("rights-admin","license text reference replaced synthetic")
 db.execute("UPDATE source_authorization SET license_text_ref='license-text-v2' WHERE auth_id='AUTH1'"); db.commit()
 after = db.execute(f"SELECT {RIGHTS} FROM source_authorization WHERE auth_id='AUTH1'").fetchone()
-check_("本次变更确实由license_text_ref单独触发(其他权利字段全不变)", before == after, (before, after))
+check_("本次变更确实由license_text_ref单独触发(其他权利字段不变,仅review_status被失效为pending_review)",
+       before[:8] == after[:8] and before[8] == "approved" and after[8] == "pending_review"
+       and before[9:] == after[9:], (before, after))
 pend = db.execute("SELECT pending_text,pending_audio,pending_commercial,pending_ai_training,"
                   "pending_redistribution FROM source_authorization WHERE auth_id='AUTH1'").fetchone()
 check_("修改license_text_ref后五用途pending全=1", pend == (1,1,1,1,1), pend)
 check_("修改license_text_ref后五种用途全部退出(含音频)",
        all("R1" not in ids(v) for v in VIEWS) and "AU1" not in ids("usable_audio","audio_id"))
-q = db.execute("SELECT affected_scopes,status FROM authorization_review_queue WHERE auth_id='AUTH1' "
-               "ORDER BY rowid DESC LIMIT 1").fetchone()
-check_("复审队列记录正确(affected_scopes=全部五用途,pending)",
-       q == ("text,audio,commercial,ai_training,redistribution","pending"), q)
+q = db.execute("SELECT affected_scopes,status FROM authorization_review_queue WHERE auth_id='AUTH1'").fetchall()
+check_("复审队列记录正确(逐用途五行覆盖全部五用途,pending)",
+       sorted(q) == sorted((x,"pending") for x in ALL_PURPOSES), q)
 aud = db.execute("SELECT before_json,after_json FROM audit_log WHERE entity_type='source_authorization' "
                  "AND entity_id='AUTH1' AND action='update' ORDER BY audit_id DESC LIMIT 1").fetchone()
 check_("审计记录包含修改前后的license_text_ref",
@@ -86,7 +117,7 @@ db.execute("UPDATE authorization_review_queue SET status='rejected',resolved_by=
 check_("复审拒绝后五种用途仍不可用",
        all("R1" not in ids(v) for v in VIEWS) and "AU1" not in ids("usable_audio","audio_id"))
 # ---- 复审批准(独立一步)后恢复 ----
-actor("reviewer-2","re-review approved synthetic")
+approve_auth("AUTH1", ALL_PURPOSES)
 db.execute("UPDATE source_authorization SET pending_text=0,pending_audio=0,pending_commercial=0,"
            "pending_ai_training=0,pending_redistribution=0 WHERE auth_id='AUTH1'"); db.commit()
 check_("复审批准后五用途恢复(真实授权范围均allowed)",
@@ -103,7 +134,7 @@ check_("license_text_ref由NULL变值同样五用途pending退出",
        db.execute("SELECT pending_text+pending_audio+pending_commercial+pending_ai_training"
                   "+pending_redistribution FROM source_authorization WHERE auth_id='AUTH2'").fetchone()[0]==5
        and "R2" not in ids("usable_text_corpus"))
-actor("reviewer-2","re-review approved synthetic")
+approve_auth("AUTH2", ALL_PURPOSES)
 db.execute("UPDATE source_authorization SET pending_text=0,pending_audio=0,pending_commercial=0,"
            "pending_ai_training=0,pending_redistribution=0 WHERE auth_id='AUTH2'"); db.commit()
 check_("复审批准后仍须满足真实授权范围(文字恢复,商业仍forbidden退出)",
@@ -113,7 +144,7 @@ actor("rights-admin","grantor corrected synthetic")
 db.execute("UPDATE source_authorization SET granted_by='synthetic-grantor-2' WHERE auth_id='AUTH1'"); db.commit()
 check_("granted_by变更同样五用途pending退出(同类证明字段无遗漏)",
        all("R1" not in ids(v) for v in VIEWS))
-actor("reviewer-2","re-review approved synthetic")
+approve_auth("AUTH1", ALL_PURPOSES)
 db.execute("UPDATE source_authorization SET pending_text=0,pending_audio=0,pending_commercial=0,"
            "pending_ai_training=0,pending_redistribution=0 WHERE auth_id='AUTH1'"); db.commit()
 actor("rights-admin","source proof replaced synthetic")
@@ -124,7 +155,7 @@ check_("data_source.authorization_proof变更五用途退出且审计含前后�
        "R1" not in ids("usable_text_corpus") and aud2
        and json.loads(aud2[0])["authorization_proof"]=="proof-S1"
        and json.loads(aud2[1])["authorization_proof"]=="proof-S1-v2", aud2)
-actor("reviewer-2","re-review approved synthetic")
+approve_source("S1", ALL_PURPOSES)
 db.execute("UPDATE data_source SET pending_text=0,pending_audio=0,pending_commercial=0,"
            "pending_ai_training=0,pending_redistribution=0 WHERE source_id='S1'"); db.commit()
 check_("全部复审批准后恢复可用", all("R1" in ids(v) for v in VIEWS))

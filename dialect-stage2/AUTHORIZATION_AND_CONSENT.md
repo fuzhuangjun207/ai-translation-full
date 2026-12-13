@@ -95,3 +95,22 @@
   变更前后引用。`granted_by`/`supersedes_auth_id` 同理。
   复审批准必须是独立操作(不得与权利变更同批清除 pending),
   拒绝不恢复, 批准后仍须满足真实授权范围。
+
+## 复审批准与 pending 解除强制绑定 (v5)
+
+- 权利变更按受影响用途逐行入复审队列(一行一用途), 并生成新的
+  `pending_cycle`; 全用途实质权利变更同时把实体 `review_status`
+  置 `pending_review`(单用途 scope 变更不撤销无关用途)。
+- 清除某用途 pending 必须同时满足: session actor+basis; 本次更新
+  不含权利变更、review_status 变更或 pending_cycle 变更(独立步骤);
+  实体 `review_status='approved'`; 当前 pending_cycle 该用途最新
+  复审队列行已 `resolved` 结案且结案人/时间/依据齐全。仅有
+  actor/basis、review_status 为 pending_review/rejected、队列为
+  pending/in_review/rejected、或借用旧周期 resolved 行, 均被数据库
+  触发器拒绝。data_source 与 source_authorization 两层同规则。
+- 队列 resolved 结案本身须 actor+basis+结案人/时间/依据, 且实体
+  review_status 已先 approved; 队列行只能以 pending 入队并绑定实体
+  当前周期与 pending 用途, 身份字段不可改, 终局不可改判。拒绝后
+  重新复审须新建队列行。五用途逐行审批、逐行恢复, 一用途获批
+  不恢复其他用途; 批准后仍须满足实际授权范围/有效期/撤销状态/
+  来源权利/发音人同意(可用视图继续把关)。

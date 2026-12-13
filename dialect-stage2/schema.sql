@@ -1,4 +1,4 @@
--- 全国方言数据库 Schema v4 (SQLite; S04 第二阶段 license_text_ref 失效整改)
+-- 全国方言数据库 Schema v5 (SQLite; S04 第二阶段复审批准与 pending 解除强制绑定)
 -- 原则(数据库层强制, 不依赖应用/检查器自觉):
 --  * 来源"已知" != 权利"已确认": 无有效 source_authorization 记录(许可+证明+范围+
 --    有效期+复审通过)一律不进任何可用集; authorization_proof 非空本身不构成授权。
@@ -8,6 +8,9 @@
 --  * authorization_status='granted' 不能手动改出: 置 granted 必须已有真实授权记录
 --    且范围覆盖文字; A 级升级同理, 且须当地核验 correct。
 --  * 来源/授权撤销或到期、同意撤回或到期 -> 视图即时自动退出, 无需同步语料行。
+--  * pending 解除强制绑定复审批准: 实体 review_status=approved 且当前周期该用途
+--    复审队列行已 resolved 结案, 才可清该用途 pending; 仅 actor/basis 不够,
+--    五用途逐行审批逐行恢复, 旧周期批准不得借用。
 --  * 审计 append-only: 普通 UPDATE/DELETE 被触发器拒绝; 语料增/改/升级/撤回自动留痕。
 --  * 墓碑状态只能单向推进; 恢复备份必须先重放墓碑(见 tools/replay_tombstones.py)。
 -- 局限: 数据库只能校验"授权记录存在且范围/期限/复审状态齐全", 不能核验外部证明
@@ -22,7 +25,7 @@ CREATE TABLE schema_version (
   applied_at TEXT NOT NULL DEFAULT (datetime('now')),
   note TEXT
 );
-INSERT INTO schema_version(version, note) VALUES (4, 'S04 stage2 fix3: license_text_ref/granted_by/supersedes rights-change invalidation (all purposes pending + review queue + audit)');
+INSERT INTO schema_version(version, note) VALUES (5, 'S04 stage2 fix4: pending clear requires approved review_status + resolved per-purpose review queue row of current cycle');
 
 CREATE TABLE session_context (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -96,6 +99,9 @@ CREATE TABLE data_source (
   pending_commercial INTEGER NOT NULL DEFAULT 0 CHECK (pending_commercial IN (0,1)),
   pending_ai_training INTEGER NOT NULL DEFAULT 0 CHECK (pending_ai_training IN (0,1)),
   pending_redistribution INTEGER NOT NULL DEFAULT 0 CHECK (pending_redistribution IN (0,1)),
+  review_status TEXT NOT NULL DEFAULT 'pending_review'
+    CHECK (review_status IN ('pending_review','approved','rejected')),
+  pending_cycle TEXT,
   obtained_at TEXT,
   notes TEXT,
   CHECK (revoked_at IS NULL OR rights_status = 'revoked')
@@ -131,6 +137,7 @@ CREATE TABLE source_authorization (
   pending_commercial INTEGER NOT NULL DEFAULT 0 CHECK (pending_commercial IN (0,1)),
   pending_ai_training INTEGER NOT NULL DEFAULT 0 CHECK (pending_ai_training IN (0,1)),
   pending_redistribution INTEGER NOT NULL DEFAULT 0 CHECK (pending_redistribution IN (0,1)),
+  pending_cycle TEXT,
   revoked_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to >= valid_from),
@@ -285,6 +292,7 @@ CREATE TABLE authorization_review_queue (
   auth_id TEXT,
   reason TEXT NOT NULL,
   affected_scopes TEXT,
+  cycle_id TEXT,
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','in_review','resolved','rejected')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -622,42 +630,41 @@ BEGIN
       'scope_audio',NEW.scope_audio,'scope_commercial',NEW.scope_commercial,
       'scope_ai_training',NEW.scope_ai_training,'scope_redistribution',NEW.scope_redistribution,
       'status',NEW.status,'review_status',NEW.review_status,'valid_from',NEW.valid_from,'valid_to',NEW.valid_to));
-  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
-  VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
-          'source authorization rights changed; affected purposes exit usable sets until re-review',
-          TRIM(CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-                     OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-                     OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-                    THEN 'text,audio,commercial,ai_training,redistribution'
-                    ELSE TRIM((CASE WHEN NEW.scope_text<>OLD.scope_text THEN 'text,' ELSE '' END)
-                            ||(CASE WHEN NEW.scope_audio<>OLD.scope_audio THEN 'audio,' ELSE '' END)
-                            ||(CASE WHEN NEW.scope_commercial<>OLD.scope_commercial THEN 'commercial,' ELSE '' END)
-                            ||(CASE WHEN NEW.scope_ai_training<>OLD.scope_ai_training THEN 'ai_training,' ELSE '' END)
-                            ||(CASE WHEN NEW.scope_redistribution<>OLD.scope_redistribution THEN 'redistribution' ELSE '' END),',')
-               END));
   UPDATE source_authorization SET
-    pending_text=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-        OR NEW.scope_text<>OLD.scope_text THEN 1 ELSE pending_text END,
-    pending_audio=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-        OR NEW.scope_audio<>OLD.scope_audio THEN 1 ELSE pending_audio END,
-    pending_commercial=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-        OR NEW.scope_commercial<>OLD.scope_commercial THEN 1 ELSE pending_commercial END,
-    pending_ai_training=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-        OR NEW.scope_ai_training<>OLD.scope_ai_training THEN 1 ELSE pending_ai_training END,
-    pending_redistribution=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-        OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from
-        OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
-        OR NEW.scope_redistribution<>OLD.scope_redistribution THEN 1 ELSE pending_redistribution END
+    pending_text=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_text<>OLD.scope_text THEN 1 ELSE pending_text END,
+    pending_audio=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_audio<>OLD.scope_audio THEN 1 ELSE pending_audio END,
+    pending_commercial=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_commercial<>OLD.scope_commercial THEN 1 ELSE pending_commercial END,
+    pending_ai_training=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_ai_training<>OLD.scope_ai_training THEN 1 ELSE pending_ai_training END,
+    pending_redistribution=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_redistribution<>OLD.scope_redistribution THEN 1 ELSE pending_redistribution END,
+    pending_cycle='RC-'||lower(hex(randomblob(8))),
+    review_status=CASE WHEN NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at THEN 'pending_review' ELSE review_status END
    WHERE auth_id=NEW.auth_id;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
+         'source authorization rights changed; purpose exits usable set until per-purpose re-review approval',
+         'text',(SELECT pending_cycle FROM source_authorization WHERE auth_id=NEW.auth_id)
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_text<>OLD.scope_text;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
+         'source authorization rights changed; purpose exits usable set until per-purpose re-review approval',
+         'audio',(SELECT pending_cycle FROM source_authorization WHERE auth_id=NEW.auth_id)
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_audio<>OLD.scope_audio;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
+         'source authorization rights changed; purpose exits usable set until per-purpose re-review approval',
+         'commercial',(SELECT pending_cycle FROM source_authorization WHERE auth_id=NEW.auth_id)
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_commercial<>OLD.scope_commercial;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
+         'source authorization rights changed; purpose exits usable set until per-purpose re-review approval',
+         'ai_training',(SELECT pending_cycle FROM source_authorization WHERE auth_id=NEW.auth_id)
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_ai_training<>OLD.scope_ai_training;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NEW.auth_id,
+         'source authorization rights changed; purpose exits usable set until per-purpose re-review approval',
+         'redistribution',(SELECT pending_cycle FROM source_authorization WHERE auth_id=NEW.auth_id)
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.scope_redistribution<>OLD.scope_redistribution;
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
 END;
 CREATE TRIGGER trg_source_auth_review AFTER UPDATE OF review_status ON source_authorization
 WHEN NEW.review_status <> OLD.review_status AND NEW.review_status IN ('approved','rejected')
@@ -676,12 +683,14 @@ BEGIN
     (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
     json_object('review_status',OLD.review_status),json_object('review_status',NEW.review_status));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
+  -- approved 不自动结案队列: 每用途队列行须单独 resolved 后才可清对应 pending;
+  -- rejected 则当前未结案队列行一并 rejected 留痕, 后续批准须新建复审行.
   UPDATE authorization_review_queue
-     SET status=CASE WHEN NEW.review_status='approved' THEN 'resolved' ELSE 'rejected' END,
+     SET status='rejected',
          resolved_by=(SELECT actor FROM session_context WHERE id=1),
          resolved_at=datetime('now'),
          resolution_basis=(SELECT basis FROM session_context WHERE id=1)
-   WHERE auth_id=NEW.auth_id AND status IN ('pending','in_review');
+   WHERE NEW.review_status='rejected' AND auth_id=NEW.auth_id AND status IN ('pending','in_review');
 END;
 CREATE TRIGGER trg_source_actor_update BEFORE UPDATE ON data_source
 WHEN (NEW.license IS NOT OLD.license OR NEW.commercial_use<>OLD.commercial_use
@@ -711,71 +720,244 @@ BEGIN
       'rights_status',OLD.rights_status,'revoked_at',OLD.revoked_at,'expires_at',OLD.expires_at,'authorization_proof',OLD.authorization_proof),
     json_object('license',NEW.license,'commercial_use',NEW.commercial_use,'redistribution',NEW.redistribution,
       'rights_status',NEW.rights_status,'revoked_at',NEW.revoked_at,'expires_at',NEW.expires_at,'authorization_proof',NEW.authorization_proof));
-  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes)
-  VALUES ('RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
-          'data_source rights changed; affected purposes exit usable sets until re-review',
-          CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-                 OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-                 OR NEW.authorization_proof IS NOT OLD.authorization_proof
-               THEN 'text,audio,commercial,ai_training,redistribution'
-               ELSE TRIM((CASE WHEN NEW.commercial_use<>OLD.commercial_use THEN 'commercial,' ELSE '' END)
-                       ||(CASE WHEN NEW.redistribution<>OLD.redistribution THEN 'redistribution' ELSE '' END),',')
-          END);
   UPDATE data_source SET
-    pending_text=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_text END,
-    pending_audio=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_audio END,
-    pending_commercial=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-        OR NEW.authorization_proof IS NOT OLD.authorization_proof
-        OR NEW.commercial_use<>OLD.commercial_use THEN 1 ELSE pending_commercial END,
-    pending_ai_training=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-        OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_ai_training END,
-    pending_redistribution=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status
-        OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-        OR NEW.authorization_proof IS NOT OLD.authorization_proof
-        OR NEW.redistribution<>OLD.redistribution THEN 1 ELSE pending_redistribution END
+    pending_text=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_text END,
+    pending_audio=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_audio END,
+    pending_commercial=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof OR NEW.commercial_use<>OLD.commercial_use THEN 1 ELSE pending_commercial END,
+    pending_ai_training=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 1 ELSE pending_ai_training END,
+    pending_redistribution=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof OR NEW.redistribution<>OLD.redistribution THEN 1 ELSE pending_redistribution END,
+    pending_cycle='RC-'||lower(hex(randomblob(8))),
+    review_status=CASE WHEN NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof THEN 'pending_review' ELSE review_status END
    WHERE source_id=NEW.source_id;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
+         'data_source rights changed; purpose exits usable set until per-purpose re-review approval',
+         'text',(SELECT pending_cycle FROM data_source WHERE source_id=NEW.source_id)
+   WHERE NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
+         'data_source rights changed; purpose exits usable set until per-purpose re-review approval',
+         'audio',(SELECT pending_cycle FROM data_source WHERE source_id=NEW.source_id)
+   WHERE NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
+         'data_source rights changed; purpose exits usable set until per-purpose re-review approval',
+         'commercial',(SELECT pending_cycle FROM data_source WHERE source_id=NEW.source_id)
+   WHERE NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof OR NEW.commercial_use<>OLD.commercial_use;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
+         'data_source rights changed; purpose exits usable set until per-purpose re-review approval',
+         'ai_training',(SELECT pending_cycle FROM data_source WHERE source_id=NEW.source_id)
+   WHERE NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof;
+  INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id)
+  SELECT 'RQ-'||lower(hex(randomblob(8))),NEW.source_id,NULL,
+         'data_source rights changed; purpose exits usable set until per-purpose re-review approval',
+         'redistribution',(SELECT pending_cycle FROM data_source WHERE source_id=NEW.source_id)
+   WHERE NEW.license IS NOT OLD.license OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof OR NEW.redistribution<>OLD.redistribution;
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
 END;
 
--- 复审批准 = 单独一步清除 pending(须操作者+依据, 不得与权利变更同批清除);
--- 复审拒绝 = 不清除 pending(用途继续退出), 队列标 rejected 留痕.
+-- 复审批准与 pending 解除强制绑定 (fix4):
+-- 清某用途 pending 必须同时满足: session actor+basis; 本次更新不含权利变更/
+-- review_status 变更/pending_cycle 变更(独立步骤); 实体 review_status 已 approved;
+-- 当前 pending_cycle 该用途最新复审队列行已 resolved 结案且结案人/时间/依据齐全.
+-- 五用途逐行审批逐行恢复; pending/in_review/rejected/旧周期 resolved 均不能清.
 CREATE TRIGGER trg_source_pending_clear_guard BEFORE UPDATE ON data_source
-WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
-  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
-  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
-  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0) OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0) OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0) OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
 BEGIN
-  SELECT RAISE(ABORT,'clearing rights pending (re-review approval) requires session actor and basis')
+  SELECT RAISE(ABORT,'clearing rights pending requires session actor and basis')
    WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
       OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
-  SELECT RAISE(ABORT,'rights change and re-review approval must be separate steps')
-   WHERE NEW.license IS NOT OLD.license OR NEW.commercial_use<>OLD.commercial_use
-      OR NEW.redistribution<>OLD.redistribution OR NEW.rights_status<>OLD.rights_status
-      OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at
-      OR NEW.authorization_proof IS NOT OLD.authorization_proof;
+  SELECT RAISE(ABORT,'rights change / review approval / pending clear must be separate steps')
+   WHERE NEW.license IS NOT OLD.license OR NEW.commercial_use<>OLD.commercial_use OR NEW.redistribution<>OLD.redistribution OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof
+      OR NEW.review_status<>OLD.review_status
+      OR NEW.pending_cycle IS NOT OLD.pending_cycle;
+  SELECT RAISE(ABORT,'pending clear requires approved review_status (actor/basis alone insufficient)')
+   WHERE OLD.review_status<>'approved';
+  SELECT RAISE(ABORT,'pending_text clear requires latest current-cycle review queue row for text resolved/closed')
+   WHERE OLD.pending_text=1 AND NEW.pending_text=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='text'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_text clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_text=1 AND NEW.pending_text=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='text'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.source_id=OLD.source_id AND q2.auth_id IS NULL AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='text'));
+  SELECT RAISE(ABORT,'pending_audio clear requires latest current-cycle review queue row for audio resolved/closed')
+   WHERE OLD.pending_audio=1 AND NEW.pending_audio=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='audio'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_audio clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_audio=1 AND NEW.pending_audio=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='audio'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.source_id=OLD.source_id AND q2.auth_id IS NULL AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='audio'));
+  SELECT RAISE(ABORT,'pending_commercial clear requires latest current-cycle review queue row for commercial resolved/closed')
+   WHERE OLD.pending_commercial=1 AND NEW.pending_commercial=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='commercial'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_commercial clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_commercial=1 AND NEW.pending_commercial=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='commercial'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.source_id=OLD.source_id AND q2.auth_id IS NULL AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='commercial'));
+  SELECT RAISE(ABORT,'pending_ai_training clear requires latest current-cycle review queue row for ai_training resolved/closed')
+   WHERE OLD.pending_ai_training=1 AND NEW.pending_ai_training=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='ai_training'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_ai_training clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_ai_training=1 AND NEW.pending_ai_training=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='ai_training'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.source_id=OLD.source_id AND q2.auth_id IS NULL AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='ai_training'));
+  SELECT RAISE(ABORT,'pending_redistribution clear requires latest current-cycle review queue row for redistribution resolved/closed')
+   WHERE OLD.pending_redistribution=1 AND NEW.pending_redistribution=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='redistribution'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_redistribution clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_redistribution=1 AND NEW.pending_redistribution=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.source_id=OLD.source_id AND q.auth_id IS NULL AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='redistribution'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.source_id=OLD.source_id AND q2.auth_id IS NULL AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='redistribution'));
 END;
 CREATE TRIGGER trg_source_auth_pending_clear_guard BEFORE UPDATE ON source_authorization
-WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
-  OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0)
-  OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0)
-  OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
+WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0) OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0) OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0) OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)
 BEGIN
-  SELECT RAISE(ABORT,'clearing rights pending (re-review approval) requires session actor and basis')
+  SELECT RAISE(ABORT,'clearing rights pending requires session actor and basis')
    WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
       OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
-  SELECT RAISE(ABORT,'rights change and re-review approval must be separate steps')
-   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id
-      OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio
-      OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training
-      OR NEW.scope_redistribution<>OLD.scope_redistribution OR NEW.status<>OLD.status
-      OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to
-      OR NEW.revoked_at IS NOT OLD.revoked_at;
+  SELECT RAISE(ABORT,'rights change / review approval / pending clear must be separate steps')
+   WHERE NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training OR NEW.scope_redistribution<>OLD.scope_redistribution OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at
+      OR NEW.review_status<>OLD.review_status
+      OR NEW.pending_cycle IS NOT OLD.pending_cycle;
+  SELECT RAISE(ABORT,'pending clear requires approved review_status (actor/basis alone insufficient)')
+   WHERE OLD.review_status<>'approved';
+  SELECT RAISE(ABORT,'pending_text clear requires latest current-cycle review queue row for text resolved/closed')
+   WHERE OLD.pending_text=1 AND NEW.pending_text=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='text'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_text clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_text=1 AND NEW.pending_text=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='text'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.auth_id=OLD.auth_id AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='text'));
+  SELECT RAISE(ABORT,'pending_audio clear requires latest current-cycle review queue row for audio resolved/closed')
+   WHERE OLD.pending_audio=1 AND NEW.pending_audio=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='audio'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_audio clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_audio=1 AND NEW.pending_audio=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='audio'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.auth_id=OLD.auth_id AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='audio'));
+  SELECT RAISE(ABORT,'pending_commercial clear requires latest current-cycle review queue row for commercial resolved/closed')
+   WHERE OLD.pending_commercial=1 AND NEW.pending_commercial=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='commercial'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_commercial clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_commercial=1 AND NEW.pending_commercial=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='commercial'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.auth_id=OLD.auth_id AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='commercial'));
+  SELECT RAISE(ABORT,'pending_ai_training clear requires latest current-cycle review queue row for ai_training resolved/closed')
+   WHERE OLD.pending_ai_training=1 AND NEW.pending_ai_training=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='ai_training'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_ai_training clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_ai_training=1 AND NEW.pending_ai_training=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='ai_training'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.auth_id=OLD.auth_id AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='ai_training'));
+  SELECT RAISE(ABORT,'pending_redistribution clear requires latest current-cycle review queue row for redistribution resolved/closed')
+   WHERE OLD.pending_redistribution=1 AND NEW.pending_redistribution=0 AND COALESCE((
+     SELECT q.status FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='redistribution'
+      ORDER BY q.rowid DESC LIMIT 1),'none')<>'resolved';
+  SELECT RAISE(ABORT,'pending_redistribution clear requires resolved queue row with resolver/time/basis')
+   WHERE OLD.pending_redistribution=1 AND NEW.pending_redistribution=0 AND NOT EXISTS (
+     SELECT 1 FROM authorization_review_queue q
+      WHERE q.auth_id=OLD.auth_id AND q.cycle_id IS OLD.pending_cycle AND q.affected_scopes='redistribution'
+        AND q.status='resolved' AND COALESCE(TRIM(q.resolved_by),'')<>''
+        AND q.resolved_at IS NOT NULL AND COALESCE(TRIM(q.resolution_basis),'')<>''
+        AND q.rowid=(SELECT MAX(q2.rowid) FROM authorization_review_queue q2
+                      WHERE q2.auth_id=OLD.auth_id AND q2.cycle_id IS OLD.pending_cycle
+                        AND q2.affected_scopes='redistribution'));
+END;
+CREATE TRIGGER trg_source_pending_set_guard BEFORE UPDATE ON data_source
+WHEN COALESCE((SELECT internal_audit_write FROM session_context WHERE id=1),0)<>1 AND (((OLD.pending_text=0 AND NEW.pending_text=1) OR (OLD.pending_audio=0 AND NEW.pending_audio=1) OR (OLD.pending_commercial=0 AND NEW.pending_commercial=1) OR (OLD.pending_ai_training=0 AND NEW.pending_ai_training=1) OR (OLD.pending_redistribution=0 AND NEW.pending_redistribution=1)) OR NEW.pending_cycle IS NOT OLD.pending_cycle)
+BEGIN SELECT RAISE(ABORT,'pending flags/cycle only set by rights-change invalidation trigger'); END;
+CREATE TRIGGER trg_source_auth_pending_set_guard BEFORE UPDATE ON source_authorization
+WHEN COALESCE((SELECT internal_audit_write FROM session_context WHERE id=1),0)<>1 AND (((OLD.pending_text=0 AND NEW.pending_text=1) OR (OLD.pending_audio=0 AND NEW.pending_audio=1) OR (OLD.pending_commercial=0 AND NEW.pending_commercial=1) OR (OLD.pending_ai_training=0 AND NEW.pending_ai_training=1) OR (OLD.pending_redistribution=0 AND NEW.pending_redistribution=1)) OR NEW.pending_cycle IS NOT OLD.pending_cycle)
+BEGIN SELECT RAISE(ABORT,'pending flags/cycle only set by rights-change invalidation trigger'); END;
+-- review_status 变更不得与权利变更或 pending 解除同批
+CREATE TRIGGER trg_source_review_batch_guard BEFORE UPDATE ON data_source
+WHEN NEW.review_status<>OLD.review_status AND ((NEW.license IS NOT OLD.license OR NEW.commercial_use<>OLD.commercial_use OR NEW.redistribution<>OLD.redistribution OR NEW.rights_status<>OLD.rights_status OR NEW.revoked_at IS NOT OLD.revoked_at OR NEW.expires_at IS NOT OLD.expires_at OR NEW.authorization_proof IS NOT OLD.authorization_proof) OR ((OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0) OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0) OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0) OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)))
+BEGIN SELECT RAISE(ABORT,'review_status change must be separate from rights change and pending clear'); END;
+CREATE TRIGGER trg_source_auth_review_batch_guard BEFORE UPDATE ON source_authorization
+WHEN NEW.review_status<>OLD.review_status AND ((NEW.license_name<>OLD.license_name OR NEW.license_text_ref IS NOT OLD.license_text_ref OR NEW.proof_ref<>OLD.proof_ref OR NEW.granted_by IS NOT OLD.granted_by OR NEW.supersedes_auth_id IS NOT OLD.supersedes_auth_id OR NEW.scope_text<>OLD.scope_text OR NEW.scope_audio<>OLD.scope_audio OR NEW.scope_commercial<>OLD.scope_commercial OR NEW.scope_ai_training<>OLD.scope_ai_training OR NEW.scope_redistribution<>OLD.scope_redistribution OR NEW.status<>OLD.status OR NEW.valid_from IS NOT OLD.valid_from OR NEW.valid_to IS NOT OLD.valid_to OR NEW.revoked_at IS NOT OLD.revoked_at) OR ((OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0) OR (OLD.pending_commercial=1 AND NEW.pending_commercial=0) OR (OLD.pending_ai_training=1 AND NEW.pending_ai_training=0) OR (OLD.pending_redistribution=1 AND NEW.pending_redistribution=0)))
+BEGIN SELECT RAISE(ABORT,'review_status change must be separate from rights change and pending clear'); END;
+-- data_source 复审状态审计; rejected 时未结案队列行一并 rejected
+CREATE TRIGGER trg_source_review AFTER UPDATE OF review_status ON data_source
+WHEN NEW.review_status<>OLD.review_status AND NEW.review_status IN ('approved','rejected')
+BEGIN
+  UPDATE session_context SET internal_audit_write=1 WHERE id=1;
+  INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
+  VALUES ('data_source',NEW.source_id,'review_'||NEW.review_status,
+    (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
+    json_object('review_status',OLD.review_status),json_object('review_status',NEW.review_status));
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
+  UPDATE authorization_review_queue
+     SET status='rejected',
+         resolved_by=(SELECT actor FROM session_context WHERE id=1),
+         resolved_at=datetime('now'),
+         resolution_basis=(SELECT basis FROM session_context WHERE id=1)
+   WHERE NEW.review_status='rejected' AND source_id=NEW.source_id AND auth_id IS NULL
+     AND status IN ('pending','in_review');
 END;
 CREATE TRIGGER trg_source_pending_clear_audit AFTER UPDATE ON data_source
 WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
@@ -794,16 +976,6 @@ BEGIN
       'pending_commercial',NEW.pending_commercial,'pending_ai_training',NEW.pending_ai_training,
       'pending_redistribution',NEW.pending_redistribution));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  UPDATE authorization_review_queue SET status='resolved',
-    resolved_by=(SELECT actor FROM session_context WHERE id=1), resolved_at=datetime('now'),
-    resolution_basis=(SELECT basis FROM session_context WHERE id=1)
-   WHERE source_id=NEW.source_id AND auth_id IS NULL AND status IN ('pending','in_review')
-     AND affected_scopes IS NOT NULL
-     AND (affected_scopes NOT LIKE '%text%' OR NEW.pending_text=0)
-     AND (affected_scopes NOT LIKE '%audio%' OR NEW.pending_audio=0)
-     AND (affected_scopes NOT LIKE '%commercial%' OR NEW.pending_commercial=0)
-     AND (affected_scopes NOT LIKE '%ai_training%' OR NEW.pending_ai_training=0)
-     AND (affected_scopes NOT LIKE '%redistribution%' OR NEW.pending_redistribution=0);
 END;
 CREATE TRIGGER trg_source_auth_pending_clear_audit AFTER UPDATE ON source_authorization
 WHEN (OLD.pending_text=1 AND NEW.pending_text=0) OR (OLD.pending_audio=1 AND NEW.pending_audio=0)
@@ -822,16 +994,6 @@ BEGIN
       'pending_commercial',NEW.pending_commercial,'pending_ai_training',NEW.pending_ai_training,
       'pending_redistribution',NEW.pending_redistribution));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
-  UPDATE authorization_review_queue SET status='resolved',
-    resolved_by=(SELECT actor FROM session_context WHERE id=1), resolved_at=datetime('now'),
-    resolution_basis=(SELECT basis FROM session_context WHERE id=1)
-   WHERE auth_id=NEW.auth_id AND status IN ('pending','in_review')
-     AND affected_scopes IS NOT NULL
-     AND (affected_scopes NOT LIKE '%text%' OR NEW.pending_text=0)
-     AND (affected_scopes NOT LIKE '%audio%' OR NEW.pending_audio=0)
-     AND (affected_scopes NOT LIKE '%commercial%' OR NEW.pending_commercial=0)
-     AND (affected_scopes NOT LIKE '%ai_training%' OR NEW.pending_ai_training=0)
-     AND (affected_scopes NOT LIKE '%redistribution%' OR NEW.pending_redistribution=0);
 END;
 
 -- ===== 同意五范围 =====
@@ -1199,12 +1361,68 @@ BEGIN
     json_object('status',OLD.status),json_object('status',NEW.status,'verified_by',NEW.verified_by));
   UPDATE session_context SET internal_audit_write=0 WHERE id=1;
 END;
+-- 复审队列: 逐用途一行; 新行只能 pending 入队且绑定实体当前 pending_cycle 与
+-- 该用途 pending=1 (拒绝后重新复审须新建行, 不得借旧周期/旧批准);
+-- resolved 结案须 actor+basis+结案人/时间/依据, 且实体 review_status 已 approved.
+CREATE TRIGGER trg_review_queue_insert_guard BEFORE INSERT ON authorization_review_queue
+BEGIN
+  SELECT RAISE(ABORT,'review queue insert requires session actor and basis')
+   WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
+      OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
+  SELECT RAISE(ABORT,'review queue must start pending, single purpose, no resolution fields')
+   WHERE NEW.status<>'pending' OR NEW.resolved_by IS NOT NULL OR NEW.resolved_at IS NOT NULL
+      OR NEW.resolution_basis IS NOT NULL
+      OR NEW.affected_scopes NOT IN ('text','audio','commercial','ai_training','redistribution');
+  SELECT RAISE(ABORT,'review queue must bind current pending_cycle of its entity and pending purpose')
+   WHERE NOT (
+     (NEW.auth_id IS NOT NULL AND EXISTS (SELECT 1 FROM source_authorization sa
+        WHERE sa.auth_id=NEW.auth_id AND sa.source_id=NEW.source_id
+          AND sa.pending_cycle IS NEW.cycle_id
+          AND CASE NEW.affected_scopes WHEN 'text' THEN sa.pending_text WHEN 'audio' THEN sa.pending_audio
+                WHEN 'commercial' THEN sa.pending_commercial WHEN 'ai_training' THEN sa.pending_ai_training
+                ELSE sa.pending_redistribution END=1))
+     OR (NEW.auth_id IS NULL AND EXISTS (SELECT 1 FROM data_source ds
+        WHERE ds.source_id=NEW.source_id AND ds.pending_cycle IS NEW.cycle_id
+          AND CASE NEW.affected_scopes WHEN 'text' THEN ds.pending_text WHEN 'audio' THEN ds.pending_audio
+                WHEN 'commercial' THEN ds.pending_commercial WHEN 'ai_training' THEN ds.pending_ai_training
+                ELSE ds.pending_redistribution END=1)));
+END;
 CREATE TRIGGER trg_review_queue_transition BEFORE UPDATE ON authorization_review_queue
 WHEN NEW.review_id<>OLD.review_id OR NEW.source_id<>OLD.source_id
+  OR NEW.auth_id IS NOT OLD.auth_id OR NEW.affected_scopes IS NOT OLD.affected_scopes
+  OR NEW.cycle_id IS NOT OLD.cycle_id OR NEW.reason<>OLD.reason OR NEW.created_at<>OLD.created_at
   OR NOT ((OLD.status='pending' AND NEW.status IN ('pending','in_review','resolved','rejected'))
        OR (OLD.status='in_review' AND NEW.status IN ('in_review','resolved','rejected'))
        OR (OLD.status IN ('resolved','rejected') AND NEW.status=OLD.status))
 BEGIN SELECT RAISE(ABORT,'review queue transition invalid'); END;
+CREATE TRIGGER trg_review_queue_decision_guard BEFORE UPDATE ON authorization_review_queue
+WHEN OLD.status IN ('pending','in_review') AND NEW.status IN ('resolved','rejected')
+BEGIN
+  SELECT RAISE(ABORT,'review decision requires session actor and basis')
+   WHERE COALESCE(TRIM((SELECT actor FROM session_context WHERE id=1)),'')=''
+      OR COALESCE(TRIM((SELECT basis FROM session_context WHERE id=1)),'')='';
+  SELECT RAISE(ABORT,'review decision requires resolver, time and resolution basis')
+   WHERE COALESCE(TRIM(NEW.resolved_by),'')='' OR NEW.resolved_at IS NULL
+      OR COALESCE(TRIM(NEW.resolution_basis),'')='';
+  SELECT RAISE(ABORT,'queue resolved requires entity review_status approved first')
+   WHERE NEW.status='resolved' AND NOT (
+     (OLD.auth_id IS NOT NULL AND EXISTS (SELECT 1 FROM source_authorization sa
+        WHERE sa.auth_id=OLD.auth_id AND sa.review_status='approved'))
+     OR (OLD.auth_id IS NULL AND EXISTS (SELECT 1 FROM data_source ds
+        WHERE ds.source_id=OLD.source_id AND ds.review_status='approved')));
+END;
+CREATE TRIGGER trg_review_queue_decision_audit AFTER UPDATE ON authorization_review_queue
+WHEN OLD.status IN ('pending','in_review') AND NEW.status IN ('resolved','rejected')
+BEGIN
+  UPDATE session_context SET internal_audit_write=1 WHERE id=1;
+  INSERT INTO audit_log(entity_type,entity_id,action,actor,basis,before_json,after_json)
+  VALUES ('authorization_review_queue',NEW.review_id,'review_'||NEW.status,
+    (SELECT actor FROM session_context WHERE id=1),(SELECT basis FROM session_context WHERE id=1),
+    json_object('status',OLD.status,'affected_scopes',OLD.affected_scopes,'cycle_id',OLD.cycle_id),
+    json_object('status',NEW.status,'affected_scopes',NEW.affected_scopes,'cycle_id',NEW.cycle_id,
+                'resolved_by',NEW.resolved_by,'resolution_basis',NEW.resolution_basis));
+  UPDATE session_context SET internal_audit_write=0 WHERE id=1;
+END;
 
 -- ===== 用途集入集 =====
 CREATE TRIGGER trg_membership_guard BEFORE INSERT ON dataset_membership

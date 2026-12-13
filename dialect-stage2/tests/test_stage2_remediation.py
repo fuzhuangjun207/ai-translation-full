@@ -40,6 +40,36 @@ def actor(a="tester-1", basis="synthetic remediation test"):
 def ids(view, col="record_id"):
     return {r[0] for r in db.execute(f"SELECT {col} FROM {view}")}
 
+
+# fix4: pending 解除须先复审批准(review_status=approved + 当前周期逐用途队列 resolved), 再单独清 pending
+def _approve(entity, eid, purposes):
+    actor("reviewer-2", "re-review approved synthetic")
+    if entity == "auth":
+        db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM source_authorization WHERE auth_id=?", (eid,)).fetchone()
+        where, params = "auth_id=?", (eid,)
+    else:
+        db.execute("UPDATE data_source SET review_status='approved' WHERE source_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM data_source WHERE source_id=?", (eid,)).fetchone()
+        where, params = "source_id=? AND auth_id IS NULL", (eid,)
+    for pur in purposes:
+        latest = db.execute(f"SELECT status FROM authorization_review_queue WHERE {where} "
+                            "AND cycle_id IS ? AND affected_scopes=? ORDER BY rowid DESC LIMIT 1",
+                            (*params, cyc[0], pur)).fetchone()
+        if not latest or latest[0] == "rejected":
+            db.execute("INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id) "
+                       "VALUES('RQ-TEST-'||lower(hex(randomblob(6))),?,?,?,?,?)",
+                       (cyc[1], eid if entity == "auth" else None,
+                        "re-review after rejection synthetic", pur, cyc[0]))
+        db.execute(f"UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',"
+                   f"resolved_at=?,resolution_basis='re-review approved synthetic' WHERE {where} "
+                   "AND cycle_id IS ? AND affected_scopes=? AND status IN ('pending','in_review')",
+                   (NOW, *params, cyc[0], pur))
+    db.commit()
+def approve_auth(aid, purposes): _approve("auth", aid, purposes)
+def approve_source(sid, purposes): _approve("source", sid, purposes)
+ALL_PURPOSES = ["text","audio","commercial","ai_training","redistribution"]
+
 actor()
 db.executemany("INSERT INTO admin_division(code,name,parent_code,level,data_version) VALUES(?,?,?,?,?)", [
     ("CN", "中国", None, "country", "synthetic"), ("36", "江西省", "CN", "province", "synthetic"),
@@ -297,7 +327,7 @@ check_("授权变更前后值入审计", db.execute(
     "SELECT COUNT(*) FROM audit_log WHERE entity_type='source_authorization' AND entity_id='AUTH-CHANGE' "
     "AND before_json LIKE '%\"scope_commercial\":\"unknown\"%' "
     "AND after_json LIKE '%\"scope_commercial\":\"allowed\"%'").fetchone()[0] == 1)
-actor("reviewer-1", "re-review approved synthetic")
+approve_auth("AUTH-CHANGE", ["commercial"]); approve_source("S-CHANGE", ["commercial"])
 db.execute("UPDATE source_authorization SET pending_commercial=0 WHERE auth_id='AUTH-CHANGE'")
 db.execute("UPDATE data_source SET pending_commercial=0 WHERE source_id='S-CHANGE'"); db.commit()
 check_("复审通过后新商业范围生效",

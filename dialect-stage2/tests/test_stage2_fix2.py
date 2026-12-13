@@ -29,6 +29,36 @@ def rejected(name, fn):
 def actor(a="tester-1", basis="synthetic fix2 test"):
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (a, basis)); db.commit()
 def ids(view, col="record_id"): return {r[0] for r in db.execute(f"SELECT {col} FROM {view}")}
+
+# fix4: pending 解除须先复审批准(review_status=approved + 当前周期逐用途队列 resolved), 再单独清 pending
+def _approve(entity, eid, purposes):
+    actor("reviewer-2", "re-review approved synthetic")
+    if entity == "auth":
+        db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM source_authorization WHERE auth_id=?", (eid,)).fetchone()
+        where, params = "auth_id=?", (eid,)
+    else:
+        db.execute("UPDATE data_source SET review_status='approved' WHERE source_id=?", (eid,))
+        cyc = db.execute("SELECT pending_cycle,source_id FROM data_source WHERE source_id=?", (eid,)).fetchone()
+        where, params = "source_id=? AND auth_id IS NULL", (eid,)
+    for pur in purposes:
+        latest = db.execute(f"SELECT status FROM authorization_review_queue WHERE {where} "
+                            "AND cycle_id IS ? AND affected_scopes=? ORDER BY rowid DESC LIMIT 1",
+                            (*params, cyc[0], pur)).fetchone()
+        if not latest or latest[0] == "rejected":
+            db.execute("INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id) "
+                       "VALUES('RQ-TEST-'||lower(hex(randomblob(6))),?,?,?,?,?)",
+                       (cyc[1], eid if entity == "auth" else None,
+                        "re-review after rejection synthetic", pur, cyc[0]))
+        db.execute(f"UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',"
+                   f"resolved_at=?,resolution_basis='re-review approved synthetic' WHERE {where} "
+                   "AND cycle_id IS ? AND affected_scopes=? AND status IN ('pending','in_review')",
+                   (NOW, *params, cyc[0], pur))
+    db.commit()
+def approve_auth(aid, purposes): _approve("auth", aid, purposes)
+def approve_source(sid, purposes): _approve("source", sid, purposes)
+ALL_PURPOSES = ["text","audio","commercial","ai_training","redistribution"]
+
 actor()
 db.executemany("INSERT INTO admin_division(code,name,parent_code,level,data_version) VALUES(?,?,?,?,?)",
     [("CN","中国",None,"country","synthetic"),("361123","玉山县","CN","county","synthetic")])
@@ -125,10 +155,11 @@ actor("reviewer-1","re-review rejected synthetic")
 db.execute("UPDATE authorization_review_queue SET status='rejected',resolved_by='reviewer-1',"
            "resolved_at=?,resolution_basis='rejected synthetic' WHERE source_id='S1' AND auth_id IS NULL AND status='pending'",(NOW,)); db.commit()
 check_("复审拒绝后不恢复", "R-OK" not in ids("usable_text_corpus"))
-actor("reviewer-2","re-review approved text only synthetic")
+approve_source("S1", ["text"])
 db.execute("UPDATE data_source SET pending_text=0 WHERE source_id='S1'"); db.commit()
 check_("复审批准只恢复获批范围(文字恢复,商业仍退出)",
        "R-OK" in ids("usable_text_corpus") and "R-OK" not in ids("usable_commercial_corpus"))
+approve_source("S1", ["audio","commercial","ai_training","redistribution"])
 db.execute("UPDATE data_source SET pending_audio=0,pending_commercial=0,pending_ai_training=0,"
            "pending_redistribution=0 WHERE source_id='S1'"); db.commit()
 check_("其余范围批准后全部恢复", all("R-OK" in ids(v) for v in
@@ -142,14 +173,14 @@ db.execute("UPDATE source_authorization SET scope_commercial='unknown' WHERE aut
 check_("授权商业范围变更只退出商业集,文字/训练/导出不受影响",
        "R-OK" in ids("usable_text_corpus") and "R-OK" not in ids("usable_commercial_corpus")
        and "R-OK" in ids("usable_training_corpus") and "R-OK" in ids("usable_export_corpus"))
-actor("reviewer-2","commercial re-review approved synthetic")
+approve_auth("AUTH1", ["commercial"])
 db.execute("UPDATE source_authorization SET pending_commercial=0 WHERE auth_id='AUTH1'"); db.commit()
 check_("商业复审批准后仍因scope=unknown不进商业集(批准不等于授权)",
        "R-OK" not in ids("usable_commercial_corpus"))
 actor("rights-admin","commercial restored synthetic")
 db.execute("UPDATE source_authorization SET scope_commercial='allowed' WHERE auth_id='AUTH1'"); db.commit()
 check_("商业范围再次变更复审前仍退出", "R-OK" not in ids("usable_commercial_corpus"))
-actor("reviewer-2","commercial re-review approved synthetic")
+approve_auth("AUTH1", ["commercial"])
 db.execute("UPDATE source_authorization SET pending_commercial=0 WHERE auth_id='AUTH1'"); db.commit()
 check_("商业复审批准后恢复", "R-OK" in ids("usable_commercial_corpus"))
 actor()

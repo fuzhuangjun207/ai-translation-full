@@ -92,3 +92,19 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   批准后仍须满足真实授权范围。`data_source.authorization_proof`
   变更审计补齐前后引用。存量库只需重建相关触发器(以 v4 schema.sql
   为准), 无数据回填; 重建后跑 fix3 与四套旧测试。
+
+## Schema v4 -> v5 (复审批准与 pending 解除绑定, dialect-stage2-fix4)
+
+- 新增列: `data_source.review_status`(默认 pending_review)、
+  `data_source.pending_cycle`、`source_authorization.pending_cycle`、
+  `authorization_review_queue.cycle_id`。
+- 存量库迁移: 先备份并导出墓碑; 加列后, 存量 pending=1 的实体须
+  人工核定当前周期并逐用途补建 pending 复审队列行(cycle_id 与实体
+  pending_cycle 一致), 不得直接清 pending 或借旧队列行结案;
+  review_status 按实际复审结论回填, 无结论保持 pending_review。
+  再重建视图/触发器(以 v5 schema.sql 为准), 重放墓碑, 跑质量
+  检查器与 fix4 及五套旧测试。
+- 语义变更: 复审队列由一行多用途改为逐用途一行; 清 pending 强制
+  绑定 review_status=approved + 当前周期该用途队列 resolved 结案,
+  仅 actor/basis 不再足够; 权利变更、复审批准、pending 解除三者
+  必须分步执行。
