@@ -77,11 +77,8 @@
       var t0=Date.now();
       window.__batch5.compress(f,1024,0.82).then(function(dataUrl){
         $('b16img').src=dataUrl; $('b16img').style.display='block';
-        return window.__batch5.visionLLM(dataUrl).catch(function(e1){
-          if(/413/.test(e1.message))return window.__batch5.compress(f,384,0.5).then(function(small){return window.__batch5.visionLLM(small)}).catch(function(){$('b16status').textContent='切换本地识别…';return window.__batch5.localClassify(dataUrl)});
-          $('b16status').textContent='切换本地识别…（首次需下载模型）';
-          return window.__batch5.localClassify(dataUrl);
-        });
+        $('b16status').textContent='视觉AI识别中…（多通道重试，可能稍慢）';
+        return window.__batch5.visionLLM(dataUrl);
       }).then(function(r){last=r;return render(r).then(function(){$('b16status').textContent='完成，用时 '+((Date.now()-t0)/1000).toFixed(1)+' 秒'})})
       .catch(function(e){$('b16status').textContent='';$('b16out').innerHTML='<p>没识别出来：'+esc(e.message)+'。请让物体占满画面、光线充足再拍。</p>'});
     };
