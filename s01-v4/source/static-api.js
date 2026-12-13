@@ -986,9 +986,10 @@
     },
     saveTranslation: async function (a) {
       var items = load("history", []);
+      items = items.filter(function (x) { return !(x.sourceText === a.sourceText && x.translatedText === a.translatedText && x.fromLang === a.fromLang && x.toLang === a.toLang && !x.favorite); });
       var item = { id: nextId("history"), sourceText: a.sourceText, translatedText: a.translatedText,
         fromLang: a.fromLang, toLang: a.toLang, kind: a.kind || "text", favorite: false, createdAt: now() };
-      items.unshift(item); save("history", items); return { id: item.id };
+      items.unshift(item); save("history", items.slice(0, 500)); return { id: item.id };
     },
     listHistory: async function (a) {
       var items = load("history", []);

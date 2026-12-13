@@ -65,12 +65,15 @@
     wrap.innerHTML='<div class="deep-orb"><span>文A</span></div>';
     header.parentElement.insertBefore(wrap,header.nextSibling);
   }
+  function visible(el){if(!el)return false;if(el.closest("details:not([open]),[hidden],#featureGuideCard"))return false;var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=="hidden";}
   function inject(){
     ensureOrb();
-    if(document.getElementById("themePicker"))return;
+    var existing=document.getElementById("themePicker");
+    if(existing&&visible(existing))return;
+    if(existing)existing.remove();
     var els=document.querySelectorAll("p,div,span,h1,h2,h3");
     for(var i=0;i<els.length;i++){
-      if((els[i].textContent||"").trim()==="外观模式"||(els[i].textContent||"").indexOf("外观模式")>=0&&els[i].children.length<3){
+      if(visible(els[i])&&((els[i].textContent||"").trim()==="外观模式"||(els[i].textContent||"").indexOf("外观模式")>=0&&els[i].children.length<3)){
         var card=els[i].closest(".card")||els[i].parentElement;
         if(card&&!card.querySelector("#themePicker")){var note=document.createElement("p");note.id="appearanceModeNote";note.textContent="明暗已由下方「外观主题」统一决定，此处跟随系统/浅色/深色不再独立生效。";note.style.cssText="font-size:12px;opacity:.72;margin:4px 0 0;line-height:1.6";els[i].parentElement&&els[i].parentElement.appendChild(note);card.appendChild(picker());return;}
       }
