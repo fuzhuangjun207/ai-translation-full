@@ -29,7 +29,7 @@
 
   var PRESETS = {
     free:     { label: '免费通道（Pollinations，无需 Key）', baseURL: FREE_ENDPOINT, model: FREE_MODEL },
-    gemini:   { label: 'Google Gemini（原生端点，AQ 新 Key 适用）', baseURL: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash-lite' },
+    gemini:   { label: 'Google Gemini（原生端点，AQ 新 Key 适用）', baseURL: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.5-flash-lite' },
     openai:   { label: 'OpenAI', baseURL: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
     deepseek: { label: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
     qwen:     { label: '通义千问（阿里云百炼兼容模式）', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
@@ -117,7 +117,7 @@
         if(x.type==='text')parts.push({text:x.text});
         else if(x.type==='image_url'){var u=(x.image_url&&x.image_url.url)||'';var mm=u.match(/^data:([^;]+);base64,(.*)$/);if(mm)parts.push({inline_data:{mime_type:mm[1],data:mm[2]}});}
       });});
-    var model=String(s.model||'gemini-2.5-flash-lite').trim();
+    var model=String(s.model||'gemini-3.5-flash-lite').trim();
     function call(mdl){
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},
@@ -132,9 +132,9 @@
       });});
     }
     return call(model).catch(function(err){
-      // 新项目 gemini-2.5-flash 可能不可用：模型类错误时自动降级 flash-lite 重试一次
-      if(model!=='gemini-2.5-flash-lite'&&(err.status===404||/not found|not available|not supported/i.test(err.message)))
-        return call('gemini-2.5-flash-lite');
+      // 2026-12-13真机:新用户 gemini-2.5-flash 与 2.5-flash-lite 均404(no longer available to new users,Google提示改用 gemini-3.5-flash-lite):模型类错误自动降级3.5-flash-lite重试一次,已保存旧模型无需用户改设置
+      if(model!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available|not available|not supported/i.test(err.message)))
+        return call('gemini-3.5-flash-lite');
       throw err;
     });
   }
@@ -1295,7 +1295,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
     byokWrap.appendChild(baseInput);
     byokWrap.appendChild(el('label', null, 'model（模型名）'));
     var modelInput = document.createElement('input');
-    modelInput.type = 'text'; modelInput.placeholder = '如 gemini-2.5-flash / gpt-4o-mini / deepseek-chat';
+    modelInput.type = 'text'; modelInput.placeholder = '如 gemini-3.5-flash-lite / gpt-4o-mini / deepseek-chat';
     byokWrap.appendChild(modelInput);
     byokWrap.appendChild(el('label', null, 'API Key'));
     var keyRow = el('div', 'pai-row');

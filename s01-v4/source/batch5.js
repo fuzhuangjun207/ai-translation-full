@@ -97,10 +97,20 @@ function visionLLMRaw(dataUrl,limit,ctx){
    return freeChain(dataUrl,limit,ctx);
   });
  }
- var ownUrl=(s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||''))
-   ?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(String(s.model||'gemini-2.5-flash-lite').trim())+':generateContent'
-   :s.baseURL.replace(/\/$/,'')+'/chat/completions';
- return visionOnce(ownUrl,s.model,s.apiKey,dataUrl,20000,'视觉AI(自带Key)')
+ var isGemOwn=(s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||''));
+ var ownModel=String(s.model||'gemini-3.5-flash-lite').trim();
+ function ownUrlFor(m){return isGemOwn
+   ?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent'
+   :s.baseURL.replace(/\/$/,'')+'/chat/completions'}
+ // 2026-12-13真机:新用户 gemini-2.5-flash/2.5-flash-lite 均404(no longer available,Google提示改用3.5-flash-lite)
+ // 识图自带Key模型404时先自动降级3.5-flash-lite重试一次,仍失败才走S02授权弹窗;不静默转免费第三方
+ var ownCall=visionOnce(ownUrlFor(ownModel),ownModel,s.apiKey,dataUrl,20000,'视觉AI(自带Key)')
+  .catch(function(err){
+   if(isGemOwn&&ownModel!=='gemini-3.5-flash-lite'&&(err.status===404||/not found|no longer available|not available|not supported/i.test(String(err.message||'')+' '+String(err.body||''))))
+    return visionOnce(ownUrlFor('gemini-3.5-flash-lite'),'gemini-3.5-flash-lite',s.apiKey,dataUrl,20000,'视觉AI(自带Key)');
+   throw err;
+  });
+ return ownCall
   .catch(function(err){
    if(ctx){ctx.ownFailed=true;ctx.ownError=String(err&&err.message||err)}
    return s02AskConsent(ctx,ctx&&ctx.ownError).then(function(granted){

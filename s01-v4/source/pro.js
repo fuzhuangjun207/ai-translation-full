@@ -43,13 +43,13 @@
 
   /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
   function __isGem(s){return s.provider==='gemini'||/generativelanguage\.googleapis\.com/.test(s.baseURL||'')}
-  function __gemText(s,text,temp){var mdl=String(s.model||'gemini-2.5-flash-lite').trim();
+  function __gemText(s,text,temp){var mdl=String(s.model||'gemini-3.5-flash-lite').trim();
    function call(m){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':String(s.apiKey||'').trim()},body:JSON.stringify({contents:[{role:'user',parts:[{text:text}]}],generationConfig:{temperature:temp}})})
    .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){}
     if(!r.ok){var e=new Error('HTTP '+r.status+' '+((d&&d.error&&d.error.message)||t.slice(0,200)));e.status=r.status;throw e}
     var c=d&&d.candidates&&d.candidates[0];var out=c&&c.content&&c.content.parts?c.content.parts.map(function(x){return x.text||''}).join(''):'';
     if(!out.trim())throw new Error('Gemini 返回空内容');return out.trim()})})}
-   return call(mdl).catch(function(e){if(mdl!=='gemini-2.5-flash-lite'&&(e.status===404||/not found|not available|not supported/i.test(e.message)))return call('gemini-2.5-flash-lite');throw e})}
+   return call(mdl).catch(function(e){if(mdl!=='gemini-3.5-flash-lite'&&(e.status===404||/not found|no longer available|not available|not supported/i.test(e.message)))return call('gemini-3.5-flash-lite');throw e})}
   
   async function llmChat(prompt){
     var s=window.__keyStore?window.__keyStore.getSettings():{};

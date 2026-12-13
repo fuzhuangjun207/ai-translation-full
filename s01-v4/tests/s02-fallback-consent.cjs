@@ -28,7 +28,9 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
     reqs.push({url:String(url),model:body&&body.model,auth:!!(init&&init.headers&&init.headers.Authorization),googKey:!!(init&&init.headers&&init.headers['x-goog-api-key']),
       hasImage:!!(body&&JSON.stringify(body).includes('image_url')||body&&JSON.stringify(body).includes('inline_data'))});
     if(String(url).includes('own.example')||String(url).includes('generativelanguage.googleapis.com')){
-      if(opts.ownOk){const payload=String(url).includes('generateContent')?{candidates:[{content:{parts:[{text:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}]}}]}:{choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]};
+      if(opts.own404ThenOk&&!String(url).includes('gemini-3.5-flash-lite')){
+        return Promise.resolve({ok:false,status:404,headers:{get:()=>null},text:()=>Promise.resolve('{"error":{"message":"This model is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"}}'),json:()=>Promise.resolve({})});}
+      if(opts.ownOk||opts.own404ThenOk){const payload=String(url).includes('generateContent')?{candidates:[{content:{parts:[{text:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}]}}]}:{choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]};
       return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve(payload)});}
       return Promise.resolve({ok:false,status:opts.ownStatus||401,headers:{get:()=>null},text:()=>Promise.resolve('{"error":{"message":"API key not valid"}}'),json:()=>Promise.resolve({})});}
     if(opts.freeFail)return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({})});
@@ -138,5 +140,11 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   // 14 其他视觉服务商保留:pro-ai预设含Gemini/OpenAI/DeepSeek/通义/自定义
   const proai=fs.readFileSync(path.join(__dirname,'..','source','pro-ai.js'),'utf8');
   ok(['gemini:','openai:','deepseek:','qwen:','custom:'].every(k=>proai.includes(k))&&proai.includes('generativelanguage.googleapis.com/v1beta')&&proai.includes('x-goog-api-key'),'providers retained: gemini/openai/deepseek/qwen/custom presets');
+  // 15 真机回归(2026-12-13):已保存 gemini-2.5-flash 404(no longer available)->自动降级 gemini-3.5-flash-lite 成功,不弹窗不走免费
+  env=makeEnv('no',{settings:gem,own404ThenOk:true});
+  const r15=await env.window.__batch5.visionLLM('data:image/jpeg;base64,x');
+  ok(r15.zh==='柜子'&&env.calls.length===2&&env.calls[1]==='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent','gemini 2.5 model 404: auto-fallback to gemini-3.5-flash-lite succeeds');
+  ok(env.freeCalls()===0&&env.dialogs()===0,'gemini model fallback success: free calls=0, no consent dialog');
+  ok(proai.includes("model: 'gemini-3.5-flash-lite'")&&proai.includes("call('gemini-3.5-flash-lite')"),'preset + text fallback model = gemini-3.5-flash-lite');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
