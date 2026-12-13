@@ -75,7 +75,7 @@
       if(!window.__batch5){$('b16status').textContent='识物组件加载中，请稍后再试。';return}
       last=null; $('b16out').innerHTML=''; $('b16status').textContent='识别物体中…';
       var t0=Date.now();
-      window.__batch5.compress(f,512,0.6).then(function(dataUrl){
+      window.__batch5.compress(f,1024,0.82).then(function(dataUrl){
         $('b16img').src=dataUrl; $('b16img').style.display='block';
         return window.__batch5.visionLLM(dataUrl).catch(function(e1){
           if(/413/.test(e1.message))return window.__batch5.compress(f,384,0.5).then(function(small){return window.__batch5.visionLLM(small)}).catch(function(){$('b16status').textContent='切换本地识别…';return window.__batch5.localClassify(dataUrl)});

@@ -1,5 +1,5 @@
 /* batch5 拍照识物翻译:拍柜子/耳机等物体->中文名+目标语言(可切换,外国人看中文)
-   主通道:视觉AI(自带Key优先,否则OVH Qwen3-VL免费免Key,备用Qwen2.5-VL/Pollinations,压缩512px)
+   主通道:视觉AI(自带Key优先,否则OVH Qwen3-VL免费免Key,备用Qwen2.5-VL/Pollinations,压缩1024px)
    兜底:本地MobileNet分类(ImageNet英文标签->翻译),如实标注来源,不假装 */
 (function(){'use strict';
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -7,8 +7,8 @@ function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate
 function compress(file,max,q){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,max/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)})}
 function settings(){try{return JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){return{}}}
 function visionOnce(url,model,key,dataUrl,timeout,src){
- var prompt='识别图片中主要物体(家具/电器/日用品等)。只回复JSON,不要解释:{"zh":"中文名","en":"English name","alt":["其他可能中文名"]}。看不清就zh填"无法确定"。';
- var body={model:model,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:200};
+ var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
+ var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
  var ctl=('AbortController' in window)?new AbortController():null;
  var timer=ctl?setTimeout(function(){ctl.abort()},timeout):null;
  return fetch(url,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},key?{'Authorization':'Bearer '+key}:{}),body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
@@ -18,7 +18,7 @@ function visionOnce(url,model,key,dataUrl,timeout,src){
    var j=JSON.parse(m[0]);if(!j.zh||j.zh==='无法确定')throw new Error('无法确定物体');
    return{zh:j.zh,en:j.en||'',alt:j.alt||[],src:src}});
 }
-function visionLLM(dataUrl){
+function visionLLMRaw(dataUrl){
  var s=settings(),own=!!(s.apiKey&&s.baseURL&&s.model);
  if(own)return visionOnce(s.baseURL.replace(/\/$/,'')+'/chat/completions',s.model,s.apiKey,dataUrl,25000,'视觉AI(自带Key)');
  // 免费通道链:OVH Qwen3-VL(免Key,实测柜子->cabinet) -> OVH Qwen2.5-VL -> Pollinations
@@ -30,6 +30,19 @@ function visionLLM(dataUrl){
  function next(){if(i>=chain.length)return Promise.reject(new Error('视觉通道忙'));
   var c=chain[i++];return visionOnce(c[0],c[1],null,dataUrl,c[2],c[3]).catch(next)}
  return next();
+}
+var BG_RE=/地板|地面|墙面|墙壁|天花板|桌面|背景|木纹|瓷砖|地毯|窗帘|窗户|房顶|路面|草地/;
+function isBg(zh){return BG_RE.test(String(zh||''))}
+function centerCrop(dataUrl,ratio){return new Promise(function(res){var img=new Image();img.onload=function(){var w=Math.round(img.width*ratio),h=Math.round(img.height*ratio),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,Math.round((img.width-w)/2),Math.round((img.height-h)/2),w,h,0,0,w,h);res(c.toDataURL('image/jpeg',0.85))};img.onerror=function(){res(dataUrl)};img.src=dataUrl})}
+function visionLLMChecked(dataUrl,retried){
+ return visionLLMRaw(dataUrl).then(function(r){
+  if(!isBg(r.zh))return r;
+  // 答成地板/墙面等背景:先裁画面中央65%重认主体(拍柜子被木纹带偏时靠这个纠正)
+  if(!retried)return centerCrop(dataUrl,0.65).then(function(crop){return visionLLMChecked(crop,true)});
+  var alt=(r.alt||[]).filter(function(a){return a&&!isBg(a)});
+  if(alt.length)return{zh:alt[0],en:'',alt:alt.slice(1),src:r.src};
+  throw new Error('没认出主体物体,请让物体占满画面中央再拍');
+ });
 }
 var mnP=null;
 function loadScript(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('模型加载失败'))};document.head.appendChild(s)})}
@@ -45,9 +58,9 @@ function localClassify(dataUrl){
   var en=preds[0].className.split(',')[0].trim();
   return gtx(en,'en','zh-CN').then(function(zh){return{zh:zh,en:en,alt:preds.slice(1).map(function(p){return p.className.split(',')[0]}),src:'本地模型初步识别(仅供参考)',prob:preds[0].probability}})});
 }
-function downscale(dataUrl,max){return new Promise(function(res){var img=new Image();img.onload=function(){var sc=Math.min(1,(max||512)/Math.max(img.width,img.height));var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.6))};img.onerror=function(){res(dataUrl)};img.src=dataUrl})}
-function visionFromDataUrl(dataUrl){return downscale(dataUrl,512).then(function(small){return visionLLM(small).catch(function(){return localClassify(small)})})}
-window.__batch5={visionLLM:visionLLM,localClassify:localClassify,compress:compress,visionFromDataUrl:visionFromDataUrl};
+function downscale(dataUrl,max){return new Promise(function(res){var img=new Image();img.onload=function(){var sc=Math.min(1,(max||512)/Math.max(img.width,img.height));var c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82))};img.onerror=function(){res(dataUrl)};img.src=dataUrl})}
+function visionFromDataUrl(dataUrl){return downscale(dataUrl,1024).then(function(small){return visionLLMChecked(small,false).catch(function(){return localClassify(small)})})}
+window.__batch5={visionLLM:function(d){return visionLLMChecked(d,false)},localClassify:localClassify,compress:compress,visionFromDataUrl:visionFromDataUrl};
 var LANGS=[['en','英文 English'],['zh-CN','中文'],['ja','日语 日本語'],['ko','韩语 한국어'],['fr','法语 Français'],['de','德语 Deutsch'],['es','西班牙语 Español'],['ru','俄语 Русский'],['ar','阿拉伯语'],['th','泰语'],['vi','越南语']];
 var btn=document.createElement('button');btn.textContent='📸 拍照识物翻译';btn.style.cssText='position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
 var panel=null,lastResult=null;
@@ -80,8 +93,8 @@ function open(){if(panel){panel.style.display='block';return}
  }
  $('b5file').onchange=function(){var f=this.files[0];if(!f)return;var t0=Date.now();lastResult=null;$('b5out').innerHTML='';
   prog(15,'压缩图片加速中…');
-  compress(f,512,0.6).then(function(dataUrl){$('b5img').src=dataUrl;prog(40,'视觉AI识别物体中…');
-   localModel().catch(function(){});return visionLLM(dataUrl).catch(function(e1){if(/413/.test(e1.message))return compress(f,384,0.5).then(function(small){prog(55,'图片过大已缩小重试…');return visionLLM(small)}).catch(function(e2){prog(60,'正在切换本地识别…');return localClassify(dataUrl)});prog(60,'正在切换本地识别…(首次需下载模型)');
+  compress(f,1024,0.82).then(function(dataUrl){$('b5img').src=dataUrl;prog(40,'视觉AI识别物体中…');
+   localModel().catch(function(){});return visionLLMChecked(dataUrl,false).catch(function(e1){if(/413/.test(e1.message))return compress(f,384,0.5).then(function(small){prog(55,'图片过大已缩小重试…');return visionLLMChecked(small,false)}).catch(function(e2){prog(60,'正在切换本地识别…');return localClassify(dataUrl)});prog(60,'正在切换本地识别…(首次需下载模型)');
     return localClassify(dataUrl)});
   }).then(function(r){lastResult=r;prog(90,'翻译中…');return render(r).then(function(){prog(100,'完成,用时 '+((Date.now()-t0)/1000).toFixed(1)+' 秒')})})
   .catch(function(e){prog(100,'识别失败');$('b5out').innerHTML='没识别出来:'+esc(e.message)+'。请让物体占满画面、光线充足再拍;或稍后再试(免费视觉通道可能限流)。'});

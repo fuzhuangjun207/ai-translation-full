@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   var AUTHOR = "MR FU";
-  var VERSION = "74";
+  var VERSION = "75";
   var SITE = "https://lumenhub.207282103.workers.dev";
   var REPO = "https://github.com/fuzhuangjun207/ai-translation-full";
   var SIGN_TEXT = "AI 全场景智能翻译 · 作者：MR FU · 协助开发：小言 · © 2026 MR FU 版权所有 · " + SITE;
