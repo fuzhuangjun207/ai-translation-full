@@ -1,0 +1,307 @@
+{
+  "pass": 49,
+  "fail": 3,
+  "bugs": [
+    {
+      "name": "首页加载即有 console/外网请求错误",
+      "detail": "7 console error, 7 外网失败; 例: https://cdn.npmmirror.com/packages/tesseract.js/5.1.1/files/dist/tesseract.min.js"
+    },
+    {
+      "name": "构建徽标占位符未替换",
+      "detail": "v79 · __BUILD_SHA__"
+    },
+    {
+      "name": "SW接管后刷新出现 pageerror",
+      "detail": "7 个, 例: SyntaxError: Unexpected token '<' (疑似 SW 对 tesseract CDN script 回退返回 HTML)"
+    },
+    {
+      "name": "纯空格输入后旧译文仍残留",
+      "detail": "输入=\"   \" 时页面仍显示上一条译文「你好」"
+    },
+    {
+      "name": "源语言=自动检测时点「交换语言」无任何变化/无提示",
+      "detail": "自动检测▾ -> 日语▾"
+    },
+    {
+      "name": "版本号不一致",
+      "detail": "首页徽标 v79, 设置中心文案「版本 v76」"
+    },
+    {
+      "name": "刚翻译的 hello 未出现在翻译历史",
+      "detail": "mock 翻译成功后历史页无 hello 记录(或未落库)"
+    },
+    {
+      "name": "目标语言选择刷新后不持久",
+      "detail": "刷新前目标=日语▾, 刷新后=自动检测▾"
+    },
+    {
+      "name": "body scrollWidth 超出移动视口",
+      "detail": "bodySW=488 innerWidth=390(可能有元素横向溢出,靠 zoom/overflow 掩盖)"
+    }
+  ],
+  "results": [
+    {
+      "name": "home: HTTP 200",
+      "status": "PASS",
+      "detail": "200"
+    },
+    {
+      "name": "home: title",
+      "status": "PASS",
+      "detail": "AI 全场景智能翻译"
+    },
+    {
+      "name": "home: 输入框可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 底部 tab「翻译」可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 底部 tab「对话」可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 底部 tab「拍照」可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 底部 tab「我的」可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: ☰更多按钮可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 本地资源无 404/失败",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 初始输入为空",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 0字+译文占位提示",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 空输入不发翻译请求",
+      "status": "PASS",
+      "detail": "reqs=0"
+    },
+    {
+      "name": "translate: 输入 hello 译文显示「你好」(mock)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "translate: 发出了翻译请求",
+      "status": "PASS",
+      "detail": "reqs=1"
+    },
+    {
+      "name": "translate: 字数统计 5 字",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "translate: 译文延迟落库到历史(localStorage)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 纯空格不持续发请求",
+      "status": "PASS",
+      "detail": "reqs=1"
+    },
+    {
+      "name": "empty: 清空后回到占位提示",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "empty: 清空后无残留重试请求",
+      "status": "PASS",
+      "detail": "reqs=1"
+    },
+    {
+      "name": "lang: 目标语言选择器打开",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "lang: 点选日语",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "lang: 目标语言切为日语",
+      "status": "PASS",
+      "detail": "自动检测▾ -> 日语▾"
+    },
+    {
+      "name": "more: 更多菜单打开",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "more: 菜单含「设置中心」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "more: 菜单含「AI智能中心」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "more: 菜单含「拍照识物」",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "more: 再点☰菜单关闭",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "theme: 设置页含外观主题",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "theme: 点选深空黑",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "theme: 主题已切换并写入 localStorage",
+      "status": "PASS",
+      "detail": "deepblack"
+    },
+    {
+      "name": "theme: 深空黑为 dark 模式",
+      "status": "PASS",
+      "detail": "dark"
+    },
+    {
+      "name": "settings: 更多→设置中心可点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "settings: 设置中心面板打开",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "ai: 更多→AI智能中心可点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "ai: AI智能中心面板打开",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "ai: 面板关闭按钮可点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "ai: 面板已关闭",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mine: 历史/收藏入口存在",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "name": "history: 入口可点",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "name": "history: 历史页打开",
+      "status": "FAIL",
+      "detail": ""
+    },
+    {
+      "name": "fav: 入口可点",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "fav: 收藏页打开",
+      "status": "PASS",
+      "detail": "共 0 条"
+    },
+    {
+      "name": "theme: 打开设置中心后主题选择器仍可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "photo: 拍照页+相机/相册入口存在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "photo: 文字翻译/识物翻译切换存在",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "photo: 相机 file input(accept=image,capture=environment)存在",
+      "status": "PASS",
+      "detail": "[{\"accept\":\"image/*\",\"capture\":\"environment\"},{\"accept\":\"image/*\",\"capture\":\"environment\"},{\"accept\":\"image/*\",\"capture\":null},{\"accept\":\".txt,.md,.csv,.json,.log,text/plain,text/markdown,text/csv,application/json\",\"capture\":null},{\"accept\":\"image/*\",\"capture\":null},{\"accept\":\".srt,.vtt,.txt\",\"capture\":null}]"
+    },
+    {
+      "name": "persist: 刷新后主题持久",
+      "status": "PASS",
+      "detail": "{\"a\":\"deepblack\",\"ls\":\"deepblack\"}"
+    },
+    {
+      "name": "mobile: 视口宽 390",
+      "status": "PASS",
+      "detail": "390"
+    },
+    {
+      "name": "mobile: 页面无横向滚动溢出",
+      "status": "PASS",
+      "detail": "docSW=390 docCW=390"
+    },
+    {
+      "name": "mobile: 输入框完整落在视口内",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "e2e: 全流程无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "origin": "http://127.0.0.1:42743/",
+  "root": "/tmp/s02wt/s01-v4/source",
+  "at": "2026-12-13T17:46:39.948Z"
+}

@@ -1,0 +1,370 @@
+S03 EXISTING TESTS LOG
+date: 2026-12-13T17:39:00.499051+00:00
+cwd/tests_dir: /tmp/s02wt/s01-v4/tests
+command per file: PLAYWRIGHT_PATH=/home/hatch/workspace/ui-tools/node_modules/playwright node <file>   (run individually, sequential, timeout=180s each)
+node: v24.22.1
+note: no code changed, nothing committed, gh-pages untouched. s02-browser.cjs overwrites ../s02-consent-dialog.png as a side effect; original backed up before run and restored after (see end).
+total .cjs files: 14 (incl. 1 helper playwright-loader.cjs)
+
+================================================================================
+FILE: assets-scan.cjs
+TYPE: static/node (no mock, no browser)
+RESULT: PASS  exit=0  duration=0.11s
+--- stdout ---
+FILE index-ByxmakCm.js bytes=479475 sha256=076bf11ffacc83fd8b97effd5ac0747858f66631731fab424be0a5bf55257e98
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=4 sessionStorage=0 sourceMappingURL=0
+FILE index-Co7-TMXQ.css bytes=35727 sha256=aa15b00b3322f7777262bced144cf227d7662d2a723df9c4656a2e5f67e395c6
+PASS assets无proai.settings :: 0
+PASS assets无proai.key :: 0
+PASS assets无__keyStore :: 0
+PASS assets无indexedDB :: 0
+PASS assets无eval( :: 0
+INFO localStorage出现=0 sessionStorage=0 sourceMappingURL=0
+NOTE assets为React预构建压缩bundle,无sourcemap,无法逐行对应源码;正则扫描不能证明无运行时拼接键名/编码还原。
+ASSETS SCAN PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: d4-fixture-test.cjs
+TYPE: static/node fixture (spawns d4-static-scan on clean+temp-evil source; no mock, no browser)
+RESULT: PASS  exit=0  duration=0.46s
+--- stdout ---
+PASS R1 键名字面量仅 key-store.js :: NONE
+PASS R2 key-store 无空 catch :: NONE
+PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
+PASS R4 key-store 外无直接写/删 Key 键 :: NONE
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+PASS R7 无拆分/拼接 Key 键名片段 :: NONE
+PASS R8 无 eval/Function/括号式存储访问 :: NONE
+PASS R9 无别名解构 __keyStore 异步方法 :: NONE
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN PASS
+
+clean exit=0
+FAIL R1 键名字面量仅 key-store.js :: evil.js:1 proai.settings.v1
+PASS R2 key-store 无空 catch :: NONE
+FAIL R3 异步 Key 操作均 await/return/then/catch :: evil.js:2 clearKey 未等待/未处理
+FAIL R4 key-store 外无直接写/删 Key 键 :: evil.js 直接写 Key 键: localStorage.setItem('proai.settings.v1','x')
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+FAIL R7 无拆分/拼接 Key 键名片段 :: evil.js:1 片段 proai.; evil.js:1 片段 settings.v1; evil.js:3 片段 proai.; evil.js:3 片段 settings.v1; evil.js:3 疑似拼接键名
+FAIL R8 无 eval/Function/括号式存储访问 :: evil.js:3 括号式存储访问; evil.js:5 eval/Function
+FAIL R9 无别名解构 __keyStore 异步方法 :: evil.js:4 解构别名异步方法
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN FAIL 6
+
+evil exit=1
+PASS evil fixture correctly FAIL
+TOTAL PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: d4-static-scan.cjs
+TYPE: static/node scan (no mock, no browser)
+RESULT: PASS  exit=0  duration=0.19s
+--- stdout ---
+PASS R1 键名字面量仅 key-store.js :: NONE
+PASS R2 key-store 无空 catch :: NONE
+PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
+PASS R4 key-store 外无直接写/删 Key 键 :: NONE
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+PASS R7 无拆分/拼接 Key 键名片段 :: NONE
+PASS R8 无 eval/Function/括号式存储访问 :: NONE
+PASS R9 无别名解构 __keyStore 异步方法 :: NONE
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: ocr-vision-once.cjs
+TYPE: mock (vm sandbox + mock fetch/vision response, fake key; no browser, no real network)
+RESULT: PASS  exit=0  duration=0.11s
+--- stdout ---
+PASS 普通英文海报: 段数2 请求1次 3ms
+PASS 多段说明书: 段数2 请求1次 2ms
+PASS 小字体: 段数1 请求1次 2ms
+PASS 中英混合: 段数2 请求1次 1ms
+PASS 底部文字: 段数2 请求1次 2ms
+PASS 倾斜光线: 段数1 请求1次 1ms
+PASS 长段落: 段数1 请求1次 2ms
+PASS 去重: 重复段只留一份(2段)
+PASS 防复制冒充: 英文原文不当中文译文
+PASS Gemini原生端点+x-goog-api-key
+PASS inline_data图片+temp0+8192tokens+JSON模式
+PASS 提示词含完整/顺序/去重/禁止凭空
+
+12/12 PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: playwright-loader.cjs
+TYPE: HELPER, not a test (Playwright loader module; running it alone only defines/exports loadPlaywright)
+RESULT: N/A-HELPER  exit=0  duration=0.08s
+--- stdout ---
+(empty)
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-final-test.cjs
+TYPE: mock (vm sandbox, fake storage/fault injection; no browser)
+RESULT: PASS  exit=0  duration=2.41s
+--- stdout ---
+PASS A session保存刷新恢复
+PASS A memory刷新失效无残留
+PASS A encrypted保存刷新锁定解锁换Key无口令拒绝
+PASS A 非敏感保留密文+口令错拒绝
+PASS B 迁移SS写失败保留明文警告刷新持续
+PASS B 迁移SS回读异值保留明文
+PASS D 迁移双副本中断续清理幂等
+PASS C 迁移冲突双保留
+PASS B session保存SS失败旧权威不变
+PASS B 加密写失败旧密文不变
+PASS B 清除remove失败明确失败Key仍在
+PASS B 存储不可用清除/保存失败
+PASS A 清除成功四处空刷新无Key
+PASS D 导入journal中断恢复回滚含删新增键
+PASS A/B 导入成功删journal/失败回滚
+PASS B 导入journal写失败不开始
+PASS C 并发保存串行最终一致
+PASS B 设置损坏不覆盖区分状态
+PASS B 解锁删SS失败不回退旧Key警告
+PASS C 切模式三两切换权威唯一
+TOTAL 20 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-import-integration.cjs
+TYPE: browser (Playwright Chromium, real page/file import via local http server)
+RESULT: PASS  exit=0  duration=15.00s
+--- stdout ---
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS 真实文件导入成功:设置恢复+Key保留+提示
+PASS 导入写入失败:回滚旧值+Key保留+失败提示
+PASS journal中断恢复:刷新后数据回滚+界面明确提示已回滚
+PASS pro-ai设置面板显示journal恢复回滚提示
+PASS 导入前快照getItem异常:导入不开始+原数据不变+明确失败提示
+TOTAL 5 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-old41-gap.cjs
+TYPE: mixed mock+browser (vm scenarios + Playwright Chromium real page)
+RESULT: PASS  exit=0  duration=16.01s
+--- stdout ---
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS 1会话结束后Key失效
+PASS 4导入回滚后刷新重新解锁
+PASS 5加密锁定空Key改非敏感保留
+PASS 6切会话写入失败原加密不变
+PASS 3设置风险文案正确
+PASS 2导出不含Key密码哈希盐
+PASS 7数据面板清除失败UI明确提示不误报
+PASS 3b设置界面风险文案真实浏览器可见
+PASS 3c真实首页入口进设置风险文案可见
+PASS 3d移动端服务商始终可见切换显示BYOK
+PASS 3e真实入口加密保存刷新锁定错对口令解锁
+TOTAL 11 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-s02-integration.cjs
+TYPE: mock (vm sandbox, recording fetch stub; no browser, no real network)
+RESULT: PASS  exit=0  duration=0.10s
+--- stdout ---
+PASS A/C 旧settings.apiKey迁移失败:getSettings().apiKey为空,旧明文保留,明确警告
+  [net:A迁移失败后] total=0 gemini=0 free=0 dialogs=0
+PASS D/E A迁移失败:识图+OCR+文本对话总网络请求=0,不用旧Key请求Gemini,不绕过授权发免费第三方
+  [net:A迁移成功识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+  [net:A迁移成功OCR+对话后] total=3 gemini=3 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent,https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent,https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS F A重试迁移成功:恢复识图,恰1次Gemini请求且鉴权头=迁移后会话Key,免费=0
+PASS B/C 旧persistentKey迁移失败:getSettings().apiKey为空,旧明文保留
+  [net:B迁移失败后] total=0 gemini=0 free=0 dialogs=0
+PASS D/E B迁移失败:识图+OCR+文本对话总网络请求=0,免费第三方=0
+  [net:B迁移成功识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS F B重试迁移成功:恢复识图,恰1次Gemini请求,旧明文已删,免费=0
+  [net:G冲突识图后] total=1 gemini=1 free=0 dialogs=0 urls=https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+PASS G 冲突:有效会话Key不被旧明文覆盖,识图请求只用会话Key,两份均保留
+INTEGRATION TOTAL 7 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-storage-security.cjs
+TYPE: mock (vm sandbox, fake storage; no browser)
+RESULT: PASS  exit=0  duration=0.52s
+--- stdout ---
+PASS 1 新安装默认session
+PASS 2 未指定模式仍session且localStorage无明文
+PASS 2b persistent入参降级session不写明文
+PASS 3 保存刷新同会话可用
+PASS 4 新浏览器会话不恢复旧Key
+PASS 5 localStorage所有键无明文(session/memory)
+PASS 6 加密长期只存密文
+PASS 7 解锁后才能用加密Key
+PASS 8 旧settings明文迁移后删除
+PASS 8b 旧persistent明文迁移后删除
+PASS 9 迁移失败明确警告不误报
+PASS 9b 清除失败明确报错
+PASS 10 旧settings明文迁移失败apiKey不返回明文且零请求
+PASS 11 旧persistent明文迁移失败apiKey不返回明文且零请求
+PASS 12 冲突两份不覆盖会话Key可用旧明文不用
+PASS 12b persistent冲突两份不覆盖
+PASS 13 重试迁移成功后恢复使用
+PASS 13b persistent重试迁移成功后恢复使用
+TOTAL 18 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s01-v4-regression.cjs
+TYPE: mock (vm sandbox; no browser)
+RESULT: PASS  exit=0  duration=0.19s
+--- stdout ---
+PASS 正常导入登记键写入成功
+PASS 未登记键写入被拒且回滚
+PASS settingsSnapshot为null导入未开始
+PASS 计划snapshot缺键导入未开始
+PASS 计划snapshot多键/重复/Key键被拒
+PASS 快照过期与当前不一致终止
+PASS 设置快照不一致终止
+PASS 损坏journal不误报恢复且保留
+PASS 有效journal中断恢复回滚验证
+PASS journal回滚写入失败不报恢复成功
+PASS 并发导入串行第二快照过期被拒
+PASS 并发保存与导入串行一致
+PASS writeKey非字符串被拒回滚
+PASS settingsSnapshot截断/缺字段journal恢复失败保留原数据与journal
+PASS settingsSnapshot缺字段导入计划被拒未开始
+PASS clear故障注入[local getItem异常×clearKey]双边set/remove总调用0原数据不变
+PASS clear故障注入[local getItem异常×clearAll]双边set/remove总调用0原数据不变
+PASS clear故障注入[session getItem异常×clearKey]双边set/remove总调用0原数据不变
+PASS clear故障注入[session getItem异常×clearAll]双边set/remove总调用0原数据不变
+TOTAL 19 PASS 0 FAIL
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s02-browser.cjs
+TYPE: browser+stub (Playwright Chromium real DOM; injected fetch stub + fake key, no real network)
+RESULT: PASS  exit=0  duration=2.52s
+--- stdout ---
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+PASS browser: deny button -> exact stop wording
+PASS browser: deny -> 0 free requests
+PASS browser: once button -> recognized via free channel
+PASS browser: once grant not persisted
+PASS browser: session button -> revoke button visible
+PASS browser: session grant covers subsequent (no dialog)
+PASS browser: revoke click clears grant
+PASS browser: after revoke dialog asks again
+PASS browser: new tab (session cleared) asks again, 0 free requests
+S02 BROWSER TEST 9/9 PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: s02-fallback-consent.cjs
+TYPE: mock (vm sandbox, fetch mock; no browser, no real network)
+RESULT: PASS  exit=0  duration=0.21s
+--- stdout ---
+PASS own-key attempted first
+PASS no free-channel request without consent
+PASS stop wording: 未发送给免费第三方，识别已停止
+PASS consent dialog shown once per sequence
+PASS after one-time consent free channel used
+PASS one-time grant expired after sequence
+PASS one-time grant NOT persisted in sessionStorage
+PASS next recognition asks again
+PASS concurrent: both eventually recognized
+PASS concurrent: one-time grant did NOT cover second photo (dialogs=2)
+PASS concurrent: second photo denied stops
+PASS concurrent: denied photo made 0 free requests (total free=1 from first)
+PASS session grant covers subsequent recognition
+PASS session mode recorded
+PASS sessionGrant true
+PASS revoke button visible in UI after session grant
+PASS revoke clears grant immediately
+PASS revoke button removed after revoke
+PASS after revoke next recognition asks again
+PASS storage unavailable: current photo still allowed once
+PASS storage unavailable: grant NOT claimed saved
+PASS storage unavailable: explicit downgrade notice
+PASS storage unavailable: next recognition asks again
+PASS before close: session grant active
+PASS after browser close (session cleared): asks again, 0 free requests
+PASS deny then next photo re-asks and one-time succeeds (no denied residue)
+PASS free all-429: own-key once, free requests exactly 2 then stop (no retry burn) (ownCalls=1, freeCalls=2)
+PASS gemini own-key success returns result
+PASS gemini AQ key: exactly 1 request to native generateContent endpoint
+PASS gemini request: x-goog-api-key header (no Bearer) + inline_data image part
+PASS gemini success: OVH/free calls=0, no consent dialog
+PASS gemini fail + deny: consent asked, free calls=0
+PASS gemini fail + once: re-asked, free requests capped at 2
+PASS quota exhausted: explicit message, stopped, no infinite retry
+PASS gemini selected but no key: explicit incomplete error
+PASS gemini incomplete: zero network requests (photo not sent anywhere)
+PASS provider=free: free chain only, leftover key not used
+PASS providers retained: gemini/openai/deepseek/qwen/custom presets
+PASS gemini 2.5 model 404: auto-fallback to gemini-3.5-flash-lite succeeds
+PASS gemini model fallback success: free calls=0, no consent dialog
+PASS preset + text fallback model = gemini-3.5-flash-lite
+S02 TEST 41/41 PASS
+--- stderr ---
+(empty)
+
+================================================================================
+FILE: smoke.cjs
+TYPE: browser (Playwright Chromium, real page via local http server)
+RESULT: PASS  exit=0  duration=2.63s
+--- stdout ---
+playwright resolved via: /home/hatch/workspace/ui-tools/node_modules/playwright
+{"saveOk":true,"a":"SMOKE","clearOk":true,"b":"","hasKey":false,"residue":{"settingsRaw":"{\"provider\":\"custom\",\"baseURL\":\"https://x\",\"model\":\"m\",\"freeEnabled\":true,\"keyStorageMode\":\"session\"}","sessionRaw":null,"encRaw":null},"w":[]}
+pageerrors []
+PASS smoke: 无pageerror+保存成功+清除成功+无残留
+--- stderr ---
+(empty)
+
+================================================================================
+SUMMARY
+PASS       exit=0                0.11s  assets-scan.cjs  [static/node (no mock, no browser)]
+PASS       exit=0                0.46s  d4-fixture-test.cjs  [static/node fixture (spawns d4-static-scan on clean+temp-evil source; no mock, no browser)]
+PASS       exit=0                0.19s  d4-static-scan.cjs  [static/node scan (no mock, no browser)]
+PASS       exit=0                0.11s  ocr-vision-once.cjs  [mock (vm sandbox + mock fetch/vision response, fake key; no browser, no real network)]
+N/A-HELPER exit=0                0.08s  playwright-loader.cjs  [HELPER, not a test (Playwright loader module; running it alone only defines/exports loadPlaywright)]
+PASS       exit=0                2.41s  s01-final-test.cjs  [mock (vm sandbox, fake storage/fault injection; no browser)]
+PASS       exit=0               15.00s  s01-import-integration.cjs  [browser (Playwright Chromium, real page/file import via local http server)]
+PASS       exit=0               16.01s  s01-old41-gap.cjs  [mixed mock+browser (vm scenarios + Playwright Chromium real page)]
+PASS       exit=0                0.10s  s01-s02-integration.cjs  [mock (vm sandbox, recording fetch stub; no browser, no real network)]
+PASS       exit=0                0.52s  s01-storage-security.cjs  [mock (vm sandbox, fake storage; no browser)]
+PASS       exit=0                0.19s  s01-v4-regression.cjs  [mock (vm sandbox; no browser)]
+PASS       exit=0                2.52s  s02-browser.cjs  [browser+stub (Playwright Chromium real DOM; injected fetch stub + fake key, no real network)]
+PASS       exit=0                0.21s  s02-fallback-consent.cjs  [mock (vm sandbox, fetch mock; no browser, no real network)]
+PASS       exit=0                2.63s  smoke.cjs  [browser (Playwright Chromium, real page via local http server)]
+TESTS: 13  PASS=13  FAIL=0
+HELPER: 1 (playwright-loader.cjs, exit=0)
+ALL .cjs: 14
+
+POST-RUN RESTORE/STATUS
+s02-consent-dialog.png restored from pre-run backup; sha256=d2d81895cd90328f5cdbe055c8656bf3aca2d5ba30e54adaf14e7303bb09c464 (pre-run d2d81895cd90328f5cdbe055c8656bf3aca2d5ba30e54adaf14e7303bb09c464)
+git branch: s02-fix
+git status --porcelain:
+?? s01-v4/S03_EXISTING_TESTS_LOG.txt
+(only untracked S03 log expected; nothing committed, gh-pages untouched)
