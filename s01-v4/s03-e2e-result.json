@@ -1,11 +1,7 @@
 {
-  "pass": 58,
+  "pass": 63,
   "fail": 0,
   "bugs": [
-    {
-      "name": "首页加载即有 console/外网请求错误",
-      "detail": "7 console error, 14 外网失败; 例: HTTP504 https://cdn.npmmirror.com/packages/tesseract.js/5.1.1/files/dist/tesseract.min.js"
-    },
     {
       "name": "body scrollWidth 超出移动视口",
       "detail": "bodySW=488 innerWidth=390(可能有元素横向溢出,靠 zoom/overflow 掩盖)"
@@ -63,6 +59,16 @@
       "detail": ""
     },
     {
+      "name": "home: 无 console/外网请求错误(bug1 首页不预加载OCR)",
+      "status": "PASS",
+      "detail": "0 console error, 0 外网失败; 例: "
+    },
+    {
+      "name": "home: SW接管后刷新无 pageerror(bug3)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
       "name": "empty: 初始输入为空",
       "status": "PASS",
       "detail": ""
@@ -103,22 +109,12 @@
       "detail": "reqs=1"
     },
     {
-      "name": "empty: 纯空格译文卡已清空(历史项不算残留)",
+      "name": "empty: 纯空格后译文卡无旧译文残留(bug4)",
       "status": "PASS",
-      "detail": "译文\n\n译文会显示在这里\n切换语气或场景，还能对比多个译文版本"
+      "detail": "译文 译文会显示在这里 切换语气或场景，还能对比多个译文版本"
     },
     {
-      "name": "empty: 变体[\" \"]无旧译文",
-      "status": "PASS",
-      "detail": ""
-    },
-    {
-      "name": "empty: 变体[\"  \\t \"]无旧译文",
-      "status": "PASS",
-      "detail": ""
-    },
-    {
-      "name": "empty: 变体[\"\"]无旧译文",
+      "name": "empty: 纯空格字数计为 0 字(bug4)",
       "status": "PASS",
       "detail": ""
     },
@@ -148,9 +144,9 @@
       "detail": "自动检测▾ -> 日语▾"
     },
     {
-      "name": "lang: 交换语言生效",
+      "name": "lang: 源=自动检测时交换生效(日语↔中文)(bug5)",
       "status": "PASS",
-      "detail": "日语▾ -> 中文▾"
+      "detail": "自动检测▾/日语▾ => 日语▾/中文▾"
     },
     {
       "name": "more: 更多菜单打开",
@@ -208,6 +204,16 @@
       "detail": ""
     },
     {
+      "name": "settings: 设置中心版本文案与首页徽标一致(bug6)",
+      "status": "PASS",
+      "detail": "徽标 v83 · 文案「版本 v83」"
+    },
+    {
+      "name": "settings: 功能指南主题数量文案为 7 套(bug6)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
       "name": "ai: 更多→AI智能中心可点",
       "status": "PASS",
       "detail": ""
@@ -253,9 +259,9 @@
       "detail": "共 0 条"
     },
     {
-      "name": "theme: 打开设置中心后主题选择器仍可见",
+      "name": "theme: 打开设置中心后主题选择器仍可见且不在功能指南内(bug9)",
       "status": "PASS",
-      "detail": ""
+      "detail": "{\"vis\":true,\"inGuide\":false}"
     },
     {
       "name": "photo: 拍照页+相机/相册入口存在",
@@ -278,6 +284,11 @@
       "detail": "{\"a\":\"deepblack\",\"ls\":\"deepblack\"}"
     },
     {
+      "name": "persist: 刷新后目标语言持久(bug7)",
+      "status": "PASS",
+      "detail": "日语▾/中文▾ => 自动检测▾/中文▾"
+    },
+    {
       "name": "mobile: 视口宽 390",
       "status": "PASS",
       "detail": "390"
@@ -298,12 +309,22 @@
       "detail": ""
     },
     {
-      "name": "theme: 先开设置中心后主题选择器仍可见",
+      "name": "lang: 两边自动检测交换给出提示(bug5)",
       "status": "PASS",
       "detail": ""
+    },
+    {
+      "name": "persist: 目标语言日语刷新后持久(bug7)",
+      "status": "PASS",
+      "detail": "自动检测▾/日语▾"
+    },
+    {
+      "name": "theme: 先开设置中心后主题选择器仍可见且不在功能指南内(bug9)",
+      "status": "PASS",
+      "detail": "{\"vis\":true,\"inGuide\":false}"
     }
   ],
-  "origin": "http://127.0.0.1:34757/",
-  "root": "/tmp/s03wt/s01-v4/source",
-  "at": "2026-12-13T18:00:28.862Z"
+  "origin": "http://127.0.0.1:38691/",
+  "root": "/tmp/s03final/s01-v4/source",
+  "at": "2026-12-13T18:04:13.777Z"
 }

@@ -2,7 +2,10 @@
  * 覆盖: 首页加载+console错误 / 输入翻译+空输入 / 语言切换 / 更多菜单 /
  *       主题切换 / 设置中心+AI智能中心面板 / 历史+收藏入口 / 拍照入口 /
  *       刷新持久 / 移动视口(390x844)。
- * 只测不修: 功能断言失败 -> FAIL(exit 1); 疑似 bug -> BUG 列表记录不判失败。
+ * S03 修复回归: bug4/5/6/7/9 已修, 改为硬断言(FAIL exit 1);
+ * 第三轮 bug1(首页预加载 Tesseract)/bug3(SW 回退 HTML)已修, 同转硬断言
+ * (专项见 s03-sw-ocr.cjs);bug2(__BUILD_SHA__占位)/8(body横向溢出)
+ * 仍只记录不修, 进 BUG 列表不判失败(见 S03_FIX_REPORT.md)。
  * 翻译接口用 route mock(google/mymemory 返回"你好"), 不依赖外网;
  * 首页 console 阶段不 mock, 真实记录外网 CDN 失败。
  * 运行: PLAYWRIGHT_PATH=<playwright路径> node tests/s03-e2e.cjs
@@ -95,19 +98,19 @@ async function goMineMain(pg) {
     ok(localBad.length === 0, 'home: 本地资源无 404/失败', localBad.join(' | '));
     console.log('INFO home console errors(' + consoleErrs.length + '):', JSON.stringify(consoleErrs.slice(0, 10)));
     console.log('INFO home external failures(' + extFail.length + '):', JSON.stringify(extFail.slice(0, 10)));
-    if (consoleErrs.length || extFail.length)
-      bug('首页加载即有 console/外网请求错误', consoleErrs.length + ' console error, ' + extFail.length + ' 外网失败; 例: ' + (extFail[0] || consoleErrs[0] || ''));
+    ok(extFail.length === 0 && consoleErrs.length === 0, 'home: 无 console/外网请求错误(bug1 首页不预加载OCR)',
+      consoleErrs.length + ' console error, ' + extFail.length + ' 外网失败; 例: ' + (extFail[0] || consoleErrs[0] || ''));
     const badge = await pg.evaluate(() => document.body.innerText.match(/v\d+ · \S+/)?.[0] || '');
     console.log('INFO build badge:', badge);
     if (/__BUILD_SHA__|__\w+__/.test(badge)) bug('构建徽标占位符未替换', badge);
-    // SW 接管后刷新: 记录 pageerror(疑似 SW 把 index.html 回退给 CDN script)
+    // SW 接管后刷新: bug3 已修,硬断言无 pageerror(SW 不再把 index.html 回退给 script)
     const swState = await pg.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration().catch(() => null); return { controller: !!navigator.serviceWorker.controller, state: r && r.active && r.active.state }; }).catch(() => ({}));
     console.log('INFO serviceWorker:', JSON.stringify(swState));
     const peBefore = pageErrs.length;
     await pg.reload({ waitUntil: 'load' }).catch(() => {}); await pg.waitForTimeout(3000);
     const peReload = pageErrs.slice(peBefore);
     console.log('INFO reload pageerrors(' + peReload.length + '):', JSON.stringify(peReload.slice(0, 5)));
-    if (peReload.length) bug('SW接管后刷新出现 pageerror', peReload.length + ' 个, 例: ' + peReload[0] + ' (疑似 SW 对 tesseract CDN script 回退返回 HTML)');
+    ok(peReload.length === 0, 'home: SW接管后刷新无 pageerror(bug3)', peReload.join(' | '));
     await ctx.close();
   }
 
@@ -144,9 +147,10 @@ async function goMineMain(pg) {
   await ta.fill('   '); await pg.waitForTimeout(1500);
   const reqWs = translateReqs; await pg.waitForTimeout(1000);
   ok(translateReqs === reqWs, 'empty: 纯空格不持续发请求', 'reqs=' + translateReqs);
-  const wsCard = await pg.evaluate(() => { const c = document.querySelector('section[aria-label="译文"]'); return c ? c.innerText : ''; });
-  ok(!wsCard.includes('你好') && wsCard.includes('译文会显示在这里'), 'empty: 纯空格译文卡已清空(历史项不算残留)', wsCard.slice(0,60));
-  for (const v of [' ', '  \t ', '']) { await ta.fill(v); await pg.waitForTimeout(600); const c2 = await pg.evaluate(() => { const c=document.querySelector('section[aria-label="译文"]'); return c?c.innerText:''; }); ok(!c2.includes('你好'), 'empty: 变体['+JSON.stringify(v)+']无旧译文'); }
+  // bug4 回归: 译文卡须回到占位且不含旧译文; 全页「你好」可能来自「最近使用」历史项, 不算残留
+  const wsResult = await pg.evaluate(() => { const sec = document.querySelector('section[aria-label="译文"]'); return sec ? sec.innerText : ''; });
+  ok(wsResult.includes('译文会显示在这里') && !wsResult.includes('你好'), 'empty: 纯空格后译文卡无旧译文残留(bug4)', wsResult.replace(/\s+/g, ' ').slice(0, 60));
+  ok(await hasText(pg, '0 字'), 'empty: 纯空格字数计为 0 字(bug4)');
   await ta.fill(''); await pg.waitForTimeout(1200);
   ok(await hasText(pg, '0 字') && await hasText(pg, '译文会显示在这里'), 'empty: 清空后回到占位提示');
   const reqClr = translateReqs; await pg.waitForTimeout(1000);
@@ -163,8 +167,8 @@ async function goMineMain(pg) {
   await pg.getByLabel('交换语言').click(); await pg.waitForTimeout(700);
   const langsSwap = await langBtns();
   console.log('INFO swap:', langs.join('/'), '=>', langsSwap.join('/'));
-  if (langsSwap.join() === langs.join()) bug('源语言=自动检测时点「交换语言」无任何变化/无提示', langs.join(' -> '));
-  else ok(true, 'lang: 交换语言生效', langsSwap.join(' -> '));
+  ok(langsSwap.join() !== langs.join() && langsSwap[0].includes('日语') && langsSwap[1].includes('中文'),
+    'lang: 源=自动检测时交换生效(日语↔中文)(bug5)', langs.join('/') + ' => ' + langsSwap.join('/'));
 
   // 更多菜单
   await pg.click('#moreBtn'); await pg.waitForTimeout(700);
@@ -197,7 +201,11 @@ async function goMineMain(pg) {
   ok(await hasText(pg, '设置中心') && await hasText(pg, '基础设置'), 'settings: 设置中心面板打开');
   const verTxt = await pg.evaluate(() => (document.body.innerText.match(/版本 v\d+/) || [])[0] || '');
   console.log('INFO 设置中心版本文案:', verTxt);
-  if (verTxt && !/v82/.test(verTxt)) bug('版本号不一致', '首页徽标 v82, 设置中心文案「' + verTxt + '」');
+  const badgeVer = await pg.evaluate(() => (document.body.innerText.match(/v\d+ ·/) || [''])[0]);
+  ok(!!verTxt && !!badgeVer && verTxt.includes(badgeVer.replace(' ·', '')),
+    'settings: 设置中心版本文案与首页徽标一致(bug6)', '徽标 ' + badgeVer + ' 文案「' + verTxt + '」');
+  const guideTxt = await pg.evaluate(() => document.body.textContent || '');
+  ok(guideTxt.includes('7 套配色') && !guideTxt.includes('8 套配色'), 'settings: 功能指南主题数量文案为 7 套(bug6)');
   await clickBtn(pg, '关闭'); await pg.waitForTimeout(600);
 
   // AI 智能中心面板
@@ -228,9 +236,8 @@ async function goMineMain(pg) {
   await clickBtn(pg, '设置'); await pg.waitForTimeout(1500);
   const pickerState = await pg.evaluate(() => { const e = document.getElementById('themePicker'); return e ? { vis: !!e.offsetParent, inGuide: !!e.closest('#featureGuideCard') } : null; });
   console.log('INFO themePicker after settings-center:', JSON.stringify(pickerState));
-  if (!pickerState || !pickerState.vis)
-    bug('打开设置中心后再进我的→设置, 外观主题选择器消失', 'themePicker=' + JSON.stringify(pickerState) + '; themes.js inject() 误匹配功能指南里的"外观模式"文案把选择器注入隐藏 DETAILS, 且因 #themePicker 已存在永不重注入');
-  else ok(true, 'theme: 打开设置中心后主题选择器仍可见');
+  ok(!!pickerState && pickerState.vis && !pickerState.inGuide,
+    'theme: 打开设置中心后主题选择器仍可见且不在功能指南内(bug9)', JSON.stringify(pickerState));
 
   // 拍照入口存在(只验入口, 不开相机)
   await pg.getByLabel('拍照', { exact: true }).click(); await pg.waitForTimeout(1000);
@@ -248,8 +255,8 @@ async function goMineMain(pg) {
   await pg.getByLabel('翻译', { exact: true }).click().catch(() => {}); await pg.waitForTimeout(600);
   const langAfterReload = await langBtns();
   console.log('INFO lang persist:', langBeforeReload.join('/'), '=> reload =>', langAfterReload.join('/'));
-  if (langBeforeReload[1] && langAfterReload[1] && langBeforeReload[1] !== langAfterReload[1])
-    bug('目标语言选择刷新后不持久', '刷新前目标=' + langBeforeReload[1] + ', 刷新后=' + langAfterReload[1]);
+  ok(!!langBeforeReload[1] && langAfterReload[1] === langBeforeReload[1] && !langAfterReload[1].includes('自动检测'),
+    'persist: 刷新后目标语言持久(bug7)', langBeforeReload.join('/') + ' => ' + langAfterReload.join('/'));
 
   // 移动视口
   const vp = await pg.evaluate(() => ({
@@ -270,6 +277,15 @@ async function goMineMain(pg) {
     const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const p3 = await ctx3.newPage();
     await p3.goto(origin, { waitUntil: 'load' }); await p3.waitForTimeout(2500);
+    // bug5: 两边自动检测时点交换须有明确提示, 不得静默无反应
+    await p3.getByLabel('交换语言').click(); await p3.waitForTimeout(700);
+    ok(await hasText(p3, '两边都是自动检测'), 'lang: 两边自动检测交换给出提示(bug5)');
+    // bug7: 选日语后刷新仍为日语
+    await p3.getByLabel('目标语言').click(); await p3.waitForTimeout(700);
+    await clickBtn(p3, '日语'); await p3.waitForTimeout(700);
+    await p3.reload({ waitUntil: 'load' }); await p3.waitForTimeout(2500);
+    const p3Langs = await p3.evaluate(() => [...document.querySelectorAll('button[aria-label="源语言"],button[aria-label="目标语言"]')].map(e => e.innerText.trim()));
+    ok(!!p3Langs[1] && p3Langs[1].includes('日语'), 'persist: 目标语言日语刷新后持久(bug7)', p3Langs.join('/'));
     await p3.click('#moreBtn'); await p3.waitForTimeout(600);
     await clickBtn(p3, '⚙️ 设置中心'); await p3.waitForTimeout(1000);
     await clickBtn(p3, '关闭'); await p3.waitForTimeout(600);
@@ -277,9 +293,8 @@ async function goMineMain(pg) {
     await clickBtn(p3, '设置'); await p3.waitForTimeout(1800);
     const st = await p3.evaluate(() => { const e = document.getElementById('themePicker'); return e ? { vis: !!e.offsetParent, inGuide: !!e.closest('#featureGuideCard') } : null; });
     console.log('INFO phase3 themePicker:', JSON.stringify(st));
-    if (!st || !st.vis)
-      bug('先打开设置中心再进我的→设置, 外观主题选择器消失', 'themePicker=' + JSON.stringify(st) + '; themes.js inject() 误匹配功能指南里的"外观模式"文案, 把选择器注入隐藏 DETAILS(#featureGuideCard), 且因 #themePicker 已存在永不重注入');
-    else ok(true, 'theme: 先开设置中心后主题选择器仍可见');
+    ok(!!st && st.vis && !st.inGuide,
+      'theme: 先开设置中心后主题选择器仍可见且不在功能指南内(bug9)', JSON.stringify(st));
     await ctx3.close();
   }
 

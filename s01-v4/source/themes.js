@@ -65,19 +65,32 @@
     wrap.innerHTML='<div class="deep-orb"><span>文A</span></div>';
     header.parentElement.insertBefore(wrap,header.nextSibling);
   }
-  function visible(el){if(!el)return false;if(el.closest("details:not([open]),[hidden],#featureGuideCard"))return false;var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=="hidden";}
   function inject(){
     ensureOrb();
-    var existing=document.getElementById("themePicker");
-    if(existing&&visible(existing))return;
-    if(existing)existing.remove();
+    /* S03 bug9: 只认设置页里可见的、文本恰为「外观模式」的标签;
+       功能指南里的「外观模式 / 语速 / 发音人」等文案不得误匹配,
+       否则选择器会被注入折叠的 DETAILS(#featureGuideCard) 后消失。 */
     var els=document.querySelectorAll("p,div,span,h1,h2,h3");
+    var anchor=null,card=null;
     for(var i=0;i<els.length;i++){
-      if(visible(els[i])&&((els[i].textContent||"").trim()==="外观模式"||(els[i].textContent||"").indexOf("外观模式")>=0&&els[i].children.length<3)){
-        var card=els[i].closest(".card")||els[i].parentElement;
-        if(card&&!card.querySelector("#themePicker")){var note=document.createElement("p");note.id="appearanceModeNote";note.textContent="明暗已由下方「外观主题」统一决定，此处跟随系统/浅色/深色不再独立生效。";note.style.cssText="font-size:12px;opacity:.72;margin:4px 0 0;line-height:1.6";els[i].parentElement&&els[i].parentElement.appendChild(note);card.appendChild(picker());return;}
-      }
+      var e=els[i];
+      if((e.textContent||"").trim()!=="外观模式")continue;
+      if(e.closest("#featureGuideCard,details,.fg-item"))continue;
+      if(!e.offsetParent||e.getBoundingClientRect().width===0)continue;
+      var c=e.closest(".card");
+      if(!c||!c.offsetParent)continue;
+      anchor=e;card=c;break;
     }
+    if(!card)return;
+    var existing=document.getElementById("themePicker");
+    if(existing){
+      if(card.contains(existing)&&existing.offsetParent)return;
+      existing.remove(); /* 已被误注入隐藏处: 移除后在正确卡片重注入(自愈) */
+    }
+    if(!document.getElementById("appearanceModeNote")){
+      var note=document.createElement("p");note.id="appearanceModeNote";note.textContent="明暗已由下方「外观主题」统一决定，此处跟随系统/浅色/深色不再独立生效。";note.style.cssText="font-size:12px;opacity:.72;margin:4px 0 0;line-height:1.6";anchor.parentElement&&anchor.parentElement.appendChild(note);
+    }
+    card.appendChild(picker());
   }
   var cur="glacier";try{if(!localStorage.getItem("appearance-default-v53")){localStorage.setItem(KEY,"glacier");localStorage.setItem("appearance-default-v53","1");}cur=localStorage.getItem(KEY)||"glacier";}catch(e){}
   apply(cur);

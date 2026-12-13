@@ -1,0 +1,154 @@
+{
+  "pass": 29,
+  "fail": 0,
+  "results": [
+    {
+      "name": "static: batch4 首页无 idle 预加载 OCR",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "static: batch4 worker 失败不缓存(可重试)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "static: SW 跨域放行不拦截",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: title",
+      "status": "PASS",
+      "detail": "AI 全场景智能翻译"
+    },
+    {
+      "name": "bug1: 首页不请求 Tesseract CDN",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 版本 v83",
+      "status": "PASS",
+      "detail": "v83 · dev未盖章"
+    },
+    {
+      "name": "bug3: SW 已接管",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: 仅 v83 缓存(旧版已清)",
+      "status": "PASS",
+      "detail": "ai-translation-shell-v83"
+    },
+    {
+      "name": "bug3: 离线壳预缓存(index+主包+ocr-cdn)",
+      "status": "PASS",
+      "detail": "entries=43"
+    },
+    {
+      "name": "bug3: SW 接管后刷新无 pageerror(无 Unexpected token)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug1: 刷新后仍不请求 Tesseract CDN",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "reload: 输入框可见",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: 同源 script 的 HTML 回退被 SW 拦为 502 纯文本",
+      "status": "PASS",
+      "detail": "{\"status\":502,\"ct\":\"text/plain; charset=utf-8\",\"bodyHead\":\"bad upstream for /sp\",\"cached\":false,\"scriptErr\":\"onerror\"}"
+    },
+    {
+      "name": "bug3: HTML 未毒化脚本 URL 缓存",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: script 加载走 onerror(可换源),非 SyntaxError",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: HTML 脚本场景无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug1: 多源全失败如实报错(不假装成功)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug1: 尝试 6 个唯一脚本来源(ghproxy 与 fastly 同 URL 去重)",
+      "status": "PASS",
+      "detail": "[{\"name\":\"npmmirror\",\"ok\":false,\"error\":\"返回 HTML 而非 JS(MIME text/html)\"},{\"name\":\"staticfile\",\"ok\":false,\"error\":\"网络失败\"},{\"name\":\"bootcdn\",\"ok\":false,\"error\":\"网络失败\"},{\"name\":\"fastly\",\"ok\":false,\"error\":\"网络失败\"},{\"name\":\"gcore\",\"ok\":false,\"error\":\"网络失败\"},{\"name\":\"jsdelivr\",\"ok\":false,\"error\":\"网络失败\"}]"
+    },
+    {
+      "name": "bug1: 首源 HTML 被 MIME 校验拦截并记因",
+      "status": "PASS",
+      "detail": "返回 HTML 而非 JS(MIME text/html)"
+    },
+    {
+      "name": "bug1: 提示含重试+备用路径",
+      "status": "PASS",
+      "detail": "OCR 组件加载失败（已尝试 6 个脚本来源：npmmirror:返回 HTML 而非 JS(MIME text/html)、staticfile:网络失败、bootcdn:网络失败、fastly:网络失败、gcore:网络失败、jsdelivr:网络失败）。请检查网络或换一个网络后重试；备用办法：配置自带 Key 走视觉 OCR，或改用「拍照识物」。"
+    },
+    {
+      "name": "bug1: 失败不缓存,再次调用真的重试",
+      "status": "PASS",
+      "detail": "hits 6->12"
+    },
+    {
+      "name": "bug1: OCR 多源失败无 SyntaxError/pageerror",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: 未知路径 navigate 回退离线壳",
+      "status": "PASS",
+      "detail": "AI 全场景智能翻译"
+    },
+    {
+      "name": "bug3: 离线刷新标题正常",
+      "status": "PASS",
+      "detail": "AI 全场景智能翻译"
+    },
+    {
+      "name": "bug3: 离线刷新输入框可见(离线壳可用)",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug3: 离线刷新无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "bug1: 合法 JS 源 fetch 校验+blob 注入成功",
+      "status": "PASS",
+      "detail": "{\"has\":true,\"chosen\":\"npmmirror\"}"
+    },
+    {
+      "name": "bug1: OCR 成功路径无 pageerror",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "origin": "http://127.0.0.1:36605/",
+  "root": "/tmp/s03final/s01-v4/source",
+  "at": "2026-12-13T18:04:32.041Z"
+}
