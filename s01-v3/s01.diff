@@ -1,0 +1,880 @@
+diff --git a/batch1.js b/batch1.js
+index 57accfc..d2b3eec 100644
+--- a/batch1.js
++++ b/batch1.js
+@@ -32,20 +32,23 @@
+ 
+   /* ---------- A4 统一备份 ---------- */
+   var BACKUP_PREFIXES = ['ai-translation-static-v1:', 'p0.', 'p0up-', 'batch1.'];
+-  var BACKUP_KEYS = ['proai.settings.v1', 'appearance-theme', 'font-scale', 'recog-lang-mode', 'callMyLang', 'callSpeak', 'weather-last-city'];
++  var BACKUP_KEYS = ['appearance-theme', 'font-scale', 'recog-lang-mode', 'callMyLang', 'callSpeak', 'weather-last-city'];
++  function settingsBackupKey() { return window.__keyStore ? window.__keyStore.BACKUP_SETTINGS_KEY : null; }
+   function isBackupKey(k) {
+     if (SENSITIVE_LS[k]) return false;
++    if (k && k === settingsBackupKey()) return true;
+     if (BACKUP_KEYS.indexOf(k) >= 0) return true;
+     return BACKUP_PREFIXES.some(function (p) { return k.indexOf(p) === 0; });
+   }
+   function collectBackup() {
+     var data = {};
+     for (var i = 0; i < LS.length; i++) {
+-      var k = LS.key(i); if (!k || !isBackupKey(k)) continue;
++      var k = LS.key(i); if (!k || !isBackupKey(k) || k === settingsBackupKey()) continue;
+       var raw = LS.getItem(k), val;
+       try { val = JSON.parse(raw); } catch (e) { val = raw; }
+       data[k] = sanitize(val);
+     }
++    if (window.__keyStore) data[settingsBackupKey()] = sanitize(window.__keyStore.exportNonSensitiveSettings());
+     return { app: 'ai-translation', version: 3, exportedAt: new Date().toISOString(),
+       note: '完整备份(已排除 API Key/密码哈希等敏感信息,恢复后需重新填写 Key)', data: data };
+   }
+@@ -82,26 +85,31 @@
+     });
+     return { ok: true, backup: b, counts: counts, keyCount: Object.keys(b.data).length };
+   }
+-  function importBackup(obj) {
++  async function importBackup(obj) {
+     var v = validateBackup(obj);
+     if (!v.ok) return v;
+-    var snapshot = {}; // 恢复前自动备份现有数据(内存+落盘一份)
+-    for (var i = 0; i < LS.length; i++) { var k = LS.key(i); if (k && isBackupKey(k)) snapshot[k] = LS.getItem(k); }
+-    jset('batch1.preRestoreBackup.v1', { at: new Date().toISOString(), snapshot: snapshot });
+-    var existingKey = (jget('proai.settings.v1', {}) || {}).apiKey;
++    if (!window.__keyStore) return { ok: false, error: 'Key 存储模块未就绪，导入已拒绝。' };
++    var sk = settingsBackupKey();
++    var targetKeys = Object.keys(v.backup.data).filter(function (k) { return k !== sk; });
++    var snapshot = {};
++    targetKeys.forEach(function (k) { snapshot[k] = LS.getItem(k); });
++    if (!jset('batch1.preRestoreBackup.v1', { at: new Date().toISOString(), snapshot: snapshot }))
++      return { ok: false, error: '导入前自动备份写入失败，导入未开始。' };
++    var existingKey = window.__keyStore.hasKey();
+     try {
+-      Object.keys(v.backup.data).forEach(function (k) {
+-        var val = v.backup.data[k];
+-        var ok = (typeof val === 'string' && BACKUP_KEYS.indexOf(k) >= 0 && k !== 'proai.settings.v1')
+-          ? (LS.setItem(k, val), true) : jset(k, sanitize(val));
+-        if (!ok) throw new Error('写入失败: ' + k);
+-      });
+-      // 备份不含 Key: 恢复后把本机原有 Key 写回,不被导入覆盖
+-      if (existingKey) { var s = jget('proai.settings.v1', {}) || {}; s.apiKey = existingKey; jset('proai.settings.v1', s); }
++      await window.__keyStore.runImport(
++        { targetKeys: targetKeys, snapshot: snapshot, settingsSnapshot: window.__keyStore.exportNonSensitiveSettings() },
++        async function (helpers) {
++          for (var i = 0; i < targetKeys.length; i++) {
++            var k = targetKeys[i], val = v.backup.data[k];
++            var raw = (typeof val === 'string' && BACKUP_KEYS.indexOf(k) >= 0) ? val : JSON.stringify(sanitize(val));
++            helpers.writeKey(k, raw);
++          }
++          if (sk in v.backup.data) helpers.applySettings(sanitize(v.backup.data[sk]));
++        });
+       return { ok: true, restored: v.keyCount, migratedFrom: v.backup.migratedFrom || null, keyKept: !!existingKey };
+-    } catch (e) { // 回滚
+-      Object.keys(snapshot).forEach(function (k) { try { LS.setItem(k, snapshot[k]); } catch (e2) {} });
+-      return { ok: false, error: '导入失败已回滚: ' + e.message };
++    } catch (e) {
++      return { ok: false, error: '导入失败: ' + (e && e.message || e) };
+     }
+   }
+   function download(name, text, mime) {
+@@ -248,20 +256,34 @@
+     var msg = panel.querySelector('#b1msg');
+     panel.querySelector('#b1exp').onclick = function () { downloadBackup(); msg.textContent = '已导出 v3 备份(不含 Key/密码哈希)。'; };
+     panel.querySelector('#b1csv').onclick = function () { downloadHistoryCSV(); msg.textContent = '已导出历史 CSV。'; };
+-    panel.querySelector('#b1clearkey').onclick = function () {
++    var ksState = window.__keyStore ? window.__keyStore.getSettings() : null;
++    if (ksState && ksState.importRecoveryState === 'recovered')
++      msg.textContent = '✅ ' + (ksState.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。');
++    else if (ksState && ksState.importRecoveryNotice)
++      msg.textContent = '⚠️ ' + ksState.importRecoveryNotice;
++    else if (ksState && ksState.warnings && ksState.warnings.length)
++      msg.textContent = '⚠️ ' + ksState.warnings.join(' ');
++    panel.querySelector('#b1clearkey').onclick = async function () {
+       if (!confirm('确定清除本机保存的 API Key?')) return;
+-      var s = jget('proai.settings.v1', {}); delete s.apiKey; jset('proai.settings.v1', s);
+-      msg.textContent = 'API Key 已清除。';
++      var btnEl = panel.querySelector('#b1clearkey'); btnEl.disabled = true;
++      try {
++        if (!window.__keyStore) throw new Error('Key 存储模块未就绪');
++        await window.__keyStore.clearKey();
++        msg.textContent = 'API Key 已清除。';
++      } catch (e) {
++        msg.textContent = 'API Key 清除失败，未确认清除：' + (e && e.message || e);
++      } finally { btnEl.disabled = false; }
+     };
+     panel.querySelector('#b1imp').onchange = function (e) {
+       var f = e.target.files[0]; if (!f) return;
+-      f.text().then(function (txt) {
++      f.text().then(async function (txt) {
+         var obj; try { obj = JSON.parse(txt); } catch (err) { msg.textContent = '导入失败:文件不是有效 JSON。'; return; }
+         var v = validateBackup(obj);
+         if (!v.ok) { msg.textContent = '导入校验未通过:' + v.error; return; }
+         var preview = Object.keys(v.counts).slice(0, 12).map(function (k) { return k + '(' + v.counts[k] + ')'; }).join('、');
+         if (!confirm('校验通过,共 ' + v.keyCount + ' 类数据:' + preview + '\n恢复前会自动备份现有数据,失败自动回滚。确定恢复?')) return;
+-        var r = importBackup(obj);
++        msg.textContent = '正在导入并验证…';
++        var r = await importBackup(obj);
+         msg.textContent = r.ok ? ('恢复完成:' + r.restored + ' 类数据' + (r.migratedFrom ? '(旧格式 ' + r.migratedFrom + ' 已迁移)' : '') + (r.keyKept ? ';本机 Key 已保留' : '') + '。刷新页面生效。')
+           : r.error;
+       });
+diff --git a/batch2.js b/batch2.js
+index 50261d8..e348414 100644
+--- a/batch2.js
++++ b/batch2.js
+@@ -23,7 +23,7 @@ return issues}
+ function diffWords(a,b){var A=String(a||'').split(/(\s+)/),B=String(b||'').split(/(\s+)/),setB={},setA={};B.forEach(function(w){setB[w]=1});A.forEach(function(w){setA[w]=1});
+ return{a:A.map(function(w){return{w:w,same:!!setB[w]}}),b:B.map(function(w){return{w:w,same:!!setA[w]}})}}
+ /*B2 来源*/
+-function aiSource(){var s=jget('proai.settings.v1',{});if(s&&s.apiKey)return{label:'AI · 自带Key通道'+(s.model?' · 模型 '+s.model:''),kind:'AI'};return{label:'AI · 免费通道 Pollinations(可能限流)',kind:'AI'}}
++function aiSource(){var s=window.__keyStore?window.__keyStore.getSettings():{};if(s&&s.apiKey)return{label:'AI · 自带Key通道'+(s.model?' · 模型 '+s.model:''),kind:'AI'};return{label:'AI · 免费通道 Pollinations(可能限流)',kind:'AI'}}
+ /*B5 字幕批量:操作 batch1.cues.v1*/
+ function cues(){var c=jget('batch1.cues.v1',[]);return Array.isArray(c)?c:[]}
+ function batchReplace(find,repl,field){var c=cues(),n=0;var backup=JSON.stringify(c);c.forEach(function(cue){var v=String(cue[field]||'');if(find&&v.indexOf(find)>=0){cue[field]=v.split(find).join(repl);n++}});if(n){jset('batch2.cuesBackup.v1',JSON.parse(backup));jset('batch1.cues.v1',c)}return n}
+diff --git a/batch5.js b/batch5.js
+index c475013..af0bfc2 100644
+--- a/batch5.js
++++ b/batch5.js
+@@ -5,7 +5,7 @@
+ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function gtx(t,from,to){return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+(from||'auto')+'&tl='+to+'&dt=t&q='+encodeURIComponent(t)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(d){return(d[0]||[]).map(function(x){return x[0]}).join('')})}
+ function compress(file,max,q){return createImageBitmap(file).then(function(bmp){var scale=Math.min(1,max/Math.max(bmp.width,bmp.height));var c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q||0.75)})}
+-function settings(){try{return JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){return{}}}
++function settings(){return window.__keyStore?window.__keyStore.getSettings():{}}
+ function visionOnce(url,model,key,dataUrl,timeout,src){
+  var prompt='你是识物翻译:用户对着一个具体物体拍照,想知道它叫什么。先找画面中央、占面积最大、最靠前的主体物体(家具/电器/日用品/食物/动物等具体东西),只认这个主体。忽略地板、地面、墙面、天花板、桌面、背景、木纹纹理和阴影——哪怕木纹占很多面积也不要答地板或墙面;中央若是带柜门/抽屉/把手的家具就答柜子,带靠背座面的是椅子。先在desc里一句话说清中央主体是什么、有什么部件特征,再给名称。只回复JSON,不要解释:{"desc":"中央主体及特征","zh":"最具体常用中文名","en":"English name","alt":["其他可能中文名"]}。实在看不清主体就zh填"无法确定"。';
+  var body={model:model,temperature:0.1,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:dataUrl}}]}],max_tokens:300};
+diff --git a/index.html b/index.html
+index 9e37312..85949c9 100644
+--- a/index.html
++++ b/index.html
+@@ -29,7 +29,7 @@
+   <link rel="stylesheet" href="./pro-ui.css?v=76"><link rel="stylesheet" href="./themes.css?v=76"><script>try{if(!localStorage.getItem("appearance-default-v53")){localStorage.setItem("appearance-theme","glacier");localStorage.setItem("appearance-default-v53","1")}var t=localStorage.getItem("appearance-theme")||"glacier";document.documentElement.setAttribute("data-appearance",t)}catch(e){document.documentElement.setAttribute("data-appearance","glacier")}</script><script>try{if(!localStorage.getItem("font-default-v53")){localStorage.setItem("font-scale","80");localStorage.setItem("font-default-v53","1")}var f=parseInt(localStorage.getItem("font-scale"),10);var z=((f>=80&&f<=140)?f:80)/100;document.documentElement.style.zoom=z;document.documentElement.style.setProperty("--fs-zoom",z)}catch(e){document.documentElement.style.zoom=0.8;document.documentElement.style.setProperty("--fs-zoom",0.8)}</script><style>/*v68 悬浮入口只进更多,不挡屏*/#weather-btn,#proBtn,#p0Btn,#pl-fab,.pl-fab,#callTranslateBtn{display:none!important}</style></head>
+   <body>
+     <div id="root"></div>
+-    <script src="./ocr-cdn.js?v=76"></script><script src="./opencc-t2cn.js?v=76"></script><script src="./batch1.js?v=76"></script><script src="./batch2.js?v=76"></script><script src="./batch3.js?v=76"></script><script src="./batch4.js?v=76"></script><script src="./batch5.js?v=76"></script><script src="./static-api.js?v=76"></script>
++    <script src="./key-store.js?v=76"></script><script src="./ocr-cdn.js?v=76"></script><script src="./opencc-t2cn.js?v=76"></script><script src="./batch1.js?v=76"></script><script src="./batch2.js?v=76"></script><script src="./batch3.js?v=76"></script><script src="./batch4.js?v=76"></script><script src="./batch5.js?v=76"></script><script src="./static-api.js?v=76"></script>
+   <script src="./pro.js?v=76"></script><script src="./pro-vision.js?v=76"></script><script src="./pro-ai.js?v=76"></script><script src="./account.js?v=76"></script>
+ <script src="./account-merge.js?v=76"></script><script src="./themes.js?v=76"></script>
+     <script src="./p0-ai.js?v=76"></script>
+diff --git a/key-store.js b/key-store.js
+new file mode 100644
+index 0000000..cf2a610
+--- /dev/null
++++ b/key-store.js
+@@ -0,0 +1,498 @@
++/* key-store.js — S01 自带 API Key 安全存储（唯一入口，D4）
++ * 所有 Key 状态写入/删除/迁移/恢复统一经本文件验证原语；其他模块禁止绕过。
++ * 模式：session（默认，sessionStorage）/ memory（仅内存）/ encrypted
++ * （PBKDF2-SHA256 21万次 + AES-GCM-256，密文存 localStorage，解锁后仅驻内存）。
++ * 非敏感设置存 localStorage，永不写 apiKey 明文；旧版明文启动迁移：
++ * 先写会话并回读逐字一致，才删明文；任一步失败保留明文权威+常驻警告（D1）。
++ * 导入 journal 不含 Key（D2）；存储不可用清除明确失败（D3）。
++ * 同源脚本在解锁/会话期间仍可能读到 Key：防长期落盘，不防 XSS。
++ * 本站不内置共享 Key。 */
++(function (global) {
++  'use strict';
++  var LS_SETTINGS = 'proai.settings.v1';
++  var SS_KEY = 'proai.sessionKey.v1';
++  var LS_ENC = 'proai.key.enc.v1';
++  var LS_JOURNAL = 'proai.import.journal.v1';
++  var memoryKey = '';
++  var verifiedEncryptedKey = null;
++  var migratedLegacy = false;
++  var importRecovery = { state: 'none', detail: '' };
++  var queue = Promise.resolve();
++
++  function enqueue(fn) {
++    var run = queue.then(fn, fn);
++    queue = run.then(function () {}, function () {});
++    return run;
++  }
++  function storeOf(kind) {
++    try { return kind === 'session' ? global.sessionStorage : global.localStorage; }
++    catch (e) { return null; }
++  }
++  /* ---- 验证原语：统一结果，Key 路径禁用空 catch ---- */
++  function readStrict(kind, key) {
++    var st = storeOf(kind);
++    if (!st) return { status: 'unavailable', value: null, detail: kind + 'Storage 不可用' };
++    try {
++      var v = st.getItem(key);
++      return v == null ? { status: 'absent', value: null } : { status: 'ok', value: v };
++    } catch (e) { return { status: 'unavailable', value: null, detail: String(e && e.message || e) }; }
++  }
++  function writeVerified(kind, key, value) {
++    var st = storeOf(kind);
++    if (!st) return { ok: false, code: 'unavailable', detail: kind + 'Storage 不可用，未写入 ' + key };
++    try { st.setItem(key, value); }
++    catch (e) { return { ok: false, code: 'write-failed', detail: '写入 ' + key + ' 失败：' + (e && e.message || e) }; }
++    var back = readStrict(kind, key);
++    if (back.status !== 'ok' || back.value !== value)
++      return { ok: false, code: 'verify-failed', detail: '写入 ' + key + ' 后回读不一致（状态 ' + back.status + '）' };
++    return { ok: true };
++  }
++  function removeVerified(kind, key) {
++    var st = storeOf(kind);
++    if (!st) return { ok: false, code: 'unavailable', detail: kind + 'Storage 不可用，无法确认删除 ' + key };
++    try { st.removeItem(key); }
++    catch (e) { return { ok: false, code: 'remove-failed', detail: '删除 ' + key + ' 失败：' + (e && e.message || e) }; }
++    var back = readStrict(kind, key);
++    if (back.status !== 'absent')
++      return { ok: false, code: 'verify-failed', detail: '删除 ' + key + ' 后回读仍存在（状态 ' + back.status + '）' };
++    return { ok: true };
++  }
++  function restoreRaw(kind, key, raw) {
++    return raw == null ? removeVerified(kind, key) : writeVerified(kind, key, raw);
++  }
++  function normalizeMode(m) { return (m === 'memory' || m === 'encrypted' || m === 'session') ? m : 'session'; }
++  function cleanSettings(s) {
++    return {
++      provider: s.provider || 'free', baseURL: String(s.baseURL || ''),
++      model: String(s.model || ''), freeEnabled: s.freeEnabled !== false,
++      keyStorageMode: normalizeMode(s.keyStorageMode)
++    };
++  }
++  function parseSettingsRaw(raw) {
++    if (raw == null) return { status: 'absent', settings: cleanSettings({}), legacyKey: null };
++    var obj;
++    try { obj = JSON.parse(raw); } catch (e) { return { status: 'corrupt', settings: cleanSettings({}), legacyKey: null }; }
++    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { status: 'corrupt', settings: cleanSettings({}), legacyKey: null };
++    var legacy = ('apiKey' in obj) ? String(obj.apiKey || '') : null;
++    return { status: 'ok', settings: cleanSettings(obj), legacyKey: legacy };
++  }
++  function snapshotStrict() {
++    var set = readStrict('local', LS_SETTINGS);
++    var enc = readStrict('local', LS_ENC);
++    var ses = readStrict('session', SS_KEY);
++    var bad = [];
++    if (set.status === 'unavailable') bad.push('设置存储不可用');
++    if (enc.status === 'unavailable') bad.push('加密记录存储不可用');
++    if (ses.status === 'unavailable') bad.push('会话存储不可用');
++    var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
++    if (parsed.status === 'corrupt') bad.push('设置数据损坏（已保留原数据，未覆盖）');
++    return {
++      ok: bad.length === 0, detail: bad.join('；'),
++      settingsRaw: set.status === 'ok' ? set.value : null,
++      encRaw: enc.status === 'ok' ? enc.value : null,
++      sessionRaw: ses.status === 'ok' ? ses.value : null,
++      parsed: parsed, memoryKey: memoryKey, verifiedEncryptedKey: verifiedEncryptedKey
++    };
++  }
++  function rollback(snap) {
++    var fails = [];
++    var r1 = restoreRaw('local', LS_SETTINGS, snap.settingsRaw); if (!r1.ok) fails.push(r1.detail);
++    var r2 = restoreRaw('local', LS_ENC, snap.encRaw); if (!r2.ok) fails.push(r2.detail);
++    var r3 = restoreRaw('session', SS_KEY, snap.sessionRaw); if (!r3.ok) fails.push(r3.detail);
++    if (!fails.length) { memoryKey = snap.memoryKey; verifiedEncryptedKey = snap.verifiedEncryptedKey; }
++    return fails;
++  }
++  function writeSettings(s) {
++    var serialized = JSON.stringify(cleanSettings(s));
++    var r = writeVerified('local', LS_SETTINGS, serialized);
++    if (!r.ok) return r;
++    var back = parseSettingsRaw(serialized);
++    if (back.legacyKey !== null) return { ok: false, code: 'verify-failed', detail: '设置回读仍含 apiKey 字段' };
++    return { ok: true };
++  }
++
++  /* ---- 状态推导（警告不依赖内存标记，D1） ---- */
++  function deriveState() {
++    var set = readStrict('local', LS_SETTINGS);
++    var enc = readStrict('local', LS_ENC);
++    var ses = readStrict('session', SS_KEY);
++    var jr = readStrict('local', LS_JOURNAL);
++    var parsed = set.status === 'ok' ? parseSettingsRaw(set.value) : parseSettingsRaw(null);
++    var warnings = [];
++    var storageState = 'ok';
++    if (set.status === 'unavailable' || enc.status === 'unavailable') storageState = 'unavailable';
++    if (parsed.status === 'corrupt') { storageState = 'corrupt'; warnings.push('本机设置数据损坏，已保留原数据未覆盖；请清除全部设置后重新填写。'); }
++    if (set.status === 'unavailable') warnings.push('localStorage 不可用，设置与加密 Key 无法确认。');
++    if (ses.status === 'unavailable') warnings.push('sessionStorage 不可用，会话 Key 无法确认。');
++    var legacyKey = parsed.legacyKey;
++    var migrationState = 'none';
++    if (legacyKey) {
++      if (ses.status === 'ok' && ses.value && ses.value !== legacyKey) {
++        migrationState = 'conflict';
++        warnings.push('旧版明文 Key 与会话中已有不同的 Key，两份均保留未删除；请确认后手动清除或重新保存。明文仍在本机设置中，勿在公用设备使用。');
++      } else {
++        migrationState = 'failed';
++        warnings.push('旧版 API Key 明文仍保存在本机设置中（迁移未完成）。为避免丢失唯一副本已保留明文；请释放存储空间或退出无痕模式后刷新重试，或尽快手动清除/更换该 Key。勿在公用设备使用。');
++      }
++    } else if (legacyKey === '') {
++      migrationState = 'failed';
++      warnings.push('旧版设置中仍有空 apiKey 字段待清理，刷新将重试迁移。');
++    }
++    var mode = parsed.settings.keyStorageMode;
++    if (!legacyKey) {
++      if (mode === 'encrypted' && ses.status === 'ok' && ses.value)
++        warnings.push('会话存储中残留一份 Key 副本（加密模式下不应存在），当前以加密记录为准；请重新保存或清除以消除残留。');
++      if (mode !== 'encrypted' && enc.status === 'ok' && enc.value)
++        warnings.push('本机残留一份加密 Key 记录（当前模式下不应存在），当前不使用它；请重新保存或清除以消除残留。');
++      if (mode === 'memory' && ses.status === 'ok' && ses.value)
++        warnings.push('会话存储中残留一份 Key 副本（仅内存模式下不应存在），当前不使用它；请重新保存或清除。');
++    }
++    if (jr.status === 'ok') warnings.push('检测到未完成的备份导入，已尝试恢复；如仍显示此提示，请重新打开数据面板处理。');
++    if (importRecovery.state === 'failed') warnings.push('未完成导入的自动恢复失败：' + importRecovery.detail);
++    if (importRecovery.state === 'recovered') warnings.push('检测到上次备份导入未完成，已自动回滚到导入前状态，未完成导入的数据未生效；API Key 未受影响。');
++    return {
++      set: set, enc: enc, ses: ses, journal: jr, parsed: parsed,
++      settings: parsed.settings, mode: mode, legacyKey: legacyKey,
++      migrationState: migrationState, storageState: storageState, warnings: warnings
++    };
++  }
++  function currentKeyFrom(st) {
++    if (st.legacyKey) return st.legacyKey;
++    if (st.mode === 'session') {
++      if (st.ses.status === 'ok') return st.ses.value || '';
++      if (st.ses.status === 'unavailable') return memoryKey;
++      return '';
++    }
++    if (st.mode === 'memory') return memoryKey;
++    return (memoryKey && verifiedEncryptedKey === memoryKey) ? memoryKey : '';
++  }
++  function getSettings() {
++    var st = deriveState();
++    return {
++      provider: st.settings.provider, baseURL: st.settings.baseURL,
++      model: st.settings.model, apiKey: currentKeyFrom(st),
++      freeEnabled: st.settings.freeEnabled, keyStorageMode: st.mode,
++      hasEncryptedKey: st.enc.status === 'ok' && !!st.enc.value,
++      migratedLegacyKey: migratedLegacy,
++      legacyMigrationFailed: st.migrationState === 'failed' || st.migrationState === 'conflict',
++      legacyMigrationError: st.warnings.join(' '),
++      migrationState: st.migrationState, storageState: st.storageState,
++      warnings: st.warnings,
++      importRecoveryState: st.journal.status === 'ok' ? 'pending' : importRecovery.state,
++      importRecoveryDetail: importRecovery.detail,
++      importRecoveryNotice: st.journal.status === 'ok'
++        ? '检测到未完成的备份导入，请重新打开数据面板处理。'
++        : importRecovery.state === 'recovered'
++          ? '检测到上次备份导入未完成，已自动回滚到导入前状态，未完成导入的数据未生效；API Key 未受影响。'
++          : importRecovery.state === 'failed'
++            ? '未完成导入的自动恢复失败：' + importRecovery.detail
++            : ''
++    };
++  }
++  function hasEncryptedKey() { var r = readStrict('local', LS_ENC); return r.status === 'ok' && !!r.value; }
++  function hasKey() { return !!getSettings().apiKey || hasEncryptedKey(); }
++
++  /* ---- 迁移（D1：先验会话，再删明文；失败保留明文） ---- */
++  function migrateLegacySync() {
++    var st = deriveState();
++    if (st.parsed.status === 'corrupt' || st.legacyKey === null) return { ok: true, migrated: false };
++    var legacy = st.legacyKey;
++    if (!legacy) {
++      var w0 = writeSettings(Object.assign({}, st.settings, { keyStorageMode: st.mode }));
++      return w0.ok ? { ok: true, migrated: false } : { ok: false, detail: w0.detail };
++    }
++    if (st.ses.status === 'ok' && st.ses.value && st.ses.value !== legacy)
++      return { ok: false, detail: '会话中已有不同 Key，明文与会话副本均保留' };
++    if (!(st.ses.status === 'ok' && st.ses.value === legacy)) {
++      var w = writeVerified('session', SS_KEY, legacy);
++      if (!w.ok) return { ok: false, detail: w.detail + '；旧明文已保留，未删除唯一副本' };
++      var back = readStrict('session', SS_KEY);
++      if (back.status !== 'ok' || back.value !== legacy)
++        return { ok: false, detail: '会话回读与旧 Key 不一致；旧明文已保留' };
++    }
++    var w2 = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
++    if (!w2.ok) return { ok: false, detail: w2.detail + '；会话副本已验证，旧明文仍保留，下次加载自动续清理' };
++    var verify = readStrict('local', LS_SETTINGS);
++    var parsedBack = verify.status === 'ok' ? parseSettingsRaw(verify.value) : null;
++    if (!parsedBack || parsedBack.legacyKey !== null)
++      return { ok: false, detail: '删明文后回读仍含 apiKey；会话副本已验证，下次加载自动续清理' };
++    migratedLegacy = true;
++    memoryKey = legacy; verifiedEncryptedKey = null;
++    return { ok: true, migrated: true };
++  }
++
++  /* ---- 导入 journal 恢复（D2，加载时先于消费方） ---- */
++  function parseJournal(raw) {
++    try {
++      var j = JSON.parse(raw);
++      if (!j || typeof j !== 'object' || !j.snapshot || typeof j.snapshot !== 'object') return null;
++      return j;
++    } catch (e) { return null; }
++  }
++  function rollbackJournal(j) {
++    var fails = [];
++    Object.keys(j.snapshot).forEach(function (k) {
++      if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL) return;
++      var r = restoreRaw('local', k, j.snapshot[k]);
++      if (!r.ok) fails.push(r.detail);
++    });
++    if (j.settingsSnapshot) {
++      var cur = deriveState();
++      if (!cur.legacyKey) {
++        var merged = Object.assign({}, j.settingsSnapshot, { keyStorageMode: cur.mode });
++        var r2 = writeSettings(merged);
++        if (!r2.ok) fails.push(r2.detail);
++      }
++    }
++    return fails;
++  }
++  function recoverJournalSync() {
++    var jr = readStrict('local', LS_JOURNAL);
++    if (jr.status === 'absent') { importRecovery = { state: 'none', detail: '' }; return { ok: true }; }
++    if (jr.status !== 'ok') { importRecovery = { state: 'failed', detail: 'journal 存储不可用' }; return { ok: false, detail: importRecovery.detail }; }
++    var j = parseJournal(jr.value);
++    if (!j) { importRecovery = { state: 'failed', detail: 'journal 损坏，已保留待人工处理' }; return { ok: false, detail: importRecovery.detail }; }
++    var fails = rollbackJournal(j);
++    if (fails.length) { importRecovery = { state: 'failed', detail: fails.join('；') }; return { ok: false, detail: importRecovery.detail }; }
++    var rm = removeVerified('local', LS_JOURNAL);
++    if (!rm.ok) { importRecovery = { state: 'failed', detail: rm.detail }; return { ok: false, detail: rm.detail }; }
++    importRecovery = { state: 'recovered', detail: '未完成导入已回滚到导入前状态' };
++    return { ok: true, recovered: true };
++  }
++  recoverJournalSync();
++  migrateLegacySync();
++
++  /* ---- 加密 ---- */
++  function b64(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return global.btoa(s); }
++  function unb64(s) { var bin = global.atob(s), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
++  function deriveKey(passphrase, salt) {
++    var enc = new TextEncoder();
++    return global.crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey'])
++      .then(function (km) {
++        return global.crypto.subtle.deriveKey(
++          { name: 'PBKDF2', salt: salt, iterations: 210000, hash: 'SHA-256' },
++          km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
++      });
++  }
++  function encryptToRecord(apiKey, passphrase) {
++    if (!global.crypto || !global.crypto.subtle) return Promise.reject(new Error('当前浏览器不支持 WebCrypto，无法加密保存；请改用会话保存。'));
++    if (!passphrase || passphrase.length < 8) return Promise.reject(new Error('加密口令至少 8 位。忘记口令将无法恢复 Key，只能清除后重新填写。'));
++    var salt = global.crypto.getRandomValues(new Uint8Array(16));
++    var iv = global.crypto.getRandomValues(new Uint8Array(12));
++    return deriveKey(passphrase, salt).then(function (k) {
++      return global.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(apiKey));
++    }).then(function (ct) {
++      return JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter: 210000, cipher: 'AES-GCM-256', salt: b64(salt), iv: b64(iv), data: b64(ct) });
++    });
++  }
++  function decryptRecord(raw, passphrase) {
++    var rec;
++    try { rec = JSON.parse(raw); } catch (e) { return Promise.reject(new Error('加密记录损坏（无法解析），未能解锁；原记录已保留。')); }
++    if (!rec || !rec.salt || !rec.iv || !rec.data) return Promise.reject(new Error('加密记录损坏（字段缺失），未能解锁；原记录已保留。'));
++    if (!global.crypto || !global.crypto.subtle) return Promise.reject(new Error('当前浏览器不支持 WebCrypto，无法解锁。'));
++    var salt, iv, data;
++    try { salt = unb64(rec.salt); iv = unb64(rec.iv); data = unb64(rec.data); }
++    catch (e) { return Promise.reject(new Error('加密记录损坏（编码无效），未能解锁；原记录已保留。')); }
++    return deriveKey(passphrase || '', salt).then(function (k) {
++      return global.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, k, data);
++    }).then(function (pt) { return new TextDecoder().decode(pt); },
++      function () { throw new Error('口令不正确或加密数据已损坏，未能解锁。'); });
++  }
++
++  function assertNoPendingJournal() {
++    var jr = readStrict('local', LS_JOURNAL);
++    if (jr.status === 'ok') throw new Error('存在未完成的备份导入，请先恢复后再操作 API Key。');
++    if (jr.status === 'unavailable') throw new Error('localStorage 不可用，无法确认导入状态，已拒绝操作。');
++  }
++
++  /* ---- 保存事务 ---- */
++  function saveSettingsInner(s, passphrase) {
++    assertNoPendingJournal();
++    s = s || {};
++    var mode = normalizeMode(s.keyStorageMode);
++    var key = String(s.apiKey || '');
++    var snap = snapshotStrict();
++    if (!snap.ok) throw new Error('保存已拒绝：' + snap.detail + '。原状态未改动。');
++    var st = deriveState();
++    if (st.legacyKey && key && key !== st.legacyKey && mode !== 'encrypted')
++      throw new Error('旧版明文 Key 尚未迁移完成，请先刷新重试迁移或手动清除后再更换 Key；明文副本已保留。');
++    var preserveEncrypted = false;
++    if (mode === 'encrypted') {
++      if (key && !passphrase) {
++        if (snap.encRaw && verifiedEncryptedKey !== null && verifiedEncryptedKey === key) preserveEncrypted = true;
++        else throw new Error('加密保存或更换 API Key 必须重新输入加密口令（至少 8 位）并重新加密；已有加密记录不能跳过口令验证，本次未保存。');
++      }
++      if (!key && snap.encRaw) {
++        if (memoryKey && verifiedEncryptedKey !== memoryKey)
++          throw new Error('当前内存 Key 与加密记录对应关系未验证，拒绝保留密文保存；请先解锁或重新填写 Key 并输入口令。');
++        preserveEncrypted = true;
++      }
++    }
++    var newSettings = Object.assign({}, cleanSettings(s), { keyStorageMode: mode });
++    function failWithRollback(msg) {
++      var fails = rollback(snap);
++      if (fails.length) throw new Error(msg + '；回滚未完全成功，状态不确定，残留位置：' + fails.join('；') + '。请勿继续操作，刷新后按警告处理。');
++      throw new Error(msg + '。已回滚到保存前状态，未误报成功。');
++    }
++    function commitAndCleanup(cleanupFns, applyMemory) {
++      var w = writeSettings(newSettings);
++      if (!w.ok) failWithRollback('保存失败：' + w.detail);
++      applyMemory();
++      var warns = [];
++      cleanupFns.forEach(function (fn) { var r = fn(); if (!r.ok) warns.push(r.detail); });
++      if (warns.length) {
++        /* 已提交：不回滚，残留由状态推导常驻警告 */
++        return { ok: true, committedWithWarnings: warns };
++      }
++      return true;
++    }
++    if (mode === 'encrypted' && key && passphrase) {
++      return encryptToRecord(key, passphrase).then(function (serialized) {
++        var w = writeVerified('local', LS_ENC, serialized);
++        if (!w.ok) failWithRollback('保存失败：' + w.detail);
++        var back = readStrict('local', LS_ENC);
++        if (back.status !== 'ok') failWithRollback('保存失败：密文回读不可用');
++        return decryptRecord(back.value, passphrase).then(function (pt) {
++          if (pt !== key) failWithRollback('保存失败：密文解密验证与新 Key 不一致');
++          return commitAndCleanup(
++            [function () { return removeVerified('session', SS_KEY); }],
++            function () { memoryKey = key; verifiedEncryptedKey = key; });
++        }, function (e) { failWithRollback('保存失败：密文解密验证失败（' + e.message + '）'); });
++      });
++    }
++    if (mode === 'session' && key) {
++      var ws = writeVerified('session', SS_KEY, key);
++      if (!ws.ok) failWithRollback('保存失败：' + ws.detail);
++      return Promise.resolve(commitAndCleanup(
++        [function () { return removeVerified('local', LS_ENC); }],
++        function () { memoryKey = key; verifiedEncryptedKey = null; }));
++    }
++    /* memory / encrypted保留密文 / 空 Key：先提交设置，再清理旧副本 */
++    return Promise.resolve(commitAndCleanup(
++      mode === 'encrypted'
++        ? [function () { return removeVerified('session', SS_KEY); }]
++        : [function () { return removeVerified('session', SS_KEY); },
++           function () { return removeVerified('local', LS_ENC); }],
++      function () {
++        if (mode === 'encrypted') { if (key) { memoryKey = key; verifiedEncryptedKey = key; } }
++        else { memoryKey = key; verifiedEncryptedKey = null; }
++      }));
++  }
++  function saveSettings(s, passphrase) { return enqueue(function () { return saveSettingsInner(s, passphrase); }); }
++
++  function unlockInner(passphrase) {
++    assertNoPendingJournal();
++    var enc = readStrict('local', LS_ENC);
++    if (enc.status === 'unavailable') throw new Error('localStorage 不可用，无法读取加密记录，未解锁。');
++    if (enc.status === 'absent' || !enc.value) throw new Error('没有加密保存的 Key。');
++    return decryptRecord(enc.value, passphrase).then(function (pt) {
++      memoryKey = pt; verifiedEncryptedKey = pt;
++      var rm = removeVerified('session', SS_KEY);
++      if (!rm.ok) return { ok: true, committedWithWarnings: [rm.detail + '；会话残留不作为权威，刷新后仍需解锁'] };
++      return true;
++    });
++  }
++  function unlock(passphrase) { return enqueue(function () { return unlockInner(passphrase); }); }
++
++  /* ---- 清除（D3） ---- */
++  function clearInner(all) {
++    assertNoPendingJournal();
++    var snap = snapshotStrict();
++    var fails = [];
++    var r1 = removeVerified('session', SS_KEY); if (!r1.ok) fails.push(r1.detail);
++    var r2 = removeVerified('local', LS_ENC); if (!r2.ok) fails.push(r2.detail);
++    if (all) {
++      var r3 = removeVerified('local', LS_SETTINGS); if (!r3.ok) fails.push(r3.detail);
++    } else if (!fails.length) {
++      var st = deriveState();
++      if (st.parsed.status === 'corrupt') fails.push('设置数据损坏，无法确认其中无明文 Key；请使用清除全部设置');
++      else {
++        var w = writeSettings(Object.assign({}, st.settings, { keyStorageMode: 'session' }));
++        if (!w.ok) fails.push(w.detail);
++      }
++    }
++    if (fails.length) {
++      var rb = rollback(snap);
++      var msg = '清除未确认：' + fails.join('；');
++      if (rb.length) msg += '；回滚亦未完全成功，残留：' + rb.join('；');
++      throw new Error(msg + '。不得视为已清除。');
++    }
++    memoryKey = ''; verifiedEncryptedKey = null;
++    return true;
++  }
++  function clearKey() { return enqueue(function () { return clearInner(false); }); }
++  function clearAll() { return enqueue(function () { return clearInner(true); }); }
++  function retryMigration() { return enqueue(function () { assertNoPendingJournal(); var r = migrateLegacySync(); if (!r.ok) throw new Error(r.detail); return true; }); }
++  function recoverImport() { return enqueue(function () { var r = recoverJournalSync(); if (!r.ok) throw new Error(r.detail); migrateLegacySync(); return true; }); }
++
++  /* ---- 导入专用接口（D2/D4） ---- */
++  function exportNonSensitiveSettings() {
++    var st = deriveState();
++    return Object.assign({}, st.settings);
++  }
++  function applyImportedNonSensitiveSettingsInner(imp) {
++    var st = deriveState();
++    if (st.legacyKey) throw new Error('旧版明文 Key 未迁移完成，导入设置已拒绝，明文副本保留。');
++    if (st.parsed.status === 'corrupt') throw new Error('本机设置损坏，导入设置已拒绝，原数据保留。');
++    var merged = Object.assign({}, cleanSettings(imp || {}), { keyStorageMode: st.mode });
++    var w = writeSettings(merged);
++    if (!w.ok) throw new Error(w.detail);
++    return true;
++  }
++  /* runImport(plan, workFn)：plan={targetKeys,snapshot(raw|null),settingsSnapshot}
++   * workFn(helpers) 须返回 Promise；helpers.writeKey(k,raw) 验证写入（拒 Key 键），
++   * helpers.applySettings(imp)。全程在队列内，journal 先行，失败回滚。 */
++  function runImport(plan, workFn) {
++    return enqueue(function () {
++      assertNoPendingJournal();
++      var st = deriveState();
++      if (st.parsed.status === 'corrupt') throw new Error('本机设置损坏，导入已拒绝，原数据保留。');
++      var journal = {
++        id: 'imp-' + Date.now(), startedAt: new Date().toISOString(), phase: 'started',
++        targetKeys: plan.targetKeys || [], snapshot: plan.snapshot || {},
++        settingsSnapshot: plan.settingsSnapshot || null
++      };
++      Object.keys(journal.snapshot).forEach(function (k) {
++        if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL)
++          throw new Error('导入计划不得直接处理 Key 相关键：' + k);
++      });
++      var wj = writeVerified('local', LS_JOURNAL, JSON.stringify(journal));
++      if (!wj.ok) throw new Error('导入未开始：journal 写入失败（' + wj.detail + '）');
++      var helpers = {
++        writeKey: function (k, raw) {
++          if (k === LS_SETTINGS || k === SS_KEY || k === LS_ENC || k === LS_JOURNAL)
++            throw new Error('禁止绕过 key-store 直接写 Key 相关键：' + k);
++          var r = writeVerified('local', k, raw);
++          if (!r.ok) throw new Error(r.detail);
++          return true;
++        },
++        applySettings: function (imp) { return applyImportedNonSensitiveSettingsInner(imp); }
++      };
++      return Promise.resolve().then(function () { return workFn(helpers); }).then(function (result) {
++        var rm = removeVerified('local', LS_JOURNAL);
++        if (!rm.ok) throw new Error('导入数据已写入但 journal 删除未确认：' + rm.detail + '。下次加载将按未完成导入恢复，请勿视为完成。');
++        importRecovery = { state: 'none', detail: '' };
++        return result;
++      }, function (e) {
++        var fails = rollbackJournal(journal);
++        if (fails.length) {
++          importRecovery = { state: 'failed', detail: fails.join('；') };
++          throw new Error('导入失败且回滚未完全成功，journal 已保留待恢复：' + fails.join('；') + '（原错误：' + (e && e.message || e) + '）');
++        }
++        var rm2 = removeVerified('local', LS_JOURNAL);
++        if (!rm2.ok) throw new Error('导入失败已回滚，但 journal 删除未确认：' + rm2.detail);
++        throw e;
++      });
++    });
++  }
++
++  global.__keyStore = {
++    getSettings: getSettings, saveSettings: saveSettings,
++    clearKey: clearKey, clearAll: clearAll, hasKey: hasKey,
++    hasEncryptedKey: hasEncryptedKey, unlock: unlock,
++    retryMigration: retryMigration, recoverImport: recoverImport,
++    exportNonSensitiveSettings: exportNonSensitiveSettings,
++    runImport: runImport, BACKUP_SETTINGS_KEY: LS_SETTINGS,
++    storageMode: function () { return getSettings().keyStorageMode; }
++  };
++})(typeof window !== 'undefined' ? window : globalThis);
+diff --git a/p0-ai.js b/p0-ai.js
+index 94b64fe..bcd708f 100644
+--- a/p0-ai.js
++++ b/p0-ai.js
+@@ -1,5 +1,5 @@
+ /*! p0-ai.js — AI智能中心 P0：上下文记忆翻译 / 专业领域翻译 / 反向检测增强 / 个人语言记忆
+- * 真实逻辑：LLM 走 proai.settings.v1（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
++ * 真实逻辑：LLM 走 AI助手设置（免费 Pollinations / 自带Key），失败降级 Google gtx 并明示；
+  * 术语库/记忆/复习数据存本机 localStorage，可导出删除。无假评分、无虚假准确率。 */
+ (function(){
+ 'use strict';
+@@ -10,7 +10,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
+ 
+ /* ---------- LLM 通道（复用 AI助手设置） ---------- */
+ function llm(messages){
+-  var s=load('proai.settings.v1',{provider:'free',freeEnabled:true});
++  var s=window.__keyStore?window.__keyStore.getSettings():{provider:'free',freeEnabled:true};
+   var free=s.provider==='free'||!s.apiKey;
+   if(free&&s.freeEnabled===false)return Promise.reject(new Error('免费通道已关闭且未配置自带 Key'));
+   var url=free?'https://text.pollinations.ai/openai':(s.baseURL.replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL)?'':'/chat/completions'));
+diff --git a/pro-ai.js b/pro-ai.js
+index b9577f1..31cf98e 100644
+--- a/pro-ai.js
++++ b/pro-ai.js
+@@ -23,7 +23,6 @@
+   'use strict';
+ 
+   /* ---------------- 常量与设置 ---------------- */
+-  var LS_KEY = 'proai.settings.v1';
+   var FREE_ENDPOINT = 'https://text.pollinations.ai/openai';
+   var FREE_MODEL = 'openai';
+   var FREE_LABEL = '免费通道 · Pollinations（匿名档，可能限流）';
+@@ -40,24 +39,21 @@
+   var DEFAULTS = { provider: 'free', baseURL: '', model: '', apiKey: '', freeEnabled: true };
+ 
+   function loadSettings() {
+-    try {
+-      var raw = global.localStorage && global.localStorage.getItem(LS_KEY);
+-      if (!raw) return Object.assign({}, DEFAULTS);
+-      var s = JSON.parse(raw);
+-      return {
+-        provider: PRESETS[s.provider] ? s.provider : 'free',
+-        baseURL: String(s.baseURL || ''), model: String(s.model || ''),
+-        apiKey: String(s.apiKey || ''), freeEnabled: s.freeEnabled !== false
+-      };
+-    } catch (e) { return Object.assign({}, DEFAULTS); }
+-  }
+-  function saveSettings(s) {
+-    try { global.localStorage.setItem(LS_KEY, JSON.stringify(s)); return true; }
+-    catch (e) { return false; }
++    /* S01: 统一经 key-store 读取；localStorage 设置不含 Key 明文 */
++    if (global.__keyStore) {
++      var s = global.__keyStore.getSettings();
++      return { provider: PRESETS[s.provider] ? s.provider : 'free', baseURL: s.baseURL,
++        model: s.model, apiKey: s.apiKey, freeEnabled: s.freeEnabled,
++        keyStorageMode: s.keyStorageMode, hasEncryptedKey: s.hasEncryptedKey };
++    }
++    return Object.assign({}, DEFAULTS);
+   }
+-  function clearSettings() {
+-    try { global.localStorage.removeItem(LS_KEY); } catch (e) {}
++  function saveSettings(s, passphrase) {
++    if (!global.__keyStore) return Promise.reject(new Error('Key 存储模块未就绪'));
++    return global.__keyStore.saveSettings(s, passphrase);
+   }
++  function clearSettings() { return global.__keyStore ? global.__keyStore.clearAll() : Promise.reject(new Error('Key 存储模块未就绪')); }
++  function clearKeyOnly() { return global.__keyStore ? global.__keyStore.clearKey() : Promise.reject(new Error('Key 存储模块未就绪')); }
+ 
+   /* 当前生效通道：返回 {kind:'free'|'byok'|'none', label, reason} */
+   function activeChannel(s) {
+@@ -1242,7 +1238,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     card.appendChild(el('p', 'pai-note',
+       '两种通道二选一：① 免费通道（Pollinations 匿名档，无需 Key，2026-12-12 实测可用但会限流，文本会发送到其服务器）；' +
+       '② 自带 Key：填入 Gemini / OpenAI 兼容服务的 baseURL、model 与 API Key，浏览器直连服务商。' +
+-      'Key 只保存在本机浏览器 localStorage，不经过本站服务器（本站为静态页，无服务器）。'));
++      'Key 不经过本站服务器（本站为静态页，无服务器），本站不内置任何共享 Key。默认只保存在当前浏览器会话，关闭浏览器后失效；也可选择仅内存或口令加密长期保存。'));
+ 
+     card.appendChild(el('label', null, '服务商'));
+     var providerSel = document.createElement('select');
+@@ -1272,6 +1268,18 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     });
+     keyRow.appendChild(keyInput); keyRow.appendChild(showBtn);
+     byokWrap.appendChild(keyRow);
++    byokWrap.appendChild(el('label', null, 'Key 保存方式'));
++    var modeSel = document.createElement('select');
++    [['session','仅当前会话（推荐，关闭浏览器后失效）'],['memory','仅内存（刷新页面即失效）'],['encrypted','口令加密长期保存（每次打开需解锁）']].forEach(function (o) {
++      var opt = el('option', null, o[1]); opt.value = o[0]; modeSel.appendChild(opt);
++    });
++    byokWrap.appendChild(modeSel);
++    var passInput = document.createElement('input');
++    passInput.type = 'password'; passInput.autocomplete = 'off';
++    passInput.placeholder = '加密口令（至少 8 位，忘记无法恢复）/ 解锁口令';
++    byokWrap.appendChild(passInput);
++    var unlockBtn = el('button', 'pai-btn pai-small', '解锁已加密保存的 Key'); unlockBtn.type = 'button';
++    byokWrap.appendChild(unlockBtn);
+     card.appendChild(byokWrap);
+ 
+     var freeWrap = el('label', 'pai-check');
+@@ -1281,14 +1289,15 @@ function (e) { box.fail(e, runBtn, goSettings);});
+     card.appendChild(freeWrap);
+ 
+     card.appendChild(el('div', 'pai-warn',
+-      '⚠️ Key 安全须知：Key 存在 localStorage，同一浏览器里能运行脚本的页面理论上可读到它。' +
+-      '请勿在公用/他人设备上保存 Key；建议为本工具单独建一个可随时吊销、设额度上限的 Key；用完可在下方「清除全部设置」删除。'));
++      '⚠️ Key 安全须知：默认 Key 只存当前会话、不长期落盘；加密保存时本机只存密文。但解锁/会话期间，同一网站内能运行的脚本理论上仍可能读到 Key（防长期落盘，不防页面脚本攻击）。' +
++      '请勿在公用/他人设备上填写 Key；建议单独建可随时吊销、设额度上限的 Key；用完点「一键清除 API Key」。导出备份不含 Key。'));
+ 
+     var row = el('div', 'pai-row');
+     var saveBtn = el('button', 'pai-btn pai-primary', '保存设置'); saveBtn.type = 'button';
+     var testBtn = el('button', 'pai-btn', '测试连接（真实调用一次）'); testBtn.type = 'button';
+     var clearBtn = el('button', 'pai-btn', '清除全部设置（含 Key）'); clearBtn.type = 'button';
+-    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearBtn);
++    var clearKeyBtn = el('button', 'pai-btn', '一键清除 API Key'); clearKeyBtn.type = 'button';
++    row.appendChild(saveBtn); row.appendChild(testBtn); row.appendChild(clearKeyBtn); row.appendChild(clearBtn);
+     card.appendChild(row);
+ 
+     var status = el('div', 'pai-src');
+@@ -1303,9 +1312,14 @@ function (e) { box.fail(e, runBtn, goSettings);});
+       baseInput.value = s.baseURL || (PRESETS[s.provider] ? PRESETS[s.provider].baseURL : '');
+       modelInput.value = s.model || (PRESETS[s.provider] ? PRESETS[s.provider].model : '');
+       keyInput.value = s.apiKey || '';
++      modeSel.value = s.keyStorageMode || 'session';
++      unlockBtn.style.display = s.hasEncryptedKey && !s.apiKey ? '' : 'none';
+       freeCheck.checked = s.freeEnabled;
+       syncVisibility();
+       status.textContent = '当前通道：' + activeChannel(s).label;
++      var ks = global.__keyStore ? global.__keyStore.getSettings() : null;
++      if (ks && ks.importRecoveryState === 'recovered') { errBox.textContent = '✅ ' + (ks.importRecoveryNotice || '上次未完成的备份导入已自动回滚到导入前状态。'); errBox.style.display = ''; }
++      else if (ks && ks.warnings && ks.warnings.length) { errBox.textContent = '⚠️ ' + ks.warnings.join(' '); errBox.style.display = ''; }
+     }
+     function syncVisibility() {
+       byokWrap.style.display = providerSel.value === 'free' ? 'none' : '';
+@@ -1325,6 +1339,7 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         baseURL: baseInput.value.trim(),
+         model: modelInput.value.trim(),
+         apiKey: keyInput.value.trim(),
++        keyStorageMode: modeSel.value,
+         freeEnabled: freeCheck.checked
+       };
+     }
+@@ -1336,18 +1351,39 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         if (!s.model) { errBox.textContent = '请填写 model（模型名）。'; errBox.style.display = ''; return; }
+         if (!s.apiKey) { errBox.textContent = '请填写 API Key；没有 Key 可切回免费通道。'; errBox.style.display = ''; return; }
+       }
+-      if (!saveSettings(s)) { errBox.textContent = '保存失败：浏览器拒绝写入 localStorage（可能为无痕模式或存储已满）。'; errBox.style.display = ''; return; }
+-      status.textContent = '已保存到本机 localStorage。当前通道：' + activeChannel(s).label;
+-      refreshBadge();
++      saveBtn.disabled = true; testBtn.disabled = true; clearKeyBtn.disabled = true; clearBtn.disabled = true;
++      saveSettings(s, passInput.value).then(function () {
++        passInput.value = '';
++        fill(); refreshBadge();
++        status.textContent = '已保存（' + modeSel.options[modeSel.selectedIndex].text + '）。当前通道：' + activeChannel(loadSettings()).label;
++      }).catch(function (e) { errBox.textContent = '保存失败：' + e.message; errBox.style.display = ''; })
++      .then(function () { saveBtn.disabled = false; testBtn.disabled = false; clearKeyBtn.disabled = false; clearBtn.disabled = false; });
++    });
++    unlockBtn.addEventListener('click', function () {
++      errBox.style.display = 'none';
++      unlockBtn.disabled = true;
++      global.__keyStore.unlock(passInput.value).then(function () {
++        passInput.value = ''; fill(); refreshBadge();
++        status.textContent = '✅ 已解锁加密保存的 Key（仅驻内存，刷新后需重新解锁）。';
++      }).catch(function (e) { errBox.textContent = '❌ ' + e.message; errBox.style.display = ''; })
++      .then(function () { unlockBtn.disabled = false; });
++    });
++    clearKeyBtn.addEventListener('click', function () {
++      if (!confirm('确定清除本机保存的 API Key？')) return;
++      clearKeyBtn.disabled = true;
++      clearKeyOnly().then(function () {
++        keyInput.value = ''; passInput.value = ''; fill(); refreshBadge();
++        status.textContent = '✅ API Key 已清除（会话、内存与加密密文均已删除）。';
++      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
++      .then(function () { clearKeyBtn.disabled = false; });
+     });
+     testBtn.addEventListener('click', function () {
+       // 先保存再测，保证测的是当前填写内容
+-      saveSettings(collect());
+-      refreshBadge();
++      var pendingSave = saveSettings(collect(), passInput.value);
+       errBox.style.display = 'none';
+       testBtn.disabled = true; testBtn.textContent = '测试中…';
+       status.textContent = '正在真实调用一次（发送「请只回复：连接成功」）…';
+-      chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 })
++      pendingSave.then(function () { refreshBadge(); return chat([{ role: 'user', content: '请只回复四个字：连接成功' }], { temperature: 0 }); })
+         .then(function (res) {
+           status.textContent = '✅ 连接成功。通道：' + res.channelLabel + '；模型回复：「' + res.text.slice(0, 60) + '」';
+         })
+@@ -1359,9 +1395,13 @@ function (e) { box.fail(e, runBtn, goSettings);});
+         .then(function () { testBtn.disabled = false; testBtn.textContent = '测试连接（真实调用一次）'; });
+     });
+     clearBtn.addEventListener('click', function () {
+-      clearSettings();
+-      fill(); refreshBadge();
+-      status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
++      if (!confirm('确定清除全部设置（含 API Key）？')) return;
++      clearBtn.disabled = true;
++      clearSettings().then(function () {
++        fill(); refreshBadge();
++        status.textContent = '已清除全部设置（含 Key），恢复为免费通道默认状态。';
++      }).catch(function (e) { errBox.textContent = '清除失败，未确认清除：' + e.message; errBox.style.display = ''; })
++      .then(function () { clearBtn.disabled = false; });
+     });
+ 
+     fill();
+diff --git a/pro.js b/pro.js
+index 51439b4..ac78637 100644
+--- a/pro.js
++++ b/pro.js
+@@ -41,9 +41,9 @@
+   }
+ 
+ 
+-  /* LLM 真接入：复用 AI助手设置 proai.settings.v1，免费 Pollinations / 自带Key */
++  /* LLM 真接入：复用 AI助手设置 AI助手设置，免费 Pollinations / 自带Key */
+   async function llmChat(prompt){
+-    var s={}; try{s=JSON.parse(localStorage.getItem('proai.settings.v1')||'{}')}catch(e){}
++    var s=window.__keyStore?window.__keyStore.getSettings():{};
+     var free=!s.provider||s.provider==='free';
+     if(free&&s.freeEnabled===false) throw new Error('免费通道已关闭，请在 AI助手设置开启或填写自带 Key');
+     var url=free?'https://text.pollinations.ai/openai':(String(s.baseURL||'').replace(/\/+$/,'')+(/\/chat\/completions$/.test(s.baseURL||'')?'':'/chat/completions'));

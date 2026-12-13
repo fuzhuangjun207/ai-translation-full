@@ -1,0 +1,13 @@
+{
+  "name": "s01-acceptance-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "S01 acceptance tests. Install: npm install && npx playwright install chromium",
+  "scripts": {
+    "test:d4": "node d4-static-scan.cjs ../source",
+    "test:matrix": "node s01-final-test.cjs",
+    "test:import": "node s01-import-integration.cjs",
+    "test:smoke": "node smoke.cjs"
+  },
+  "devDependencies": { "playwright": "^1.49.0" }
+}

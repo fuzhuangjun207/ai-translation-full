@@ -1,0 +1,12 @@
+PASS R1 键名字面量仅 key-store.js :: NONE
+PASS R2 key-store 无空 catch :: NONE
+PASS R3 异步 Key 操作均 await/return/then/catch :: NONE
+PASS R4 key-store 外无直接写/删 Key 键 :: NONE
+PASS R5 无内置共享 Key 特征 :: NONE
+PASS R6 importRecoveryState 有界面消费方 :: batch1.js,pro-ai.js
+PASS R7 无拆分/拼接 Key 键名片段 :: NONE
+PASS R8 无 eval/Function/括号式存储访问 :: NONE
+PASS R9 无别名解构 __keyStore 异步方法 :: NONE
+PASS R10 无 indexedDB/cookie 存放 Key 状态 :: NONE
+NOTE D4 是正则静态扫描,非完整安全保证;无法覆盖运行时拼接/编码键名、assets bundle、CDN/XSS 代码、跨函数异步竞态与语义错误。
+D4 SCAN PASS
