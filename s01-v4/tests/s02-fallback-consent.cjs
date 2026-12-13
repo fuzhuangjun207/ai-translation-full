@@ -27,7 +27,7 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
     if(String(url).includes('own.example'))return Promise.resolve({ok:false,status:401,json:()=>Promise.resolve({})});
     if(opts.freeFail)return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({})});
     return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{content:JSON.stringify({desc:'柜门把手',zh:'柜子',en:'cabinet',alt:[]})}}]})})};
-  const window={__keyStore:{getSettings:()=>({apiKey:'sk-fake',baseURL:'https://own.example/v1',model:'m'})}};
+  const window={__s02WaitMs:10,__keyStore:{getSettings:()=>({apiKey:'sk-fake',baseURL:'https://own.example/v1',model:'m'})}};
   const sandbox={window,document,fetch:fetchMock,sessionStorage:session,localStorage:{getItem:()=>null,setItem(){}},
     console,setTimeout,clearTimeout,AbortController,Image:class{set src(v){setTimeout(()=>this.onerror&&this.onerror(),0)}},createImageBitmap:()=>Promise.reject(new Error('x'))};
   sandbox.globalThis=sandbox;vm.createContext(sandbox);vm.runInContext(src,sandbox);
@@ -103,6 +103,6 @@ function makeEnv(choice,opts={}){ // choice: 'no'|'once'|'session' 或数组队�
   // 9 真机回归:免费通道全失败多轮重试时,自带Key每任务只调用一次(不再每轮等假Key超时)
   env=makeEnv('once',{freeFail:true});
   let e9=null;try{await env.window.__batch5.visionLLM('data:image/jpeg;base64,x')}catch(e){e9=e}
-  ok(!!e9&&env.ownCalls()===1,'free all-fail multi-round: own-key called exactly once per task (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
+  ok(!!e9&&env.ownCalls()===1&&env.freeCalls()<=5&&/429/.test(e9.message),'free all-fail multi-round: own-key called exactly once per task (ownCalls='+env.ownCalls()+', freeCalls='+env.freeCalls()+')');
   console.log(`S02 TEST ${pass}/${pass+fail} PASS`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
