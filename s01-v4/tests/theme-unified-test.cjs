@@ -66,10 +66,29 @@ function lum(rgb){const m=rgb.match(/[\d.]+/g).map(Number);return (0.2126*m[0]+0
      await pg.waitForTimeout(800);
      const top=await pg.evaluate(()=>{let best=null;document.querySelectorAll('body *').forEach(el=>{const s=getComputedStyle(el);const r=el.getBoundingClientRect();if(s.position==='fixed'&&s.display!=='none'&&s.visibility!=='hidden'&&r.width>300&&r.height>400&&s.backgroundColor!=='rgba(0, 0, 0, 0)'){const z=parseInt(s.zIndex)||0;if(!best||z>=best.z)best={z,bg:s.backgroundColor,id:el.id||String(el.className)};}});if(!best){const c=document.getElementById('p0Panel')||document.getElementById('b16-panel');if(c&&getComputedStyle(c).display!=='none')best={z:0,bg:getComputedStyle(c).backgroundColor,id:c.id+'(direct)'};}return best;});
      if(!clicked||!top){check('入口['+name+']面板',false,'clicked='+clicked+' top='+JSON.stringify(top));}
-     else check('入口['+name+']白色主题面板浅色',lum(top.bg)>0.55,name+' '+JSON.stringify(top));
+     else{check('入口['+name+']白色主题面板浅色',lum(top.bg)>0.55,name+' '+JSON.stringify(top));
+       const els=await pg.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect(),st=getComputedStyle(e);return r.width>0&&r.height>0&&st.display!=='none'&&st.visibility!=='hidden';};
+         const panels=[...document.querySelectorAll('body *')].filter(e=>{const st=getComputedStyle(e),r=e.getBoundingClientRect();return st.position==='fixed'&&vis(e)&&r.width>300&&r.height>400;});
+         const root=panels.sort((a,b)=>b.querySelectorAll('button,input,select,textarea').length-a.querySelectorAll('button,input,select,textarea').length)[0]||document.getElementById('p0Panel')||document.body;
+         const pick=sel=>{const all=[...root.querySelectorAll(sel)];const e=all.find(vis)||all.find(x=>(x.textContent||x.value||'').trim())||all[0];if(!e)return null;const st=getComputedStyle(e);return{bg:st.backgroundColor,color:st.color,border:st.borderTopColor};};
+         return{text:pick('p,div,span,h2,h3'),btn:pick('button'),input:pick('input,select,textarea')};});
+       const bad=[];const lum2=c=>{const m=c&&c.match(/[\d.]+/g);return m?(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255:null;};
+       if(!els.text&&!els.btn)bad.push('no-elements-sampled');if(els.text&&lum2(els.text.color)>0.85)bad.push('text-white '+els.text.color);
+       if(els.input&&lum2(els.input.bg)!==null&&els.input.bg!=='rgba(0, 0, 0, 0)'&&lum2(els.input.bg)<0.25)bad.push('input-dark '+els.input.bg);
+       if(els.input&&lum2(els.input.color)>0.85&&lum2(els.input.bg)>0.6)bad.push('input-white-on-light');
+       check('入口['+name+']文字/按钮/输入/边框样式',bad.length===0,JSON.stringify(els)+(bad.length?' BAD:'+bad.join(','):''));}
    }catch(e){check('入口['+name+']',false,String(e).slice(0,120));}
    await pg.close();
  }
+ // React设置页外观文案:我的->设置,外观模式说明与主题选择器
+ {const pg=await ctx.newPage();try{await pg.goto(`http://127.0.0.1:${port}/`,{waitUntil:'domcontentloaded',timeout:15000});}catch(e){}await pg.waitForTimeout(2500);
+  await pg.evaluate(()=>{window.AppearanceTheme.apply('glacier');const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='我的');if(b)b.click();});await pg.waitForTimeout(800);
+  for(let i=0;i<6;i++){const hit=await pg.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim().startsWith('设置')&&x.textContent.length<20);if(b){b.scrollIntoView();b.click();return b.textContent.trim();}window.scrollBy(0,600);return '';});await pg.waitForTimeout(600);if(hit)break;}
+  await pg.waitForTimeout(1200);
+  await pg.evaluate(()=>{const n=document.getElementById('appearanceModeNote');if(n)n.scrollIntoView({block:'center'});});await pg.waitForTimeout(400);
+  const note=await pg.evaluate(()=>({note:(document.getElementById('appearanceModeNote')||{}).textContent||'',picker:!!document.getElementById('themePicker'),pickerText:(document.getElementById('themePicker')||{}).textContent||''}));
+  check('React外观模式文案已同步(不再独立控制明暗)',/不再独立/.test(note.note)&&note.picker&&/全站统一/.test(note.pickerText),JSON.stringify(note).slice(0,220));
+  await pg.screenshot({path:path.join(__dirname,'theme-settings-light.png')});await pg.close();}
  const realErrors=errors.filter(e=>!/SyntaxError.*</.test(e));
  check('无pageerror(除已知SW跨域)',realErrors.length===0,realErrors.join('|').slice(0,200));
  await browser.close();server.close();

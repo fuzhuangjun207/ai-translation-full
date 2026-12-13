@@ -24,3 +24,10 @@
 tests/theme-unified-test.cjs：Playwright 移动视口 + 系统深色模拟，真实入口逐项：
 主页白色、更多菜单、AI 助手设置面板/卡片/输入/按钮、已打开界面切深色立即更新、刷新持久、7 主题 mode、外部 data-theme 回正、更多菜单全部入口逐个打开检查面板浅色。日志 theme-test-log.txt，截图 tests/theme-ai-light.png / theme-ai-dark.png。
 未验证：iPhone Safari 真机复测；React 设置页外观模式文案与主题从属关系待产品确认。
+
+## 最后验收补充 (2026-12-13)
+- React 外观文案同步: themes.js 在「外观模式」卡注入说明「明暗已由下方外观主题统一决定,跟随系统/浅色/深色不再独立生效」,主题选择器标题改为「外观主题(全站统一)」并说明全站跟随;batch12 功能教程文案同步。
+- 逐入口样式检查: theme-unified-test.cjs 新增每入口文字/按钮/输入/边框 computed style 采样断言(无白字、无深色输入框、无白字浅底),新增 React 设置页文案真实导航断言。
+- 结果: THEME TEST 49 PASS 0 FAIL (系统深色模拟,移动视口;含主页白色、AI白色、已打开切深色立即、刷新持久、18入口面板+样式、设置文案)。日志 theme-test-log.txt,截图 tests/theme-ai-light.png/theme-ai-dark.png/theme-settings-light.png。
+- 独立真机入口: https://fuzhuangjun207.github.io/s01-iphone-test/ (非正式线上),同步后核对部署哈希。
+- 未验证: iPhone Safari 真机(系统深色下白色、退出重开持久)待用户复测,不宣布最终通过。

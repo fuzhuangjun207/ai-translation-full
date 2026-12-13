@@ -43,7 +43,7 @@
   function picker(){
     var cur="glacier";try{cur=localStorage.getItem(KEY)||"glacier";}catch(e){}
     var wrap=document.createElement("div");wrap.className="theme-picker";wrap.id="themePicker";
-    wrap.innerHTML="<h4>外观主题</h4><p>选一套配色，立即生效并记住。</p>";
+    wrap.innerHTML="<h4>外观主题（全站统一）</h4><p>选一套配色，立即生效并记住。明暗由这里选的主题决定，全站所有页面跟随；上方「外观模式」不再独立控制明暗。</p>";
     var grid=document.createElement("div");grid.className="theme-grid";
     THEMES.forEach(function(t){
       var b=document.createElement("button");b.type="button";b.className="theme-swatch";b.dataset.theme=t[0];
@@ -72,7 +72,7 @@
     for(var i=0;i<els.length;i++){
       if((els[i].textContent||"").trim()==="外观模式"||(els[i].textContent||"").indexOf("外观模式")>=0&&els[i].children.length<3){
         var card=els[i].closest(".card")||els[i].parentElement;
-        if(card&&!card.querySelector("#themePicker")){card.appendChild(picker());return;}
+        if(card&&!card.querySelector("#themePicker")){var note=document.createElement("p");note.id="appearanceModeNote";note.textContent="明暗已由下方「外观主题」统一决定，此处跟随系统/浅色/深色不再独立生效。";note.style.cssText="font-size:12px;opacity:.72;margin:4px 0 0;line-height:1.6";els[i].parentElement&&els[i].parentElement.appendChild(note);card.appendChild(picker());return;}
       }
     }
   }
