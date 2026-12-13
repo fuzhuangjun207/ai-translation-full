@@ -77,3 +77,61 @@
   s02-fallback-consent(41/41)、smoke、s02-browser(9/9)。
 - 未验证：真机（iPhone）主题/语言持久与交换提示、真实外网翻译与 OCR CDN 可达性；
   不得据此宣布真机验收通过。未部署，线上仍为旧版本。
+
+---
+
+# S03 第三轮 — bug1+bug3 修复（v83）
+
+> 基线 `62340f1`（v82）；本轮 bump 至 **v83**。约束执行：**未改 gh-pages、未部署**；
+> 仅 `s01-v4/source` + `tests/s03-e2e.cjs` 硬断言化 + 新增专项 `tests/s03-sw-ocr.cjs` + 结果 JSON。
+
+## bug1 Tesseract CDN 7 源失败 — 根因与修复
+
+- **URL 本身无误**：6 个唯一脚本 URL（npmmirror/staticfile/bootcdn/fastly/gcore/jsdelivr）
+  及 worker/core/语言包抽查，curl（经环境代理）全部 HTTP 200、JS MIME、带 CORS 头
+  （statically 语言包 301 跳转正常）。测试环境 7 源全 `ERR_FAILED` 是因为 Playwright
+  Chromium 未继承环境代理、直连外网被拦，属环境因素，不是源失效；真机网络仍须复测。
+- **应用侧真 bug**：`batch4.js` 首页 `requestIdleCallback` 预热 `worker()`，用户没用 OCR
+  也请求 7 个 CDN 源（ghproxy 与 fastly 同脚本 URL 还重复试一次），失败刷 7 条 console
+  错误且被静默吞掉；`workerP` 缓存了 rejected Promise，失败后不刷新页面永远无法重试。
+- 修复：去掉首页 idle 预加载与打开面板预加载，选图/点识别时才懒加载；`workerP` 失败
+  即清零可重试；文件 input 清空 value，失败后重选同一张图可重试。
+- `ocr-cdn.js`：脚本先 `fetch` 校验状态/MIME/首字符再 blob 注入——CDN/代理返回 HTML
+  错误页时记为该源失败并换源，不再把 HTML 当 JS 执行；同 URL 去重（7 源→6 次尝试）；
+  全失败抛 `OCR_CDN_ALL_FAILED`，消息含逐源原因（网络失败/超时/HTTP/HTML）+
+  「检查网络或换网络后重试；备用：配置自带 Key 走视觉 OCR，或改用拍照识物」，
+  且不缓存失败 Promise，再次调用真重试。`batch3` 不再吞掉该消息。
+  createWorker 全源失败同样给出重试/备用提示。
+
+## bug3 SW 刷新 `SyntaxError: Unexpected token '<'` — 根因与修复
+
+- **根因定位（复现确认）**：旧 `sw.js` fetch 未限同源，跨域 CDN `.js` 命中 code 分支；
+  网络失败时 `.catch(() => caches.match(req) || caches.match("./"))` 把离线壳
+  `index.html` 以 200 返回给 script 请求，浏览器当 JS 执行 → 每源一个
+  `SyntaxError: Unexpected token '<'`（复现：首载 7 个 ERR_FAILED，SW 接管后刷新
+  7 个 SyntaxError、0 个 requestfailed）。另：同源脚本被 SPA 回退成 HTML 200 时旧版
+  还会把 HTML 缓存进脚本 URL（缓存毒化）；`index.html` 的 `refreshOnce` 删全部缓存，
+  把新版离线壳也删掉；旧版无预缓存，离线壳靠偶然访问。
+- 修复（`sw.js` v83）：fetch **只拦截同源 GET**，跨域一律放行（CDN 失败如实
+  onerror，多源换源逻辑才成立）；navigate 网络优先、失败/非 HTML 才回退离线壳；
+  同源 js/css 网络优先 + MIME 校验，返回 HTML/非 2xx 时用缓存精确副本、没有就
+  502 纯文本（走 onerror 非 SyntaxError）且**不缓存 HTML**；其他同源资源缓存优先，
+  HTML 冒充图片等同样拦为 502。install 预缓存离线壳 43 项（index/主包/全部 batch
+  脚本/css/manifest/图标，`allSettled` 单文件失败不拖垮安装，code 类校验 MIME）；
+  activate 只清旧版缓存并通知页面（去掉与页面刷新重复的 `client.navigate`）。
+- `index.html`：`refreshOnce` 不再删全部缓存（activate 已清旧版），保留 v83 离线壳；
+  全部 `?v=82→83`、徽标/内联 SW 版本 v83（batch14/p0-upgrade 兜底值同步）。
+
+## 验证
+
+- 新增专项 `tests/s03-sw-ocr.cjs`：**29/29 PASS**（`s03-sw-ocr-result.json`）——
+  首页/刷新 0 个 Tesseract 请求、0 pageerror；SW 仅 v83 缓存、离线壳 43 项；
+  同源 script HTML 回退被拦 502、不毒化缓存、走 onerror；OCR 多源失败（首源 HTML
+  + 其余断网）逐源记因、提示含重试/备用、第二次调用真重试（CDN 命中 6→12）、
+  无 SyntaxError；合法 JS 源注入成功；未知路径回退壳；**断网刷新输入框可见**。
+- `s03-e2e.cjs`：bug1/3 转硬断言后 **63/63 PASS**，剩余记录 BUG 2 项 = 原 bug2
+  （`__BUILD_SHA__` 占位）/bug8（body 横向溢出），本轮未动。
+- 既有回归抽跑全 PASS：assets-scan、d4-static-scan、s01-v4-regression(19/19)、
+  s02-fallback-consent(41/41)、smoke、s02-browser(9/9)。
+- 未验证：真机（iPhone）CDN 可达性与真实 OCR 识别、SW 更新到 v83 的真机刷新行为；
+  不得据此宣布真机验收通过。未部署，线上仍为旧版本。

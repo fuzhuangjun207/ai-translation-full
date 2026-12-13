@@ -1,18 +1,10 @@
 {
-  "pass": 61,
+  "pass": 63,
   "fail": 0,
   "bugs": [
     {
-      "name": "首页加载即有 console/外网请求错误",
-      "detail": "7 console error, 7 外网失败; 例: https://cdn.npmmirror.com/packages/tesseract.js/5.1.1/files/dist/tesseract.min.js"
-    },
-    {
       "name": "构建徽标占位符未替换",
-      "detail": "v82 · __BUILD_SHA__"
-    },
-    {
-      "name": "SW接管后刷新出现 pageerror",
-      "detail": "7 个, 例: SyntaxError: Unexpected token '<' (疑似 SW 对 tesseract CDN script 回退返回 HTML)"
+      "detail": "v83 · __BUILD_SHA__"
     },
     {
       "name": "body scrollWidth 超出移动视口",
@@ -67,6 +59,16 @@
     },
     {
       "name": "home: 本地资源无 404/失败",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "home: 无 console/外网请求错误(bug1 首页不预加载OCR)",
+      "status": "PASS",
+      "detail": "0 console error, 0 外网失败; 例: "
+    },
+    {
+      "name": "home: SW接管后刷新无 pageerror(bug3)",
       "status": "PASS",
       "detail": ""
     },
@@ -208,7 +210,7 @@
     {
       "name": "settings: 设置中心版本文案与首页徽标一致(bug6)",
       "status": "PASS",
-      "detail": "徽标 v82 · 文案「版本 v82」"
+      "detail": "徽标 v83 · 文案「版本 v83」"
     },
     {
       "name": "settings: 功能指南主题数量文案为 7 套(bug6)",
@@ -326,7 +328,7 @@
       "detail": "{\"vis\":true,\"inGuide\":false}"
     }
   ],
-  "origin": "http://127.0.0.1:34511/",
+  "origin": "http://127.0.0.1:42213/",
   "root": "/tmp/s02wt/s01-v4/source",
-  "at": "2026-12-13T17:51:38.729Z"
+  "at": "2026-12-13T17:57:38.793Z"
 }

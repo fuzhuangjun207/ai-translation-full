@@ -1,4 +1,8 @@
-/* v72: OCR引擎多源备用 + 乱码质量把关。
+/* v83(S03 bug1): 首页不再预加载(batch4 去 idle 预热),只在用户用 OCR 时懒加载;
+   脚本先 fetch 校验状态/MIME/首字符再以 blob 注入,CDN/代理返回 HTML 错误页时
+   记为该源失败并换源,绝不把 HTML 当 JS 执行(SyntaxError: Unexpected token '<');
+   全部失败给出逐源原因+重试/备用提示,且不缓存失败 Promise,再次调用可重试。
+   v72: OCR引擎多源备用 + 乱码质量把关。
    - 语言包多源:fastly/gcore/jsdelivr/statically/gh-proxy,逐源切换;
    - 识别结果先评分(置信度+乱码词比例+中文占比),乱码不直接返回:
      自动换预处理图(放大/灰度/对比拉伸)重识别,再换 chi_sim 单语+刷新语言包缓存重试;
@@ -43,28 +47,59 @@
       corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@v5",
       langPath: "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@main", gzip: false }
   ];
-  var loadPromise = null, chosen = null;
+  var loadPromise = null, chosen = null, lastAttempts = [];
   function loadScript(src, timeoutMs) {
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      var done = false;
-      var timer = setTimeout(function () { if (!done) { done = true; s.remove(); reject(new Error("timeout")); } }, timeoutMs || 8000);
-      s.src = src;
-      s.onload = function () { if (!done) { done = true; clearTimeout(timer); window.Tesseract ? resolve() : reject(new Error("no global")); } };
-      s.onerror = function () { if (!done) { done = true; clearTimeout(timer); s.remove(); reject(new Error("load fail")); } };
-      document.head.appendChild(s);
-    });
+    // 先 fetch 校验再注入:7 个源均已实测带 CORS 头,可读状态/MIME/正文。
+    // 返回 HTML(错误页/登录页/SPA 回退)时在此拦截换源,不会执行成 SyntaxError。
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 8000) : null;
+    return fetch(src, ctl ? { signal: ctl.signal } : undefined).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var ct = (r.headers.get("content-type") || "").toLowerCase();
+      if (ct.indexOf("text/html") >= 0) throw new Error("返回 HTML 而非 JS(MIME " + ct + ")");
+      return r.text();
+    }).then(function (code) {
+      if (!code || code.replace(/^\s+/, "").charAt(0) === "<") throw new Error("返回 HTML 而非 JS");
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        var url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+        s.onload = function () { URL.revokeObjectURL(url); s.remove(); window.Tesseract ? resolve() : reject(new Error("脚本已加载但无 Tesseract 全局")); };
+        s.onerror = function () { URL.revokeObjectURL(url); s.remove(); reject(new Error("脚本执行失败")); };
+        s.src = url;
+        document.head.appendChild(s);
+      });
+    }).catch(function (e) {
+      if (e && e.name === "AbortError") throw new Error("超时");
+      if (e && /HTTP |HTML|Tesseract|执行失败/.test(e.message || "")) throw e;
+      throw new Error("网络失败");
+    }).then(function () { if (timer) clearTimeout(timer); },
+            function (e) { if (timer) clearTimeout(timer); throw e; });
   }
   function load() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
     if (loadPromise) return loadPromise;
+    lastAttempts = [];
+    var seen = {}, uniq = SETS.filter(function (set) { // ghproxy 与 fastly 同脚本 URL,不重复试
+      if (seen[set.script]) return false; seen[set.script] = 1; return true;
+    });
     var chain = Promise.reject(new Error("start"));
-    SETS.forEach(function (set) {
+    uniq.forEach(function (set) {
       chain = chain.catch(function () {
-        return loadScript(set.script, 8000).then(function () { chosen = set; return window.Tesseract; });
+        return loadScript(set.script, 8000).then(function () {
+          chosen = set; lastAttempts.push({ name: set.name, ok: true }); return window.Tesseract;
+        }, function (e) {
+          lastAttempts.push({ name: set.name, ok: false, error: e.message }); throw e;
+        });
       });
     });
-    loadPromise = chain.catch(function (e) { loadPromise = null; throw new Error("OCR 组件加载失败（已尝试 " + SETS.length + " 个来源），请检查网络后重试。"); });
+    loadPromise = chain.catch(function () {
+      loadPromise = null; // 不缓存失败:修好网络后再次调用即重试
+      var detail = lastAttempts.map(function (a) { return a.name + ":" + a.error; }).join("、");
+      var err = new Error("OCR 组件加载失败（已尝试 " + uniq.length + " 个脚本来源：" + detail +
+        "）。请检查网络或换一个网络后重试；备用办法：配置自带 Key 走视觉 OCR，或改用「拍照识物」。");
+      err.code = "OCR_CDN_ALL_FAILED"; err.attempts = lastAttempts.slice();
+      throw err;
+    });
     return loadPromise;
   }
   function options(extra) {
@@ -218,10 +253,15 @@
             function (e) { lastErr = e; throw e; });
         });
       });
-      return chain.catch(function () { throw lastErr || new Error("OCR 引擎启动失败"); });
+      return chain.catch(function () {
+      throw new Error("OCR 引擎启动失败（worker/core/语言包多源均失败" +
+        (lastErr && lastErr.message ? "：" + lastErr.message : "") +
+        "）。请检查网络后重试；备用办法：配置自带 Key 走视觉 OCR，或改用「拍照识物」。");
+    });
     });
   }
   window.__ocrCdn = { load: load, options: options, recognize: recognize, createWorker: createWorker, sets: SETS,
     quality: quality, tokenGarbage: tokenGarbage, preprocess: preprocess,
-    chosenName: function () { return chosen ? chosen.name : null; } };
+    chosenName: function () { return chosen ? chosen.name : null; },
+    lastAttempts: function () { return lastAttempts.slice(); } };
 })();

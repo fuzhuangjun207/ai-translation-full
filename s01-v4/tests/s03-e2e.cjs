@@ -3,8 +3,9 @@
  *       主题切换 / 设置中心+AI智能中心面板 / 历史+收藏入口 / 拍照入口 /
  *       刷新持久 / 移动视口(390x844)。
  * S03 修复回归: bug4/5/6/7/9 已修, 改为硬断言(FAIL exit 1);
- * bug1(CDN外网)/2(__BUILD_SHA__占位)/3(SW刷新pageerror)/8(body横向溢出)
- * 按任务要求只记录不修, 仍进 BUG 列表不判失败(见 S03_FIX_REPORT.md)。
+ * 第三轮 bug1(首页预加载 Tesseract)/bug3(SW 回退 HTML)已修, 同转硬断言
+ * (专项见 s03-sw-ocr.cjs);bug2(__BUILD_SHA__占位)/8(body横向溢出)
+ * 仍只记录不修, 进 BUG 列表不判失败(见 S03_FIX_REPORT.md)。
  * 翻译接口用 route mock(google/mymemory 返回"你好"), 不依赖外网;
  * 首页 console 阶段不 mock, 真实记录外网 CDN 失败。
  * 运行: PLAYWRIGHT_PATH=<playwright路径> node tests/s03-e2e.cjs
@@ -97,19 +98,19 @@ async function goMineMain(pg) {
     ok(localBad.length === 0, 'home: 本地资源无 404/失败', localBad.join(' | '));
     console.log('INFO home console errors(' + consoleErrs.length + '):', JSON.stringify(consoleErrs.slice(0, 10)));
     console.log('INFO home external failures(' + extFail.length + '):', JSON.stringify(extFail.slice(0, 10)));
-    if (consoleErrs.length || extFail.length)
-      bug('首页加载即有 console/外网请求错误', consoleErrs.length + ' console error, ' + extFail.length + ' 外网失败; 例: ' + (extFail[0] || consoleErrs[0] || ''));
+    ok(extFail.length === 0 && consoleErrs.length === 0, 'home: 无 console/外网请求错误(bug1 首页不预加载OCR)',
+      consoleErrs.length + ' console error, ' + extFail.length + ' 外网失败; 例: ' + (extFail[0] || consoleErrs[0] || ''));
     const badge = await pg.evaluate(() => document.body.innerText.match(/v\d+ · \S+/)?.[0] || '');
     console.log('INFO build badge:', badge);
     if (/__BUILD_SHA__|__\w+__/.test(badge)) bug('构建徽标占位符未替换', badge);
-    // SW 接管后刷新: 记录 pageerror(疑似 SW 把 index.html 回退给 CDN script)
+    // SW 接管后刷新: bug3 已修,硬断言无 pageerror(SW 不再把 index.html 回退给 script)
     const swState = await pg.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration().catch(() => null); return { controller: !!navigator.serviceWorker.controller, state: r && r.active && r.active.state }; }).catch(() => ({}));
     console.log('INFO serviceWorker:', JSON.stringify(swState));
     const peBefore = pageErrs.length;
     await pg.reload({ waitUntil: 'load' }).catch(() => {}); await pg.waitForTimeout(3000);
     const peReload = pageErrs.slice(peBefore);
     console.log('INFO reload pageerrors(' + peReload.length + '):', JSON.stringify(peReload.slice(0, 5)));
-    if (peReload.length) bug('SW接管后刷新出现 pageerror', peReload.length + ' 个, 例: ' + peReload[0] + ' (疑似 SW 对 tesseract CDN script 回退返回 HTML)');
+    ok(peReload.length === 0, 'home: SW接管后刷新无 pageerror(bug3)', peReload.join(' | '));
     await ctx.close();
   }
 
