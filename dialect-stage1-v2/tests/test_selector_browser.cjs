@@ -52,10 +52,21 @@ const server=http.createServer((req,res)=>{
   await page.selectOption('#p',beijing.v);
   towns=await opts('t');
   check('6切省刷新全部下级',(await selText('k'))==='东城区'&&towns.length===17,`${await selText('c')}/${await selText('k')} towns=${towns.length}`);
+  // township-missing county: 浙江省/温州市/龙港市 (one of 20 missing counties, no copied data)
+  const zhejiang=provs.find(o=>o.t==='浙江省');
+  await page.selectOption('#p',zhejiang.v);
+  const zCities=await opts('c'); const wenzhou=zCities.find(o=>o.t==='温州市');
+  await page.selectOption('#c',wenzhou.v);
+  const zCounties=await opts('k'); const longgang=zCounties.find(o=>o.t==='龙港市');
+  await page.selectOption('#k',longgang.v);
+  towns=await opts('t');
+  check('8乡镇missing地区选择器(龙港市)',towns.length===1&&towns[0].t.includes('missing'),towns.map(o=>o.t).join(','));
+  await page.screenshot({path:path.join(root,'selector-missing.png')});
   const village=await selText('v');
   const info=await page.$eval('#info',e=>e.textContent);
-  check('7村级missing明示',village.includes('missing')&&info.includes('missing'),village);
+  check('9村级missing明示',village.includes('missing')&&info.includes('missing'),village);
   await page.screenshot({path:path.join(root,'selector-browser.png')});
+  check('10全部切换结束后无pageerror',errors.length===0,errors.join(';'));
   console.log(`SELECTOR BROWSER TEST ${results.filter(Boolean).length}/${results.length}`,results.every(Boolean)?'PASS':'FAIL');
   await browser.close();server.close();
   process.exit(results.every(Boolean)?0:1);

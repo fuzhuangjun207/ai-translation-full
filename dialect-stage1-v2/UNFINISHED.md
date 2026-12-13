@@ -7,3 +7,4 @@
 - Fun-ASR-Nano固定revision/模型卡逐项核验: 未下载
 - WenetSpeech三项原始音频许可: C类待逐数据集确认
 - 选择器乡镇前端解压加载: 已完成(DecompressionStream按县过滤,真实浏览器测试8/8);行政村级仍missing
+- iPhone Safari真机选择器测试: 待执行(无公开真机URL,未部署)
