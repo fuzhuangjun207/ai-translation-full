@@ -16,7 +16,7 @@ let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);c?pass++:f
  await page.goto(base,{waitUntil:'domcontentloaded'});await page.waitForTimeout(2500);
  // layout widest
  const wide=await page.evaluate(()=>{let m=[];document.querySelectorAll('*').forEach(e=>{const r=e.getBoundingClientRect();if(r.width>innerWidth+1&&r.height>0)m.push(e.tagName+'.'+(e.className||'')+' w='+Math.round(r.width))});return{iw:innerWidth,doc:document.documentElement.scrollWidth,body:document.body.scrollWidth,wide:m.slice(0,8)}});
- console.log('LAYOUT',JSON.stringify(wide));ok('layout doc no h-overflow',wide.doc<=wide.iw+1);
+ console.log('LAYOUT',JSON.stringify(wide));ok('layout doc no h-overflow',wide.doc<=wide.iw+1);ok('layout wide.length===0',wide.wide.length===0,JSON.stringify(wide.wide));
  // swap auto
  const before=await page.evaluate(()=>document.body.innerText.slice(0,400));
  await page.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')==='交换语言'&&x.getBoundingClientRect().width>0);if(b)b.click()});await page.waitForTimeout(600);
@@ -26,11 +26,26 @@ let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);c?pass++:f
  const ta=page.getByLabel('输入要翻译的文字');await ta.fill('hello');await page.waitForTimeout(6000);console.log("BODY",await page.evaluate(()=>document.body.innerText.slice(0,800)));
  const hist=await page.evaluate(()=>{return Object.keys(localStorage).filter(k=>/history/i.test(k)).map(k=>k+':'+localStorage.getItem(k).slice(0,200)).join('|')});
  console.log('HIST',hist);ok('history auto-saved',!!hist);
- // target persistence: set via localStorage then reload (UI picker covered by e2e)
- await page.addInitScript(()=>{try{localStorage.setItem('translate-to','ja');localStorage.setItem('translate-from','auto')}catch(e){}});
+ // target persistence (round5 fix; old failure kept in S03_ROUND4_REPORT: wrote wrong keys
+ // translate-to/translate-from, bundle reads translate-to-lang -> 14/15)
+ // A) real UI: pick 日语 via 目标语言 picker, reload, still 日语
+ await page.getByLabel('目标语言').click();await page.waitForTimeout(700);
+ await page.evaluate(()=>{const c=[...document.querySelectorAll('button,a,[role=button]')].filter(x=>x.offsetParent&&x.getBoundingClientRect().width>0&&(x.innerText||'').trim().startsWith('日语'));c.sort((a,b)=>a.innerText.length-b.innerText.length);if(c[0]){c[0].scrollIntoView({block:'center'});c[0].click()}});
+ await page.waitForTimeout(700);
+ const keyAfterUI=await page.evaluate(()=>localStorage.getItem('translate-to-lang'));
+ console.log('LANGKEY after UI pick',keyAfterUI);
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForTimeout(2000);
- const langTxt=await page.evaluate(()=>document.body.innerText);
- ok('target ja persists after reload',/日语|日本語|Japanese/.test(langTxt));
+ const langBtns=await page.evaluate(()=>[...document.querySelectorAll('button[aria-label="源语言"],button[aria-label="目标语言"]')].map(e=>e.innerText.trim()));
+ console.log('LANG after reload',langBtns.join(' -> '));
+ ok('target ja via UI persists after reload',keyAfterUI==='ja'&&!!langBtns[1]&&langBtns[1].includes('日语'));
+ // B) correct-key init: fresh context seeded translate-to-lang=ja before load
+ const ctx2=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ await ctx2.addInitScript(()=>{try{localStorage.setItem('translate-to-lang','ja')}catch(e){}});
+ const p2=await ctx2.newPage();await p2.goto(base,{waitUntil:'domcontentloaded'});await p2.waitForTimeout(2000);
+ const initBtns=await p2.evaluate(()=>[...document.querySelectorAll('button[aria-label="源语言"],button[aria-label="目标语言"]')].map(e=>e.innerText.trim()));
+ console.log('LANG init-key',initBtns.join(' -> '));
+ ok('target ja via translate-to-lang init',!!initBtns[1]&&initBtns[1].includes('日语'));
+ await ctx2.close();
  // themes: open 我的->设置
  await page.getByText('我的',{exact:true}).last().click().catch(()=>{});await page.waitForTimeout(800);
  await page.getByText('设置',{exact:true}).first().click().catch(()=>{});await page.waitForTimeout(1200);
