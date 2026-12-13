@@ -102,7 +102,7 @@ try:
 
     # 部署运维代码 (0700/0600) 与运行时代码 (仅客户端+可信连接)
     os.makedirs("/opt/dialect-operator/tools")
-    owned.register("/opt/dialect-operator")
+    owned.register_identity("/opt/dialect-operator")
     for name in ("init_service.py", "init_database.py", "trusted_connection.py"):
         dst = f"/opt/dialect-operator/tools/{name}"
         shutil.copyfile(os.path.join(ROOT, "tools", name), dst)
@@ -113,8 +113,12 @@ try:
     os.chmod("/opt/dialect-operator/schema.sql", 0o600)
     for d in ("/opt/dialect-operator", "/opt/dialect-operator/tools"):
         os.chown(d, op.pw_uid, op.pw_gid); os.chmod(d, 0o700)
+    # fix11: 内容最终确定后封存完整目录树清单 (允许集外条目拒绝)
+    owned.seal("/opt/dialect-operator", allowed_relpaths={
+        "tools", "tools/init_service.py", "tools/init_database.py",
+        "tools/trusted_connection.py", "schema.sql"})
     os.makedirs("/opt/dialect-runtime/tools")
-    owned.register("/opt/dialect-runtime")
+    owned.register_identity("/opt/dialect-runtime")
     os.chmod("/opt/dialect-runtime", 0o755)
     os.chmod("/opt/dialect-runtime/tools", 0o755)
     for name in ("init_database.py", "trusted_connection.py"):
@@ -122,7 +126,7 @@ try:
         shutil.copyfile(os.path.join(ROOT, "tools", name), dst)
         os.chmod(dst, 0o644)
     # 预置 fix8 错误归属目录, 验证 systemd 启动校正
-    os.makedirs(DB_DIR); owned.register(DB_DIR)
+    os.makedirs(DB_DIR); owned.register_identity(DB_DIR)
     os.chown(DB_DIR, 0, 0); os.chmod(DB_DIR, 0o755)
     shutil.copyfile(os.path.join(ROOT, "deploy", "dialect-init.service"), UNIT)
     owned.register(UNIT)
@@ -245,6 +249,9 @@ db.close(); print(json.dumps(out))
     with open("/opt/dialect-runtime/flow.py", "w") as f:
         f.write(flow)
     os.chmod("/opt/dialect-runtime/flow.py", 0o644)
+    owned.seal("/opt/dialect-runtime", allowed_relpaths={
+        "tools", "tools/init_database.py", "tools/trusted_connection.py",
+        "flow.py"})
     r = run(["runuser", "-u", RT, "--", "/usr/bin/python3",
              "/opt/dialect-runtime/flow.py"], env=env)
     try:
@@ -320,6 +327,20 @@ db.close(); print(json.dumps(out))
           and stat_info(DB_DIR)["group"] == RT,
           stat_info(DB_DIR) if os.path.isdir(DB_DIR) else "missing")
 finally:
+    # fix11: 内容最终确定后封存完整清单; 允许集外条目 (无关文件)
+    # 使封存被拒, 清理整目录拒绝保留, 不得洗白为自有资源.
+    for _path, _allowed in (
+            ("/opt/dialect-operator",
+             {"tools", "tools/init_service.py", "tools/init_database.py",
+              "tools/trusted_connection.py", "schema.sql"}),
+            ("/opt/dialect-runtime",
+             {"tools", "tools/init_database.py",
+              "tools/trusted_connection.py", "flow.py"}),
+            (DB_DIR, {"dialect.sqlite", "dialect.sqlite-journal"})):
+        _rec = owned._find(_path)
+        if _rec is not None and not _rec["sealed"] \
+                and os.path.lexists(_path):
+            owned.seal(_path, allowed_relpaths=_allowed)
     # 只清理本次创建且所有权复核通过的资源; 拒绝项保留并报告,
     # 异常退出同样不无条件递归删除固定路径掩盖状态.
     cleanup_report = owned.cleanup(run)

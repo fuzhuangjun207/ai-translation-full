@@ -11,6 +11,7 @@ User=dialect-operator
 # 运维组仅作服务进程补充组, 运行时用户不得加入运维组.
 Group=dialect-runtime
 SupplementaryGroups=dialect-operator
+Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 /opt/dialect-operator/tools/init_service.py serve --socket /run/dialect-operator/init.sock --db-dir /var/lib/dialect --runtime-group dialect-runtime
 RuntimeDirectory=dialect-operator
 RuntimeDirectoryMode=0700

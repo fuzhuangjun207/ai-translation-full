@@ -465,14 +465,27 @@ for p in (backup_path, restored_path):
     os.remove(p)
 
 # --- 质量检查器: 条数 vs 点数 + 范围标记 ---
+# fix11: q1/q2 补齐来源链追溯字段成为真实口径记录 (测试构造,
+# 非真实覆盖), 原条数/点数/冲突检出断言强度不变.
+_real_prov = {"admin_code": "361123", "class_id": "CLS-Q",
+              "source_id": "SRC-Q", "source_authorization_id": "AUTH-Q",
+              "source_license": "Test-Constructed-License-1.0",
+              "source_rights_status": "confirmed",
+              "auth_scope_text": "allowed"}
 fixture = [
-    {"record_id": "q1", "point_id": "P1", "mandarin_text": "甲", "dialect_text": "合成甲",
-     "authenticity_grade": "B", "verification_status": "unverified", "authorization_status": "granted",
-     "version": 1, "audio_ref": "x", "speaker_id": "SP1", "consent_scope_commercial": 0,
-     "usable_commercial": 1, "source_commercial_use": "unknown"},
-    {"record_id": "q2", "point_id": "P1", "mandarin_text": "乙", "dialect_text": "合成乙",
-     "authenticity_grade": "B", "verification_status": "unverified", "authorization_status": "granted",
-     "version": 1, "audio_ref": "x"},
+    dict(_real_prov, record_id="q1", point_id="P1", mandarin_text="甲",
+         dialect_text="测试甲", authenticity_grade="B",
+         verification_status="unverified", authorization_status="granted",
+         version=1, audio_ref="x", speaker_id="SP1",
+         speaker_point_id="P1", consent_id="K-Q1",
+         consent_document_ref="test-constructed-consent-ref",
+         consent_scope_text=1, collected_at="2026-12-14",
+         corpus_origin="speaker_field", consent_scope_commercial=0,
+         usable_commercial=1, source_commercial_use="unknown"),
+    dict(_real_prov, record_id="q2", point_id="P1", mandarin_text="乙",
+         dialect_text="测试乙", authenticity_grade="B",
+         verification_status="unverified", authorization_status="granted",
+         version=1, audio_ref="x", corpus_origin="public_dataset"),
     {"record_id": "q3", "point_id": "P2", "mandarin_text": "丙", "dialect_text": "合成丙",
      "authenticity_grade": "C", "verification_status": "unverified", "authorization_status": "pending",
      "version": 1, "auth_scope_text": "unknown"},

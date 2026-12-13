@@ -197,3 +197,14 @@ User:Group 创建/校正, `/var/lib/dialect` 最终
 覆盖口径清零, 合成计数只在 `synthetic_fixture_*` 字段下,
 不统计为真实采集/当地核验/真实覆盖. 无 schema 迁移,
 真实方言数据仍为 0.
+
+## fix11 (目录完整所有权 + 混合统计隔离, schema v7 不变)
+
+部署测试清理改为完整目录树清单: 注册递归记录每层条目
+(类型/dev/inode/uid/gid/权限, 文件 SHA256, 链接目标),
+清理前逐项比较, 任一新增/变化拒绝整目录保留, 确认后
+fd+O_NOFOLLOW 逐项逆序删除; 内容后定的目录须 seal 允许集
+封存. 质量检查器逐条分类 synthetic/real/unknown 隔离统计,
+合成不进真实口径, 真实不被合成清零, 未知不冒充真实;
+--synthetic-fixture 仅作声明标记. 无 schema 迁移,
+真实方言数据采集仍为 0.

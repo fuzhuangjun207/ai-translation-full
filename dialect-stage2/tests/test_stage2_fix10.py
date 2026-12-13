@@ -9,7 +9,7 @@
 # 任务二: 合成数据质量统计与真实覆盖隔离 (声明/自动判定/CLI).
 # 全部合成数据, 真实方言数据仍为 0.
 # 用法: python3 tests/test_stage2_fix10.py [json_path]
-import hashlib, json, os, shutil, subprocess, sys, tempfile, uuid
+import hashlib, json, os, subprocess, sys, tempfile, uuid
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -105,12 +105,21 @@ try:
            reasons == ["disposable-VM marker is not owned by root"],
            reasons)
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    # fix11: harness 自身遵守完整所有权: 逐项登记最终状态后按清单
+    # 清理, 禁止无条件递归删除临时目录.
+    for _name in sorted(os.listdir(tmp)):
+        _o = OwnedResources(); _o.register(os.path.join(tmp, _name))
+        _rep = _o.cleanup()
+        assert not _rep["refused"], _rep
+    _o = OwnedResources(); _o.register(tmp)
+    assert not _o.cleanup()["refused"]
 
 # ===== C. 破坏性回归: 预置既有部署, 入口必须 BLOCKED 且零变化 =====
 SENTINEL = "fix10-sentinel-" + uuid.uuid4().hex
-simulated = {}      # path -> sha256 of sentinel file (harness 所有权证明)
+simulated = {}      # path -> sha256 of sentinel file (附加哨兵校验)
+simulated_owned = OwnedResources()   # fix11 完整目录树所有权清单
 marker_created = False
+marker_owned = OwnedResources()
 
 
 def place_simulated(paths):
@@ -141,16 +150,21 @@ def place_simulated(paths):
                     f.write((SENTINEL + "journal").encode())
                 os.chmod(fp + "-journal", 0o640)
             simulated[d] = hashlib.sha256(open(fp, "rb").read()).hexdigest()
+    # fix11: 模拟部署内容最终确定后逐项登记完整目录树清单
+    for _path in paths:
+        simulated_owned.register(_path)
 
 
 def remove_simulated():
-    """只清理本 harness 创建且哨兵哈希复核通过的模拟部署."""
+    """只清理本 harness 创建且完整所有权复核通过的模拟部署.
+
+    fix11: 哨兵哈希只是附加校验; 删除由 OwnedResources 按完整
+    目录树清单逐项执行, 任一新增/变化条目使整目录拒绝保留.
+    """
     for path, sha in list(simulated.items()):
         if path == UNIT_PATH:
             assert hashlib.sha256(open(path, "rb").read()).hexdigest() == sha
-            os.remove(path)
         else:
-            # 找到哨兵文件并复核哈希后才递归删除该模拟目录
             ok = False
             for name in os.listdir(path):
                 fp = os.path.join(path, name)
@@ -158,9 +172,10 @@ def remove_simulated():
                         open(fp, "rb").read()).hexdigest() == sha:
                     ok = True
             assert ok, f"sentinel mismatch, refuse to remove {path}"
-            shutil.rmtree(path)
-        del simulated[path]
-    run(["systemctl", "daemon-reload"])
+    rep = simulated_owned.cleanup(run)
+    assert not rep["refused"], rep
+    simulated.clear()
+    simulated_owned.records.clear()
 
 
 def invoke_fix9(authorized):
@@ -177,6 +192,9 @@ def invoke_fix9(authorized):
     payload = {}
     if os.path.exists(out_json):
         payload = json.load(open(out_json, encoding="utf-8"))
+    _o = OwnedResources()
+    _o.register(os.path.dirname(out_json))
+    assert not _o.cleanup()["refused"]
     return r, payload
 
 
@@ -195,6 +213,7 @@ else:
             with open(MARKER_PATH, "w") as f:
                 f.write(MARKER_TOKEN + "\n")
             os.chmod(MARKER_PATH, 0o600)
+            marker_owned.register(MARKER_PATH)
             marker_created = True
         evidence["marker_created_by_harness"] = marker_created
 
@@ -258,9 +277,9 @@ else:
     finally:
         if simulated:
             remove_simulated()
-        if marker_created and os.path.lexists(MARKER_PATH) and \
-                MARKER_TOKEN in open(MARKER_PATH).read():
-            os.remove(MARKER_PATH)
+        if marker_created and os.path.lexists(MARKER_PATH):
+            _rep = marker_owned.cleanup()
+            assert not _rep["refused"], _rep
 
 # ===== D. 合成数据质量统计隔离 =====
 fix9_db = os.path.join(ROOT, "evidence", "stage2_fix9.sqlite")
@@ -308,7 +327,13 @@ check_("D6 JSON 合成夹具真实覆盖清零且合成计数隔离",
        and rep3["real_coverage_records_AB_only"] == 0
        and rep3["synthetic_fixture_coverage"]
        ["synthetic_real_coverage_records_AB_only"] == 1)
-rep4 = check(fixture)        # 真实口径逻辑不被误清零
+real_fixture = [dict(fixture[0], record_id="r1", point_id="RP",
+                     admin_code="361123", class_id="CLS-R",
+                     source_id="SRC-R", source_authorization_id="AUTH-R",
+                     source_license="Test-Constructed-License-1.0",
+                     source_rights_status="confirmed",
+                     auth_scope_text="allowed", corpus_origin="public_dataset")]
+rep4 = check(real_fixture)   # 来源链完整的真实口径不被误清零
 check_("D7 无合成声明时真实口径逻辑保持原断言强度",
        rep4["synthetic_fixture"] is False
        and rep4["real_coverage_records_AB_only"] == 1)

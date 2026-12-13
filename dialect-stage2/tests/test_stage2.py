@@ -78,6 +78,9 @@ fixture = [
  {"record_id":"4","point_id":"P1","mandarin_text":"乙","dialect_text":"合成乙","authenticity_grade":"A","verification_status":"unverified","authorization_status":"missing"},
  {"record_id":"5","point_id":"P1","mandarin_text":"丙","dialect_text":"合成丙","authenticity_grade":"D","verification_status":"locally_verified","authorization_status":"pending","version":1},
  {"record_id":"6","point_id":"P1","mandarin_text":"丁","dialect_text":"合成丁","authenticity_grade":"B","verification_status":"unverified","authorization_status":"granted","version":1,"withdrawn":1,"usable":1},
+ # fix11: 来源链完整的真实口径记录 (测试构造, 非真实覆盖); 记录4
+ # 授权缺失按未知处理, 真实覆盖只计本条, 原断言强度不变.
+ {"record_id":"7","point_id":"P3","admin_code":"361123","class_id":"CLS-T","mandarin_text":"戊","dialect_text":"测试表达戊","authenticity_grade":"B","verification_status":"unverified","authorization_status":"granted","version":1,"source_id":"SRC-T","source_authorization_id":"AUTH-T","source_license":"Test-Constructed-License-1.0","source_rights_status":"confirmed","auth_scope_text":"allowed","corpus_origin":"public_dataset"},
 ]
 rep = check(fixture)
 expect("检出重复", rep["issue_counts"].get("duplicate") == 1)
