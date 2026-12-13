@@ -64,14 +64,38 @@ def pend_auth(aid):
 def pend_ds(sid):
     return db.execute("SELECT pending_text,pending_audio,pending_commercial,pending_ai_training,"
                       "pending_redistribution,review_status FROM data_source WHERE source_id=?", (sid,)).fetchone()
+# fix5 适配: 结案须先有逐用途审批凭证, 再以凭证同一批准人/时间/依据 resolved;
+# 清 pending 用不同 basis 独立操作。断言数量/强度不变。
+def _credential(entity, eid, pur):
+    if entity == "auth":
+        cyc, sid = db.execute(f"SELECT pending_cycle_{pur},source_id FROM source_authorization WHERE auth_id=?", (eid,)).fetchone()
+        q = db.execute("SELECT review_id FROM authorization_review_queue WHERE auth_id=? AND affected_scopes=? "
+                       "AND cycle_id IS ? AND status IN ('pending','in_review') ORDER BY rowid DESC LIMIT 1",
+                       (eid, pur, cyc)).fetchone()
+    else:
+        cyc, sid = db.execute(f"SELECT pending_cycle_{pur},source_id FROM data_source WHERE source_id=?", (eid,)).fetchone()
+        q = db.execute("SELECT review_id FROM authorization_review_queue WHERE source_id=? AND auth_id IS NULL "
+                       "AND affected_scopes=? AND cycle_id IS ? AND status IN ('pending','in_review') "
+                       "ORDER BY rowid DESC LIMIT 1", (eid, pur, cyc)).fetchone()
+    actor("reviewer-2", "re-review approved synthetic")
+    if not db.execute("SELECT 1 FROM review_approval WHERE queue_id=?", (q[0],)).fetchone():
+        db.execute("INSERT INTO review_approval(approval_id,entity_type,entity_id,source_id,auth_id,queue_id,"
+                   "cycle_id,purpose,approved_by,approved_at,basis) "
+                   "VALUES('RA-FIX4-'||lower(hex(randomblob(6))),?,?,?,?,?,?,?,?,?,?)",
+                   ("source_authorization" if entity == "auth" else "data_source", eid, sid,
+                    eid if entity == "auth" else None, q[0], cyc, pur,
+                    "reviewer-2", NOW, "re-review approved synthetic"))
+    db.commit(); return q[0]
 def resolve_auth_queue(aid, pur):
+    qid = _credential("auth", aid, pur)
     db.execute("UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',resolved_at=?,"
-               "resolution_basis='re-review approved synthetic' WHERE auth_id=? AND affected_scopes=? "
-               "AND status IN ('pending','in_review')", (NOW, aid, pur)); db.commit()
+               "resolution_basis='re-review approved synthetic' WHERE review_id=?", (NOW, qid)); db.commit()
+    actor("reviewer-2", "pending clear after approval synthetic")
 def resolve_ds_queue(sid, pur):
+    qid = _credential("ds", sid, pur)
     db.execute("UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',resolved_at=?,"
-               "resolution_basis='re-review approved synthetic' WHERE source_id=? AND auth_id IS NULL "
-               "AND affected_scopes=? AND status IN ('pending','in_review')", (NOW, sid, pur)); db.commit()
+               "resolution_basis='re-review approved synthetic' WHERE review_id=?", (NOW, qid)); db.commit()
+    actor("reviewer-2", "pending clear after approval synthetic")
 
 # ===== source_authorization 层 =====
 check_("变更前R-A四用途+音频可用", all("R-A" in ids(v) for v in VIEWS.values())
@@ -94,9 +118,9 @@ db.execute("UPDATE authorization_review_queue SET status='in_review' WHERE auth_
 db.commit()
 rejected("队列in_review时清除pending被拒(auth层)", lambda: db.execute(
     "UPDATE source_authorization SET pending_text=0 WHERE auth_id='AUTH-A'"))
-actor("reviewer-2", "review approved synthetic")
-db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id='AUTH-A'"); db.commit()
-rejected("review已approved但队列仍in_review未结案清除pending被拒(auth层)", lambda: db.execute(
+_credential("auth", "AUTH-A", "text")
+actor("reviewer-2", "pending clear after approval synthetic")
+rejected("凭证已批准但队列仍in_review未结案清除pending被拒(auth层)", lambda: db.execute(
     "UPDATE source_authorization SET pending_text=0 WHERE auth_id='AUTH-A'"))
 rejected("队列结案缺resolution_basis被拒", lambda: db.execute(
     "UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',resolved_at=? "
@@ -122,9 +146,8 @@ actor("rights-admin", "license text replaced again synthetic")
 db.execute("UPDATE source_authorization SET license_text_ref='license-text-v3' WHERE auth_id='AUTH-A'"); db.commit()
 rejected("复审批准与pending解除同批被拒(auth层)", lambda: db.execute(
     "UPDATE source_authorization SET review_status='approved',pending_text=0 WHERE auth_id='AUTH-A'"))
-actor("reviewer-2", "review approved synthetic")
-db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id='AUTH-A'"); db.commit()
-rejected("新周期队列pending时借旧周期resolved清除被拒(auth层)", lambda: db.execute(
+actor("reviewer-2", "pending clear after approval synthetic")
+rejected("新周期队列pending时借旧周期resolved/旧approved清除被拒(auth层)", lambda: db.execute(
     "UPDATE source_authorization SET pending_text=0 WHERE auth_id='AUTH-A'"))
 for pur in PURPOSES:
     resolve_auth_queue("AUTH-A", pur)
@@ -145,9 +168,8 @@ rejected("队列rejected终局改resolved被拒(auth层)", lambda: db.execute(
     "UPDATE authorization_review_queue SET status='resolved',resolved_by='reviewer-2',resolved_at=?,"
     "resolution_basis='x' WHERE auth_id='AUTH-B' AND affected_scopes='text'", (NOW,)))
 # 拒绝后重新复审: 新建队列行 + review approved + 逐用途 resolved, 批准后仍须满足真实范围
-actor("reviewer-2", "re-review after rejection synthetic")
-db.execute("UPDATE source_authorization SET review_status='approved' WHERE auth_id='AUTH-B'"); db.commit()
-cyc = db.execute("SELECT pending_cycle FROM source_authorization WHERE auth_id='AUTH-B'").fetchone()[0]
+actor("queue-admin", "re-review queue synthetic")
+cyc = db.execute("SELECT pending_cycle_text FROM source_authorization WHERE auth_id='AUTH-B'").fetchone()[0]
 for pur in PURPOSES:
     db.execute("INSERT INTO authorization_review_queue(review_id,source_id,auth_id,reason,affected_scopes,cycle_id) "
                "VALUES('RQ-FIX4-B-'||?,'S-B','AUTH-B','re-review after rejection synthetic',?,?)", (pur, pur, cyc))
@@ -190,9 +212,9 @@ rejected("ds权利变更与复审批准同批被拒", lambda: db.execute(
     "UPDATE data_source SET license='Synthetic-3.0',review_status='approved' WHERE source_id='S-C'"))
 rejected("ds复审批准与pending解除同批被拒", lambda: db.execute(
     "UPDATE data_source SET review_status='approved',pending_text=0 WHERE source_id='S-C'"))
-actor("reviewer-2", "review approved synthetic")
-db.execute("UPDATE data_source SET review_status='approved' WHERE source_id='S-C'"); db.commit()
-rejected("ds review已approved但队列in_review未结案清除被拒", lambda: db.execute(
+_credential("ds", "S-C", "text")
+actor("reviewer-2", "pending clear after approval synthetic")
+rejected("ds凭证已批准但队列in_review未结案清除被拒", lambda: db.execute(
     "UPDATE data_source SET pending_text=0 WHERE source_id='S-C'"))
 resolve_ds_queue("S-C", "text")
 db.execute("UPDATE data_source SET pending_text=0 WHERE source_id='S-C'"); db.commit()

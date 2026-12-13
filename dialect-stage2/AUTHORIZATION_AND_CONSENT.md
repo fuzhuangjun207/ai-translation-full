@@ -114,3 +114,27 @@
   重新复审须新建队列行。五用途逐行审批、逐行恢复, 一用途获批
   不恢复其他用途; 批准后仍须满足实际授权范围/有效期/撤销状态/
   来源权利/发音人同意(可用视图继续把关)。
+
+## 单用途复审凭证 (v6, fix5)
+
+- 每用途独立周期与状态: `pending_cycle_<purpose>` /
+  `review_status_<purpose>`(data_source 与 source_authorization 两层)。
+  任一权利字段变更(含单用途 `scope_*`、`commercial_use`、
+  `redistribution`)只推进受影响用途的新周期、置其 pending 与逐用途
+  `pending_review`, 并把实体汇总 `review_status` 置 `pending_review`;
+  未受影响用途的周期/状态/队列/凭证不受影响(不误伤、不借用)。
+  可用视图按逐用途状态把关, 汇总 `review_status` 不再是批准依据。
+- 批准凭证 `review_approval`: 绑定实体、队列行、当前逐用途周期与
+  用途, 含批准人/日期/依据; 只能针对当前周期当前 pending 用途的
+  未结案队列行创建, 批准人/依据须与 session actor/basis 一致、日期
+  为当日、批准人不得为该周期权利变更人且依据不得与权利变更依据
+  相同(批准与权利变更不得同批/同一人); 凭证不可改/删, 一队列行
+  一凭证, 创建入审计并把逐用途状态置 `approved`(不自动清 pending)。
+- 队列 `resolved` 必须有绑定本队列行/当前周期/该用途的凭证, 且
+  结案人/时间/依据与凭证完全一致; 旧周期批准、旧汇总
+  `review_status='approved'`、手动汇总 approved(有 pending 时被拒)
+  均不能结案。清 pending 必须有本周期本用途凭证 + 队列已 resolved,
+  且为独立后续操作(session basis 不同于凭证依据, 同一更新不含
+  权利/review/周期变更)。拒绝后重新复审须新建队列行再发凭证。
+- 批准不等于授权: 恢复仍须满足真实授权范围/有效期/撤销/来源权利/
+  发音人同意(可用视图继续把关)。

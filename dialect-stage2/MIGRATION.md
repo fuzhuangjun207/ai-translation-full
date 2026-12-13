@@ -108,3 +108,28 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   绑定 review_status=approved + 当前周期该用途队列 resolved 结案,
   仅 actor/basis 不再足够; 权利变更、复审批准、pending 解除三者
   必须分步执行。
+
+## Schema v5 -> v6 (单用途复审凭证, dialect-stage2-fix5)
+
+- 新增表 `review_approval`(逐用途审批凭证, 不可改/删, 一队列行一凭证);
+  新增列: 两实体各 `pending_cycle_<purpose>` 与
+  `review_status_<purpose>`(五用途), 队列 `created_by/created_basis`,
+  `session_context.scratch_cycle`(触发器内部)。
+- 设计选择: 逐用途周期而非实体单周期推进。单用途变更只推进受影响
+  用途周期, 未受影响用途旧队列/凭证继续有效; 凭证同时绑定
+  queue_id+cycle_id+purpose+实体, 旧周期凭证不能结案新队列、不能清
+  新 pending。汇总 `review_status` 任一权利变更即置 pending_review,
+  但可用视图改按逐用途状态把关, 故单用途变更不误伤其他用途;
+  手动汇总 approved 在任一用途 pending 时被拒, 不能替代凭证。
+- 存量库迁移: 先备份并导出墓碑; 加列/加表后, 存量 pending=1 用途须
+  人工核定并回填其 `pending_cycle_<purpose>`(与现有队列行 cycle_id
+  一致)与 `review_status_<purpose>='pending_review'`, 队列行回填
+  `created_by/created_basis`(权利变更人/依据, 无记录者不得发凭证,
+  须重新入队); 无 pending 用途逐用途状态按汇总 review_status 回填。
+  不得为存量已 resolved 队列补造凭证冒充本周期批准。再重建视图/
+  触发器(以 v6 schema.sql 为准), 重放墓碑, 跑质量检查器与 fix5
+  及六套旧测试。
+- 语义变更: 批准流程变为 凭证 -> 队列 resolved(结案人/时间/依据与
+  凭证一致) -> 独立清 pending(basis 不同于凭证依据); 批准人不得为
+  权利变更人。SQLite 触发器无法识别事务提交边界, "同批"以同一语句
+  及同一操作者/依据强制分离; 每一步均由触发器顺序校验。
