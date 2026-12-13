@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实时语音双语字幕</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;margin:0;background:#eef4fb;color:#123}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #0001}
+button{border:0;border-radius:999px;padding:10px 18px;background:#1677ff;color:#fff;font-size:15px}
+button.sec{background:#e6eef7;color:#123}button:disabled{opacity:.45}
+select{padding:9px;border-radius:10px;border:1px solid #ccd}
+#live{font-size:22px;line-height:1.5;min-height:66px}
+#live .interim{color:#89a} #live .trans{color:#1677ff;font-size:19px}
+.seg{border-top:1px solid #eef;padding:8px 0}.seg .t{color:#1677ff}.seg .raw{color:#89a;font-size:13px}
+#status{color:#567;font-size:14px} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style></head><body><main>
+<h2>🎙 实时语音双语字幕</h2>
+<div class="card">
+ <div class="row">
+  <label>方言地区 <select id="dialect"><option value="">普通话（不纠正）</option></select></label>
+  <label>目标语言 <select id="target">
+   <option value="zh-CN">中文（普通话译文）</option><option value="en">English</option>
+   <option value="ja">日本語</option><option value="ko">한국어</option><option value="fr">Français</option>
+   <option value="de">Deutsch</option><option value="es">Español</option><option value="ru">Русский</option>
+  </select></label>
+ </div>
+ <p class="row" style="margin-top:12px">
+  <button id="start">开始</button><button id="pause" class="sec" disabled>暂停</button>
+  <button id="stop" class="sec" disabled>停止</button><button id="clear" class="sec">清空</button>
+  <button id="expTxt" class="sec">导出文本</button><button id="expSrt" class="sec">导出 SRT</button>
+ </p>
+ <p id="status">点「开始」后允许麦克风。本模块不保存、不上传音频文件；语音识别由浏览器语音服务处理，翻译只发送识别出的文字。</p>
+</div>
+<div class="card"><div id="live"><span class="interim">字幕将显示在这里…</span></div></div>
+<div class="card"><h3>记录</h3><div id="history"></div></div>
+</main>
+<script src="../dialect.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var store=new RealtimeSubtitle.CaptionStore();
+var translator=RealtimeSubtitle.createTranslator({});
+var session=RealtimeSubtitle.createSession({});
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var rec=null, abortCtrl=null;
+// 方言选项复用现有词库
+try{var ds=window.DialectTranslate&&DialectTranslate.dialects||{};
+ Object.keys(ds).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=ds[k][0];$('dialect').appendChild(o);});
+}catch(e){}
+function status(t){$('status').textContent=t;}
+function render(){
+ var last=store.segments[store.segments.length-1];
+ var html='';
+ if(last)html+='<div>'+escapeHtml(last.corrected)+'</div>'+(last.translation?'<div class="trans">'+escapeHtml(last.translation)+'</div>':'');
+ if(store.interim)html+='<div class="interim">'+escapeHtml(store.interim)+'…</div>';
+ $('live').innerHTML=html||'<span class="interim">字幕将显示在这里…</span>';
+ $('history').innerHTML=store.segments.map(function(s){
+  return '<div class="seg"><div>'+escapeHtml(s.corrected)+'</div>'+
+   (s.translation?'<div class="t">'+escapeHtml(s.translation)+'</div>':'')+
+   (s.raw!==s.corrected?'<div class="raw">原始识别：'+escapeHtml(s.raw)+'</div>':'')+'</div>';
+ }).join('');
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function handleFinal(raw){
+ var t0=performance.now();
+ var segs=store.commitFinal(raw,{dialect:$('dialect').value||null,targetLang:$('target').value});
+ render();
+ segs.forEach(function(seg){
+  var text=seg.corrected;
+  // 方言词库纠正：原文保留，纠正单独记录
+  try{
+   if($('dialect').value&&window.DialectTranslate){
+    var r=DialectTranslate.voiceToMandarin(seg.raw,$('dialect').value);
+    if(r&&r.mandarin&&r.mandarin!==seg.corrected){store.applyCorrection(seg.id,r.mandarin,'dialect-lexicon');text=r.mandarin;}
+   }
+  }catch(e){}
+  var tl=$('target').value;
+  if(tl==='zh-CN'){store.setTranslation(seg.id,text);render();return;}
+  abortCtrl=new AbortController();
+  translator.translate(text,'zh-CN',tl,abortCtrl.signal).then(function(tr){
+   store.setTranslation(seg.id,tr);render();
+   status('翻译延迟约 '+Math.round(performance.now()-t0)+' ms');
+  }).catch(function(e){ if(e.name!=='AbortError')status('翻译失败：'+e.message+'（原文已保留）'); });
+ });
+}
+function startRec(){
+ if(!SR){status('此浏览器不支持语音识别（无 Web Speech API）。请用 Safari/Chrome 打开；不会用模拟字幕代替。');return;}
+ rec=new SR();rec.lang='zh-CN';rec.continuous=true;rec.interimResults=true;
+ rec.onresult=function(ev){
+  var interim='';
+  for(var i=ev.resultIndex;i<ev.results.length;i++){
+   var r=ev.results[i];
+   if(r.isFinal)handleFinal(r[0].transcript);else interim+=r[0].transcript;
+  }
+  store.setInterim(interim);render();
+ };
+ rec.onerror=function(ev){
+  if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){session.stop();sync();status('麦克风未授权，请在浏览器设置中允许后重试。');}
+  else status('识别提示：'+ev.error);
+ };
+ rec.onend=function(){
+  var d=session.onEngineEnd();
+  if(d.restart){status('识别中断，正在重连（第 '+d.attempt+' 次）…');setTimeout(function(){try{rec.start();}catch(e){}},d.delayMs);}
+  else sync();
+ };
+ try{rec.start();status('正在听…请说话');}catch(e){status('启动失败：'+e.message);}
+}
+function sync(){
+ $('start').disabled=session.state==='listening';
+ $('pause').disabled=session.state!=='listening';
+ $('pause').textContent=session.state==='paused'?'继续':'暂停';
+ $('stop').disabled=session.state==='idle'||session.state==='stopped';
+}
+$('start').onclick=function(){session.start();sync();startRec();};
+$('pause').onclick=function(){
+ if(session.state==='listening'){session.pause();try{rec&&rec.stop();}catch(e){}status('已暂停');}
+ else if(session.state==='paused'){session.resume();startRec();}
+ sync();
+};
+$('stop').onclick=function(){session.stop();try{rec&&rec.stop();}catch(e){}if(abortCtrl)abortCtrl.abort();sync();status('已停止');};
+$('clear').onclick=function(){store.clear();render();};
+function download(name,text){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();}
+$('expTxt').onclick=function(){download('subtitles.txt',store.exportText());};
+$('expSrt').onclick=function(){download('subtitles.srt',store.exportSrt());};
+sync();render();
+})();
+</script></body></html>
