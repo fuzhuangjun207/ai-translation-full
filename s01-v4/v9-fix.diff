@@ -1,0 +1,70 @@
+diff --git a/s01-v4/source/pro-ai.js b/s01-v4/source/pro-ai.js
+index 31cf98e..4e2f0f9 100644
+--- a/s01-v4/source/pro-ai.js
++++ b/s01-v4/source/pro-ai.js
+@@ -1483,6 +1483,30 @@ function (e) { box.fail(e, runBtn, goSettings);});
+       document.querySelectorAll('[data-pro-ai]').forEach(function (node) {
+         if (!node.dataset.proAiMounted) { node.dataset.proAiMounted = '1'; mount(node); }
+       });
++      /* 真实入口:浮动按钮被「☰ 更多」收集为菜单项,点击打开全屏面板挂载 ProAI(含设置/Key保存) */
++      if (!document.getElementById('proAiBtn')) {
++        var btn = document.createElement('button');
++        btn.id = 'proAiBtn'; btn.type = 'button'; btn.textContent = '🤖 AI 助手';
++        btn.style.cssText = 'position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
++        var panel = null;
++        btn.addEventListener('click', function () {
++          if (panel) { panel.style.display = 'block'; return; }
++          panel = document.createElement('div');
++          panel.id = 'proAiPanel';
++          panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#f4f8fb;color:#14304a;overflow-y:auto;padding:20px 16px 90px';
++          var bar = document.createElement('div');
++          bar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px';
++          var close = document.createElement('button');
++          close.type = 'button'; close.textContent = '关闭';
++          close.style.cssText = 'background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px';
++          close.addEventListener('click', function () { panel.style.display = 'none'; });
++          bar.appendChild(close); panel.appendChild(bar);
++          var host = document.createElement('div'); panel.appendChild(host);
++          document.body.appendChild(panel);
++          mount(host);
++        });
++        document.body.appendChild(btn);
++      }
+     };
+     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoMount);
+     else autoMount();
+diff --git a/s01-v4/tests/s01-old41-gap.cjs b/s01-v4/tests/s01-old41-gap.cjs
+index ae543d1..fb2bab4 100644
+--- a/s01-v4/tests/s01-old41-gap.cjs
++++ b/s01-v4/tests/s01-old41-gap.cjs
+@@ -37,6 +37,30 @@ for(const txt of checks){
+ }
+ const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proai-gap-host h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sels=[...card.querySelectorAll('select')];const m=sels.find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,display:getComputedStyle(m).display,w:r.width,h:r.height};});assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0&&mode.display!=='none','Key保存方式下拉不可见: '+JSON.stringify(mode));
+ assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
++
++await t('3c真实首页入口进设置风险文案可见',async()=>{const ctx=await browser.newContext({viewport:{width:430,height:900}});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
++await pg.goto(url);await pg.waitForSelector('#moreBtn',{state:'visible',timeout:15000});
++assert.strictEqual(await pg.evaluate(()=>document.querySelectorAll('#proai-gap-host').length),0,'不得手动创建容器');
++await pg.click('#moreBtn');
++const item=pg.locator('#moreMenu button',{hasText:'AI 助手'}).first();
++await item.waitFor({state:'visible',timeout:15000});await item.click();
++await pg.waitForSelector('#proAiPanel',{state:'visible',timeout:15000});
++await pg.locator('#proAiPanel [data-tab="settings"]').click();
++await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sel=card.querySelector('select');sel.value='custom';sel.dispatchEvent(new Event('change',{bubbles:true}));});
++await pg.waitForTimeout(300);
++const checks=['本站不内置任何共享 Key','默认只保存在当前浏览器会话','关闭浏览器后失效','Key 保存方式','请勿在公用/他人设备上填写 Key','一键清除 API Key','导出备份不含 Key','Key 安全须知'];
++for(const txt of checks){
++  const loc=pg.locator('#proAiPanel').getByText(txt,{exact:false}).filter({visible:true}).first();
++  assert(await loc.count()>0,'真实路径未渲染: '+txt);
++  await loc.scrollIntoViewIfNeeded();
++  assert(await loc.isVisible(),'真实路径不可见: '+txt);
++  const box=await loc.boundingBox();assert(box&&box.width>0&&box.height>0,'真实路径无布局尺寸: '+txt);
++  const vis=await loc.evaluate(el=>{let anc=el,hidden=false;while(anc){const a=getComputedStyle(anc);if(a.display==='none'||a.visibility==='hidden'||Number(a.opacity)===0)hidden=true;anc=anc.parentElement;}const r=el.getBoundingClientRect();return{hidden,w:r.width,h:r.height,inDoc:document.contains(el)};});
++  assert(vis.inDoc&&!vis.hidden&&vis.w>0&&vis.h>0,'真实路径可见性异常: '+txt+' '+JSON.stringify(vis));
++}
++const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const m=[...card.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,w:r.width,h:r.height};});
++assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0,'真实路径Key保存方式不可见: '+JSON.stringify(mode));
++assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
+ await browser.close();srv.close();
+ console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
+ })();

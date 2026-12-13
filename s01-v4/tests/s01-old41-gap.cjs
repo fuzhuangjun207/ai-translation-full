@@ -37,6 +37,30 @@ for(const txt of checks){
 }
 const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proai-gap-host h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sels=[...card.querySelectorAll('select')];const m=sels.find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,display:getComputedStyle(m).display,w:r.width,h:r.height};});assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0&&mode.display!=='none','Key保存方式下拉不可见: '+JSON.stringify(mode));
 assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
+
+await t('3c真实首页入口进设置风险文案可见',async()=>{const ctx=await browser.newContext({viewport:{width:430,height:900}});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
+await pg.goto(url);await pg.waitForSelector('#moreBtn',{state:'visible',timeout:15000});
+assert.strictEqual(await pg.evaluate(()=>document.querySelectorAll('#proai-gap-host').length),0,'不得手动创建容器');
+await pg.click('#moreBtn');
+const item=pg.locator('#moreMenu button',{hasText:'AI 助手'}).first();
+await item.waitFor({state:'visible',timeout:15000});await item.click();
+await pg.waitForSelector('#proAiPanel',{state:'visible',timeout:15000});
+await pg.locator('#proAiPanel [data-tab="settings"]').click();
+await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const sel=card.querySelector('select');sel.value='custom';sel.dispatchEvent(new Event('change',{bubbles:true}));});
+await pg.waitForTimeout(300);
+const checks=['本站不内置任何共享 Key','默认只保存在当前浏览器会话','关闭浏览器后失效','Key 保存方式','请勿在公用/他人设备上填写 Key','一键清除 API Key','导出备份不含 Key','Key 安全须知'];
+for(const txt of checks){
+  const loc=pg.locator('#proAiPanel').getByText(txt,{exact:false}).filter({visible:true}).first();
+  assert(await loc.count()>0,'真实路径未渲染: '+txt);
+  await loc.scrollIntoViewIfNeeded();
+  assert(await loc.isVisible(),'真实路径不可见: '+txt);
+  const box=await loc.boundingBox();assert(box&&box.width>0&&box.height>0,'真实路径无布局尺寸: '+txt);
+  const vis=await loc.evaluate(el=>{let anc=el,hidden=false;while(anc){const a=getComputedStyle(anc);if(a.display==='none'||a.visibility==='hidden'||Number(a.opacity)===0)hidden=true;anc=anc.parentElement;}const r=el.getBoundingClientRect();return{hidden,w:r.width,h:r.height,inDoc:document.contains(el)};});
+  assert(vis.inDoc&&!vis.hidden&&vis.w>0&&vis.h>0,'真实路径可见性异常: '+txt+' '+JSON.stringify(vis));
+}
+const mode=await pg.evaluate(()=>{const card=[...document.querySelectorAll('#proAiPanel h3')].find(h=>h.textContent.includes('AI 通道设置')).parentElement;const m=[...card.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.includes('仅当前会话')));const r=m.getBoundingClientRect();return{text:m.options[m.selectedIndex].textContent,w:r.width,h:r.height};});
+assert(mode.text.includes('仅当前会话（推荐，关闭浏览器后失效）')&&mode.w>0&&mode.h>0,'真实路径Key保存方式不可见: '+JSON.stringify(mode));
+assert.strictEqual(errs.length,0,'pageerror: '+errs.join(';'));await ctx.close();});
 await browser.close();srv.close();
 console.log(lines.join('\n'));console.log(`TOTAL ${pass} PASS ${fail} FAIL`);process.exit(fail?1:0);
 })();

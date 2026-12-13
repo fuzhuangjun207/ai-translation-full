@@ -1483,6 +1483,30 @@ function (e) { box.fail(e, runBtn, goSettings);});
       document.querySelectorAll('[data-pro-ai]').forEach(function (node) {
         if (!node.dataset.proAiMounted) { node.dataset.proAiMounted = '1'; mount(node); }
       });
+      /* 真实入口:浮动按钮被「☰ 更多」收集为菜单项,点击打开全屏面板挂载 ProAI(含设置/Key保存) */
+      if (!document.getElementById('proAiBtn')) {
+        var btn = document.createElement('button');
+        btn.id = 'proAiBtn'; btn.type = 'button'; btn.textContent = '🤖 AI 助手';
+        btn.style.cssText = 'position:fixed;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9996;display:none';
+        var panel = null;
+        btn.addEventListener('click', function () {
+          if (panel) { panel.style.display = 'block'; return; }
+          panel = document.createElement('div');
+          panel.id = 'proAiPanel';
+          panel.style.cssText = 'position:fixed;inset:0;z-index:10002;background:#f4f8fb;color:#14304a;overflow-y:auto;padding:20px 16px 90px';
+          var bar = document.createElement('div');
+          bar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:8px';
+          var close = document.createElement('button');
+          close.type = 'button'; close.textContent = '关闭';
+          close.style.cssText = 'background:#1e293b;color:#fff;border:0;border-radius:999px;padding:8px 16px';
+          close.addEventListener('click', function () { panel.style.display = 'none'; });
+          bar.appendChild(close); panel.appendChild(bar);
+          var host = document.createElement('div'); panel.appendChild(host);
+          document.body.appendChild(panel);
+          mount(host);
+        });
+        document.body.appendChild(btn);
+      }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoMount);
     else autoMount();

@@ -38,3 +38,8 @@ D4 R1-R10 PASS；D4夹具 evil FAIL exit1 正确；矩阵20/20；v4回归13/13�
 gap 新增 3b：Playwright 真实打开应用、mount ProAI、点击设置 tab、服务商切 custom 显示 Key 保存区，逐项断言风险提示/会话保存/关闭失效/Key保存方式下拉/禁公用设备/一键清除/备份不含Key/Key安全须知实际可见（count>0、isVisible、boundingBox>0、祖先无 display:none/visibility:hidden/opacity:0），隐藏未渲染位置异常即 FAIL；无 pageerror。原7项保留，gap 7→8 项。
 重跑：D4 PASS、夹具正确FAIL、矩阵20/20、回归15/15、集成5/5、gap8/8、smoke PASS、assets PASS，全部 exit=0，完整日志 test-log.txt。
 未验证：iPhone Safari 真机未完成。开发方自测非独立验收，不宣布通过。
+
+## v9 真实入口 E2E（gap#3c）
+- 发现真实缺陷：ProAI 设置界面此前无真实入口（无 data-pro-ai 节点、更多菜单无 AI 助手项），用户无法从应用进入 Key 保存设置。
+- 修复 source/pro-ai.js：新增浮动按钮 #proAiBtn「🤖 AI 助手」（被☰更多收集为菜单项），点击打开全屏 #proAiPanel 并 mount ProAI，含关闭按钮。
+- 新增 gap#3c：真实首页→☰更多→AI 助手→设置tab→服务商custom，断言风险提示/会话保存/关闭失效/Key保存方式/禁公用设备/一键清除/备份不含Key实际可见，且无手动容器。gap 9/9。
