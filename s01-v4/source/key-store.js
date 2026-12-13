@@ -136,10 +136,10 @@
     if (legacyKey) {
       if (ses.status === 'ok' && ses.value && ses.value !== legacyKey) {
         migrationState = 'conflict';
-        warnings.push('旧版明文 Key 与会话中已有不同的 Key，两份均保留未删除；请确认后手动清除或重新保存。明文仍在本机设置中，勿在公用设备使用。');
+        warnings.push('旧版明文 Key 与会话中已有不同的 Key，两份均保留未删除，旧明文不会被使用；请确认后手动清除或重新保存。明文仍在本机设置中，勿在公用设备使用。');
       } else {
         migrationState = 'failed';
-        warnings.push('旧版 API Key 明文仍保存在本机设置中（迁移未完成）。为避免丢失唯一副本已保留明文；请释放存储空间或退出无痕模式后刷新重试，或尽快手动清除/更换该 Key。勿在公用设备使用。');
+        warnings.push('旧版 API Key 明文仍保存在本机设置中（迁移未完成）。为避免丢失唯一副本已保留明文；迁移完成前不会使用该 Key（不会发送给任何服务商）；请释放存储空间或退出无痕模式后刷新重试迁移，或重新填写 Key。勿在公用设备使用。');
       }
     } else if (legacyKey === '') {
       migrationState = 'failed';
@@ -149,10 +149,10 @@
     if (persistKey && !legacyKey) {
       if (ses.status === 'ok' && ses.value && ses.value !== persistKey) {
         migrationState = 'conflict';
-        warnings.push('旧版长期明文 Key 与会话中已有不同的 Key，两份均保留未删除；请确认后手动清除或重新保存。明文仍在本机，勿在公用设备使用。');
+        warnings.push('旧版长期明文 Key 与会话中已有不同的 Key，两份均保留未删除，旧明文不会被使用；请确认后手动清除或重新保存。明文仍在本机，勿在公用设备使用。');
       } else {
         migrationState = 'failed';
-        warnings.push('旧版 API Key 明文仍保存在本机（迁移未完成）。为避免丢失唯一副本已保留明文；请释放存储空间或退出无痕模式后刷新重试，或尽快手动清除/更换该 Key。勿在公用设备使用。');
+        warnings.push('旧版 API Key 明文仍保存在本机（迁移未完成）。为避免丢失唯一副本已保留明文；迁移完成前不会使用该 Key（不会发送给任何服务商）；请释放存储空间或退出无痕模式后刷新重试迁移，或重新填写 Key。勿在公用设备使用。');
       }
     }
     var mode = parsed.settings.keyStorageMode;
@@ -174,13 +174,21 @@
     };
   }
   function currentKeyFrom(st) {
-    if (st.legacyKey) return st.legacyKey;
+    // 旧明文（settings.apiKey / persistentKey）迁移未完成时绝不作为可用 Key 返回：
+    // 只有迁移到 sessionStorage 并回读验证、且旧明文已清除后才允许使用。
+    // 冲突时已有有效 session Key 仍可用（不被覆盖），旧明文不被使用。
+    var pendingPlain = st.legacyKey || st.persistKey || '';
+    if (pendingPlain) {
+      if (st.migrationState === 'conflict' && st.mode === 'session' &&
+          st.ses.status === 'ok' && st.ses.value && st.ses.value !== pendingPlain)
+        return st.ses.value;
+      return '';
+    }
     if (st.mode === 'session') {
       if (st.ses.status === 'ok') return st.ses.value || '';
       if (st.ses.status === 'unavailable') return memoryKey;
       return '';
     }
-    if (st.persistKey && st.mode === 'session' && !(st.ses.status === 'ok' && st.ses.value)) return st.persistKey;
     if (st.mode === 'memory') return memoryKey;
     return (memoryKey && verifiedEncryptedKey === memoryKey) ? memoryKey : '';
   }

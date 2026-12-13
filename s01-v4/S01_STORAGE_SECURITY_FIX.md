@@ -17,3 +17,9 @@
 ## 限制
 只改 s02-fix；未改 gh-pages、未部署正式线上、未同步测试站（待 GPT 复审后安排）、无费用。
 注意：用户此前要求长期不过期已被安全要求覆盖，关浏览器后需重新填 Key 或选口令加密长期保存。
+
+## 补严：迁移失败不得使用旧明文（GPT 复审 7f949e6 后）
+- currentKeyFrom 不再返回 legacyKey/persistKey；旧明文迁移未完成（失败）时 getSettings().apiKey=''，消费方（Gemini/免费第三方）无 Key 不发请求；旧明文保留不删，警告明示“迁移完成前不会使用该 Key…重新填写”。
+- 冲突（会话已有不同有效 Key）：会话 Key 可用且不被覆盖，旧明文保留不用。
+- 只有迁移到 sessionStorage 回读验证且旧明文清除后才恢复使用；retryMigration 成功后恢复。
+- 新增测试 s01-storage-security 10/11/12/12b/13/13b（迁移失败零请求、冲突双保留、重试恢复），共 18/18；s01-final 旧断言同步新要求 20/20；S02 41/41；OCR mock 12/12（非真实 Gemini）。
