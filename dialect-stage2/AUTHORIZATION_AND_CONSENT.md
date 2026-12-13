@@ -138,3 +138,9 @@
   权利/review/周期变更)。拒绝后重新复审须新建队列行再发凭证。
 - 批准不等于授权: 恢复仍须满足真实授权范围/有效期/撤销/来源权利/
   发音人同意(可用视图继续把关)。
+
+## v7 (fix6): 内部权限开关信任边界
+`session_context.internal_audit_write` 不再可由普通 SQL 设置: 可信连接
+authorizer 拒绝外部 SQL 改内部字段/直写审计/改队列身份与逐用途周期状态/
+执行 DDL; 未经可信连接打开时 schema 守卫因宿主函数缺失 fail-closed。
+详见 `tools/trusted_connection.py` 与 `FIX6_REPORT.md`。真实方言数据仍为 0。

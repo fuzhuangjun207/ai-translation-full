@@ -4,13 +4,13 @@
 """
 import sqlite3, sys, os, json, hashlib
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from trusted_connection import connect as trusted_connect
 DB_PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "evidence", "stage2_hard_constraints.sqlite")
 JSON_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "evidence", "stage2_hard_constraints_results.json")
 if os.path.exists(DB_PATH): os.remove(DB_PATH)
-db = sqlite3.connect(DB_PATH)
-db.execute("PRAGMA foreign_keys=ON")
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db.executescript(schema)
+db = trusted_connect(DB_PATH, schema_sql=schema)
 results = []
 def check(name, cond, detail=""):
     results.append({"name": name, "pass": bool(cond), "detail": str(detail)})
@@ -18,8 +18,8 @@ def check(name, cond, detail=""):
 def rejected(name, fn):
     try:
         fn(); db.commit(); check(name, False, "insert/update unexpectedly accepted")
-    except sqlite3.IntegrityError as e:
-        db.rollback(); check(name, True, f"sqlite3.IntegrityError: {e}")
+    except sqlite3.Error as e:
+        db.rollback(); check(name, True, f"sqlite3.{type(e).__name__}: {e}")
 
 db.executemany("INSERT INTO admin_division(code,name,parent_code,level,data_version) VALUES(?,?,?,?,?)", [
     ("CN","中国",None,"country","synthetic"),("36","江西省","CN","province","synthetic"),

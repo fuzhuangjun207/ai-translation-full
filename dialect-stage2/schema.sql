@@ -1,4 +1,4 @@
--- 全国方言数据库 Schema v6 (SQLite; S04 第二阶段 fix5 单用途复审凭证)
+-- 全国方言数据库 Schema v7 (SQLite; S04 第二阶段 fix6 内部权限信任边界)
 -- 原则(数据库层强制, 不依赖应用/检查器自觉):
 --  * 来源"已知" != 权利"已确认": 无有效 source_authorization 记录(许可+证明+范围+
 --    有效期+复审通过)一律不进任何可用集; authorization_proof 非空本身不构成授权。
@@ -31,7 +31,7 @@ CREATE TABLE schema_version (
   applied_at TEXT NOT NULL DEFAULT (datetime('now')),
   note TEXT
 );
-INSERT INTO schema_version(version, note) VALUES (6, 'S04 stage2 fix5: per-purpose cycle/status + review_approval credential bound to queue/cycle/purpose; old approval cannot resolve or clear new cycle');
+INSERT INTO schema_version(version, note) VALUES (7, 'S04 stage2 fix6: internal flag only writable via trusted connection authorizer; untrusted connection fail-closed (host function required)');
 
 CREATE TABLE session_context (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -41,6 +41,24 @@ CREATE TABLE session_context (
   scratch_cycle TEXT
 );
 INSERT INTO session_context(id) VALUES (1);
+
+-- fix6 内部权限信任边界: internal_audit_write/scratch_cycle 只能由触发器
+-- 在可信连接(tools/trusted_connection.py, connection authorizer 区分外部
+-- SQL 与触发器内部写入)中维护。守卫引用宿主函数 dialect_trusted_connection:
+-- 未经可信连接打开时函数不存在, 触碰内部字段的语句直接报错 (fail-closed),
+-- 普通 SQL 不能先把 internal_audit_write 置 1 再绕过审计/队列/pending 守卫;
+-- 可信连接内普通 SQL 直接改内部字段由 authorizer 拒绝。拥有数据库文件
+-- 写权限的特权人员不在此防线内 (见 trusted_connection.py 边界声明)。
+CREATE TRIGGER trg_session_internal_guard BEFORE UPDATE OF internal_audit_write, scratch_cycle ON session_context
+WHEN dialect_trusted_connection() IS NULL OR dialect_trusted_connection() <> 1
+BEGIN SELECT RAISE(ABORT,'session internal fields only maintained by triggers on trusted connection'); END;
+CREATE TRIGGER trg_session_no_delete BEFORE DELETE ON session_context
+BEGIN SELECT RAISE(ABORT,'session_context delete forbidden'); END;
+CREATE TRIGGER trg_session_no_insert_internal BEFORE INSERT ON session_context
+WHEN NEW.internal_audit_write <> 0 OR NEW.scratch_cycle IS NOT NULL
+BEGIN SELECT RAISE(ABORT,'session_context internal fields cannot be forged on insert'); END;
+CREATE TRIGGER trg_session_id_guard BEFORE UPDATE OF id ON session_context
+BEGIN SELECT RAISE(ABORT,'session_context id immutable'); END;
 
 CREATE TABLE admin_division (
   code TEXT PRIMARY KEY,

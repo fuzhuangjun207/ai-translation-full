@@ -6,6 +6,8 @@
 import sqlite3, sys, os, json, hashlib, shutil, datetime
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from trusted_connection import connect as trusted_connect
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 from dialect_quality_check import check_db
 from replay_tombstones import export_tombstones, replay_tombstones
 
@@ -14,9 +16,8 @@ JSON_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "evidence",
 TODAY = datetime.date.today(); PAST = (TODAY - datetime.timedelta(days=365)).isoformat()
 FUTURE = (TODAY + datetime.timedelta(days=365)).isoformat(); NOW = TODAY.isoformat()
 if os.path.exists(DB_PATH): os.remove(DB_PATH)
-db = sqlite3.connect(DB_PATH); db.execute("PRAGMA foreign_keys=ON")
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db.executescript(schema)
+db = trusted_connect(DB_PATH, schema_sql=schema)
 results = []
 def check_(name, cond, detail=""):
     results.append({"name": name, "pass": bool(cond), "detail": str(detail)})
@@ -24,8 +25,8 @@ def check_(name, cond, detail=""):
 def rejected(name, fn):
     try:
         fn(); db.commit(); check_(name, False, "unexpectedly accepted")
-    except sqlite3.IntegrityError as e:
-        db.rollback(); check_(name, True, f"sqlite3.IntegrityError: {e}")
+    except sqlite3.Error as e:
+        db.rollback(); check_(name, True, f"sqlite3.{type(e).__name__}: {e}")
 def actor(a="tester-1", basis="synthetic fix2 test"):
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (a, basis)); db.commit()
 def ids(view, col="record_id"): return {r[0] for r in db.execute(f"SELECT {col} FROM {view}")}
@@ -227,7 +228,7 @@ actor()
 backup_path, restored_path = DB_PATH+".backup", DB_PATH+".restored"
 for pth in (backup_path, restored_path):
     if os.path.exists(pth): os.remove(pth)
-bdb = sqlite3.connect(backup_path); bdb.executescript(schema)
+bdb = trusted_connect(backup_path, schema_sql=schema)
 bdb.execute("UPDATE session_context SET actor='tester-1',basis='synthetic backup' WHERE id=1")
 bdb.execute("INSERT INTO admin_division(code,name,level,data_version) VALUES('361123','玉山县','county','synthetic')")
 bdb.execute("INSERT INTO dialect_point(point_id,admin_code,point_name,granularity) VALUES('P1','361123','合成点','township')")
@@ -257,7 +258,7 @@ bdb.commit(); bdb.close()
 tombs = export_tombstones(backup_path)
 check_("墓碑导出含speaker实体", any(t["entity_type"]=="speaker" and t["entity_id"]=="SP1" for t in tombs), tombs)
 replay = replay_tombstones(restored_path, tombs, "restore-operator-1")
-rdb = sqlite3.connect(restored_path)
+rdb = trusted_connect(restored_path)
 usable = {v: rdb.execute(f"SELECT COUNT(*) FROM {v}").fetchone()[0] for v in
           ("usable_text_corpus","usable_commercial_corpus","usable_training_corpus",
            "usable_export_corpus","usable_audio","verified_corpus")}

@@ -5,8 +5,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 from dialect_quality_check import check
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-db = sqlite3.connect(":memory:")
-db.executescript(open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read())
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from trusted_connection import connect as trusted_connect
+db = trusted_connect(":memory:", schema_sql=open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read())
 ok = []
 def expect(name, cond):
     ok.append((name, bool(cond))); print(("PASS" if cond else "FAIL"), name)

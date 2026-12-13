@@ -6,6 +6,8 @@
 import sqlite3, sys, os, json, hashlib, shutil, datetime
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+from trusted_connection import connect as trusted_connect
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 from dialect_quality_check import check, check_db
 from replay_tombstones import export_tombstones, replay_tombstones
 
@@ -17,10 +19,8 @@ FUTURE = (TODAY + datetime.timedelta(days=365)).isoformat()
 NOW = TODAY.isoformat()
 if os.path.exists(DB_PATH):
     os.remove(DB_PATH)
-db = sqlite3.connect(DB_PATH)
-db.execute("PRAGMA foreign_keys=ON")
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db.executescript(schema)
+db = trusted_connect(DB_PATH, schema_sql=schema)
 results = []
 
 def check_(name, cond, detail=""):
@@ -30,8 +30,8 @@ def check_(name, cond, detail=""):
 def rejected(name, fn):
     try:
         fn(); db.commit(); check_(name, False, "unexpectedly accepted")
-    except sqlite3.IntegrityError as e:
-        db.rollback(); check_(name, True, f"sqlite3.IntegrityError: {e}")
+    except sqlite3.Error as e:
+        db.rollback(); check_(name, True, f"sqlite3.{type(e).__name__}: {e}")
 
 def actor(a="tester-1", basis="synthetic remediation test"):
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (a, basis))
@@ -415,8 +415,7 @@ restored_path = DB_PATH + ".restored"
 for p in (backup_path, restored_path):
     if os.path.exists(p):
         os.remove(p)
-bdb = sqlite3.connect(backup_path)
-bdb.executescript(schema)
+bdb = trusted_connect(backup_path, schema_sql=schema)
 bdb.execute("UPDATE session_context SET actor='tester-1',basis='synthetic backup' WHERE id=1")
 bdb.execute("INSERT INTO admin_division(code,name,level,data_version) VALUES('361123','玉山县','county','synthetic')")
 bdb.execute("INSERT INTO dialect_point(point_id,admin_code,point_name,granularity) VALUES('P1','361123','合成点','township')")
@@ -442,12 +441,12 @@ bdb.execute("UPDATE session_context SET actor='data-admin-1',basis='withdrawal a
 bdb.execute("UPDATE consent_record SET withdrawn_at=? WHERE consent_id='K1'", (NOW,))
 bdb.commit(); bdb.close()
 tombs = export_tombstones(backup_path)
-rdb = sqlite3.connect(restored_path)
+rdb = trusted_connect(restored_path)
 check_("旧备份恢复后撤回数据原本会复活(重放前可用)",
        rdb.execute("SELECT COUNT(*) FROM usable_text_corpus").fetchone()[0] == 1)
 rdb.close()
 replay = replay_tombstones(restored_path, tombs, "restore-operator-1")
-rdb = sqlite3.connect(restored_path)
+rdb = trusted_connect(restored_path)
 check_("重放墓碑后撤回数据不复活且违规为空",
        rdb.execute("SELECT COUNT(*) FROM usable_text_corpus").fetchone()[0] == 0
        and rdb.execute("SELECT COUNT(*) FROM usable_audio").fetchone()[0] == 0

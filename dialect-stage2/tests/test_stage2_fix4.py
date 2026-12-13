@@ -6,14 +6,15 @@
 """
 import sqlite3, sys, os, json, hashlib, datetime
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from trusted_connection import connect as trusted_connect
 DB_PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "evidence", "stage2_fix4.sqlite")
 JSON_PATH = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "evidence", "stage2_fix4_results.json")
 TODAY = datetime.date.today(); PAST = (TODAY - datetime.timedelta(days=365)).isoformat()
 FUTURE = (TODAY + datetime.timedelta(days=365)).isoformat(); NOW = TODAY.isoformat()
 if os.path.exists(DB_PATH): os.remove(DB_PATH)
-db = sqlite3.connect(DB_PATH); db.execute("PRAGMA foreign_keys=ON")
 schema = open(os.path.join(ROOT, "schema.sql"), encoding="utf-8").read()
-db.executescript(schema)
+db = trusted_connect(DB_PATH, schema_sql=schema)
 results = []
 def check_(name, cond, detail=""):
     results.append({"name": name, "pass": bool(cond), "detail": str(detail)})
@@ -21,8 +22,8 @@ def check_(name, cond, detail=""):
 def rejected(name, fn):
     try:
         fn(); db.commit(); check_(name, False, "unexpectedly accepted")
-    except sqlite3.IntegrityError as e:
-        db.rollback(); check_(name, True, f"sqlite3.IntegrityError: {e}")
+    except sqlite3.Error as e:
+        db.rollback(); check_(name, True, f"sqlite3.{type(e).__name__}: {e}")
 def actor(a="tester-1", basis="synthetic fix4 test"):
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (a, basis)); db.commit()
 def ids(view, col="record_id"): return {r[0] for r in db.execute(f"SELECT {col} FROM {view}")}

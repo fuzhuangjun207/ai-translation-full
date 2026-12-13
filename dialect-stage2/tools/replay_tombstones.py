@@ -11,7 +11,9 @@
 也可 import: export_tombstones(db_path) / replay_tombstones(db_path, tombstones, actor, basis)
 墓碑来源: data_deletion_log + 已撤回同意/语料/音频 + 已撤销来源/授权(主库当前状态).
 """
-import json, sqlite3, sys, uuid
+import json, os, sqlite3, sys, uuid
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from trusted_connection import connect as trusted_connect
 
 
 def export_tombstones(db_path):
@@ -47,9 +49,7 @@ def export_tombstones(db_path):
 
 
 def replay_tombstones(db_path, tombstones, actor, basis="backup restore tombstone replay"):
-    db = sqlite3.connect(db_path)
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA recursive_triggers=OFF")
+    db = trusted_connect(db_path)  # fix6: 写连接必须可信连接
     db.execute("UPDATE session_context SET actor=?, basis=? WHERE id=1", (actor, basis))
     applied = 0
     for t in tombstones:

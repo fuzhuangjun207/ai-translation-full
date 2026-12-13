@@ -133,3 +133,21 @@ python3 tools/replay_tombstones.py replay restored.sqlite tombstones.json <操�
   凭证一致) -> 独立清 pending(basis 不同于凭证依据); 批准人不得为
   权利变更人。SQLite 触发器无法识别事务提交边界, "同批"以同一语句
   及同一操作者/依据强制分离; 每一步均由触发器顺序校验。
+
+## v6 -> v7 (fix6 内部权限信任边界)
+- 新增 `tools/trusted_connection.py`: 应用访问数据库的唯一受支持入口。
+  宿主注册函数 `dialect_trusted_connection()` 并安装 connection
+  authorizer, 区分普通外部 SQL (trigger_or_view_name 为空) 与触发器
+  内部写入。普通 SQL 不能改 `session_context.internal_audit_write/
+  scratch_cycle`、不能增删 session 行、不能直写 audit_log/
+  record_version_log、不能改队列身份字段、不能改 pending_cycle*/
+  review_status_<purpose>、不能改删 review_approval、不能执行 DDL/
+  ATTACH/危险 PRAGMA 拆守卫。拒绝为 SQLITE_DENY (DatabaseError:
+  not authorized), 语句不执行。
+- schema 新增 session 守卫触发器引用宿主函数: 未经可信连接打开的
+  连接无此函数, 触碰内部字段直接报错 (fail-closed), 不能先置
+  internal_audit_write=1 再绕过其他守卫。存量库迁移: 重建触发器
+  (以 v7 schema.sql 为准) 后, 所有写连接改走 trusted_connection;
+  只读检查 (mode=ro) 不受影响。墓碑重放写连接已切换。
+- 边界: 拥有数据库文件写权限/能替换宿主代码者为特权人员, 本机制
+  不防其篡改; 生产须文件权限+最小权限服务账号+审计外送/WORM。
