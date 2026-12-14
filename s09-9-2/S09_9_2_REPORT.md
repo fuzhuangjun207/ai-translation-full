@@ -8,7 +8,7 @@
 - download_and_clean.py：复用本地raw前必须核对预期SHA256；不匹配打印MISMATCH并重新下载、再次校验；下载后仍不匹配硬失败（assert，非零退出），不静默复用损坏文件。生成clean后断言clean SHA256/字节数。
 - validate.py：三份clean JSONL SHA256/字节数强制断言；raw/LICENSE/README/metadata/manifest/ATTRIBUTION对应关系校验（manifest文件集/字节/哈希/URL、LICENSE含Creative Commons Attribution 4.0、README含CC-BY-4.0、metadata license=CC-BY-4.0、ATTRIBUTION含仓库名与CC BY 4.0）；必需字段非空、逐地点计数与manifest一致、异读保留键数、精确重复键数硬assert，失败非零退出。
 - 负向实测（logs/negative_tests.log）：副本中损坏liusinitic/forms.csv → 检出MISMATCH、重新下载、恢复钉死哈希7496caf7…；副本中损坏clean JSONL → validate断言失败exit=1。
-- GitHub Actions：本轮尝试见报告末尾，如权限不可用如实记录，不伪造运行记录。干净克隆复现日志 logs/clean_clone_repro.log。
+- GitHub Actions：本轮实际尝试提交工作流被远端拒绝（OAuth令牌无workflow scope），工作流已移除，无Actions运行记录，不伪造。干净克隆复现日志 logs/clean_clone_repro.log（克隆HEAD b6cc86dd…，四命令exit=0，重建索引哈希与入仓一致，git status仅__pycache__）。
 
 ## 二、词级检索接入（独立模块，不覆盖现有翻译通道）
 - s09-9-2/scripts/build_retrieval_index.js：clean JSONL join raw languages.csv（地区/方言区）与parameters.csv（Chinese_Gloss繁体经仓库opencc-t2cn.js转简体），生成 data/lexical_index.json 11726586字节 SHA256 5e04c1f28d260e1ce838a0ca783b566161105c4c8133673551f6facdac5bdf1e，25150条。houchinese无ChineseName/DialectGroup列，地区/方言用标注来源的curated_mapping_s09_9_2补齐，每条记录保留dialect_source字段区分。
