@@ -20,6 +20,21 @@ select,input{padding:8px;border-radius:10px;border:1px solid #ccd}
 .seg .t{color:#1677ff}.seg .time{color:#89a;font-size:12px}
 </style></head><body><main>
 <h2>📺 直播实时翻译</h2>
+<div class="card"><h3>第1步 选择直播平台</h3>
+<div class="row" id="platforms">
+<button data-name="抖音直播" data-url="https://live.douyin.com/">抖音直播</button>
+<button data-name="快手直播" data-url="https://live.kuaishou.com/">快手直播</button>
+<button data-name="B站直播" data-url="https://live.bilibili.com/">B站直播</button>
+</div>
+<p id="platformNote" style="color:#567;font-size:14px">点平台在新页面打开官方直播站，进入直播间后切回本页。手机端平台可能提示打开App，这是平台限制；用App看直播时，本页用麦克风收外放声翻译（麦克风模式），系统音频模式需原生辅助组件（真机验证中）。</p>
+<p>当前直播来源：<b id="curPlatform">未选择</b></p></div>
+<div class="card"><h3>第2步 开始采集与翻译</h3>
+<div class="row">
+<span>音频采集：<b id="stCapture">未开始</b></span>
+<span>语音识别：<b id="stRec">未开始</b></span>
+<span>实时翻译：<b id="stTrans">未开始</b></span>
+</div>
+<p style="color:#567;font-size:14px">流程：选平台进直播间 → 回本页点「开始」→ 允许麦克风 → 主播声音外放，本页实时识别并翻译成双语字幕。iPhone系统音频（不靠外放）需原生广播辅助组件，抖音/快手/B站真机验证 PENDING，未验证前不保证。</p></div>
 <div class="card">
  <div class="row">
   <label>输入方式 <select id="inputMode">
@@ -55,6 +70,8 @@ select,input{padding:8px;border-radius:10px;border:1px solid #ccd}
  <div id="level"><div id="levelBar"></div></div>
  <p id="status">直播声音不保存、不上传音频文件；麦克风识别由浏览器语音服务处理，翻译只发送识别文字。系统/文件音频浏览器不能直接转写，已如实标注，不冒充。</p>
 </div>
+<div class="card"><h3>原文字幕</h3><div id="origArea" style="min-height:40px">等待识别…</div>
+<h3>翻译字幕</h3><div id="transArea" style="min-height:40px;color:#1677ff">等待翻译…</div></div>
 <div id="stage"><div id="caption">字幕将显示在这里…</div></div>
 <div class="card"><h3>记录</h3><div id="history"></div></div>
 <audio id="player" controls style="width:100%;display:none"></audio>
@@ -186,6 +203,18 @@ $('expTxt').onclick=function(){download('live-subtitles.txt',store.exportText())
 $('expSrt').onclick=function(){download('live-subtitles.srt',store.exportSrt());};
 ['fontSize','position','bg','opacity'].forEach(function(id){$(id).oninput=style;});
 $('inputMode').onchange=capNote;
+document.querySelectorAll('#platforms button').forEach(function(b){b.onclick=function(){
+ $('curPlatform').textContent=b.dataset.name;status('已选择'+b.dataset.name+'，正在打开官方直播站…');
+ window.open(b.dataset.url,'_blank');};});
+var _render=render;render=function(){_render();var last=store.segments[store.segments.length-1];
+ $('origArea').textContent=store.interim||(last?last.corrected:'等待识别…');
+ $('transArea').textContent=last&&last.translation?last.translation:'等待翻译…';};
+var _status=status;status=function(t){_status(t);
+ if(/正在听|采集/.test(t)){$('stCapture').textContent='采集中';$('stRec').textContent='识别中';}
+ if(/翻译延迟/.test(t))$('stTrans').textContent='翻译中';
+ if(/翻译失败/.test(t))$('stTrans').textContent='失败（原文保留）';
+ if(/已暂停/.test(t)){$('stCapture').textContent='已暂停';$('stRec').textContent='已暂停';}
+ if(/已停止|未授权|启动失败/.test(t)){$('stCapture').textContent='已停止';$('stRec').textContent='已停止';}};
 capNote();sync();render();
 })();
 </script></body></html>
