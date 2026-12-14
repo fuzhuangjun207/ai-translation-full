@@ -34,7 +34,7 @@
 <script src="./account-merge.js?v=76"></script><script src="./themes.js?v=76"></script>
     <script src="./p0-ai.js?v=76"></script>
 <script src="./review-opt.js?v=76"></script>
-<script src="./font-size.js?v=76"></script><script src="./p0-upgrade.js?v=76"></script><script src="./more-menu.js?v=76"></script><script>(function(){var V="76";var hadController=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);var refreshing=false;
+<script src="./font-size.js?v=76"></script><script src="./p0-upgrade.js?v=76"></script><script src="./live-entry.js?v=76"></script><script src="./more-menu.js?v=76"></script><script>(function(){var V="76";var hadController=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);var refreshing=false;
 function refreshOnce(){if(refreshing)return;try{if(sessionStorage.getItem("sw-refresh-"+V)==="1")return;sessionStorage.setItem("sw-refresh-"+V,"1")}catch(e){}refreshing=true;
  var done=function(){location.reload()};
  if(window.caches){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done)}else{done()}}

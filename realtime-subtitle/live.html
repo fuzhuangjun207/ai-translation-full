@@ -25,6 +25,7 @@ select,input{padding:8px;border-radius:10px;border:1px solid #ccd}
   <label>输入方式 <select id="inputMode">
    <option value="microphone">麦克风（可识别，收直播外放声）</option>
    <option value="systemAudio">电脑系统/标签页声音（只采集电平，转写受限）</option>
+   <option value="nativeHelper">iPhone 系统音频（原生辅助，未真机验证）</option>
    <option value="audioFile">音频文件（只播放电平，转写受限）</option>
   </select></label>
   <label>直播语言 <select id="source">
@@ -95,9 +96,10 @@ function render(){
  $('history').innerHTML=store.segments.map(function(s){
   return '<div class="seg"><span class="time">'+new Date(s.t0).toLocaleTimeString()+'</span><div>'+esc(s.corrected)+'</div>'+
    (s.translation?'<div class="t">'+esc(s.translation)+'</div>':'')+'</div>';}).join('');
- style();
+ style();try{localStorage.setItem('live-subtitle-history',JSON.stringify(store.segments));}catch(e){}
+ var h=$('history');h.scrollTop=h.scrollHeight;window.scrollTo(0,document.body.scrollHeight);
 }
-function capNote(){$('capNote').textContent=caps[$('inputMode').value].note;
+function capNote(){var m=$('inputMode').value;$('capNote').textContent=m==='nativeHelper'?'原生辅助模式：需先安装辅助组件并手动开启系统广播，采集音频传回本页识别；抖音/快手/B站真机 PENDING，当前网页不能直接启动。':caps[m].note;
  $('file').style.display=$('inputMode').value==='audioFile'?'':'none';}
 function handleFinal(raw){
  var t0=performance.now();
@@ -161,6 +163,8 @@ $('start').onclick=async function(){
    else{meter(stream);status('已采集系统/标签页声音电平；浏览器不能转写该音频流（BLOCKED）。要出字幕请切麦克风模式收外放声。');}
    stream.getTracks().forEach(function(t){t.onended=function(){
      var d=session.onInterrupt();status(d.recover?'音频中断，可重新开始采集':'音频已结束');sync();};});
+  }else if(mode==='nativeHelper'){
+   status('原生辅助未连接（真机 PENDING）：请先用麦克风模式收直播外放声。');session.stop();sync();return;
   }else{
    var f=$('file').files[0];
    if(!f){status('请先选择音频文件');session.stop();sync();return;}
