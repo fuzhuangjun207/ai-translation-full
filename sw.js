@@ -1,12 +1,12 @@
-// Auto-update SW v76: on activate, clear old caches, claim clients, notify pages to auto-refresh once.
+// Auto-update SW v77-test (S09.9.3.3 independent test build, not formal release): on activate, clear old caches, claim clients, notify pages to auto-refresh once.
 // S09.9.3.2: lexical_index.json is network-first with a versioned cache
 // (name embeds the expected index SHA256 prefix). It must never be served
 // cache-first forever: online requests always revalidate against network,
 // the cached copy is only an offline fallback, and dialect-lexical.js still
 // SHA256-verifies every copy (network or cache) before use.
-const CACHE="ai-translation-shell-v76";
+const CACHE="ai-translation-shell-v77-test";
 const LEXICAL_CACHE="ai-translation-lexical-5e04c1f2-v1";
-const VERSION="76";
+const VERSION="77-test";
 self.addEventListener("install",e=>{e.waitUntil(self.skipWaiting())});
 self.addEventListener("message",e=>{if(e.data&&e.data.type==="SKIP_WAITING")self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil((async()=>{

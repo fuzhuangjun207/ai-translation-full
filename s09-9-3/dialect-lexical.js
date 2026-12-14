@@ -127,21 +127,21 @@
     if (css) e.style.cssText = css;
     return e;
   }
-  var INPUT_CSS = 'width:100%;box-sizing:border-box;padding:11px;border-radius:12px;background:#111c30;color:#fff;border:1px solid #263650;margin:4px 0 10px';
-  var LABEL_CSS = 'font-size:13px;color:#94a3b8';
+  var INPUT_CSS = 'width:100%;box-sizing:border-box;padding:11px;border-radius:12px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));margin:4px 0 10px';
+  var LABEL_CSS = 'font-size:13px;color:var(--dim,#41617e)';
 
   function attach(panel, getKey) {
     if (panel.querySelector('#dLexBox')) return;
-    var box = el('div', null, 'background:#0f1a2e;border:1px solid #2b4a73;border-radius:16px;padding:14px;margin:16px 0');
+    var box = el('div', null, 'background:var(--surface,#fbfdfe);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:16px;padding:14px;margin:16px 0');
     box.id = 'dLexBox'; box.style.maxWidth = '640px'; box.style.margin = '16px auto';
     panel.appendChild(box);
     box.appendChild(el('div', '📚 词级资料检索（25,150条 · 词汇/读音候选解释）', 'font-weight:700;font-size:16px;margin-bottom:6px'));
     box.appendChild(el('div',
       '数据：lexibank/beidasinitic、lexibank/liusinitic、SequenceComparison/houchinese（CC BY 4.0，保留署名）。' +
-      '仅为词级匹配，不是整句翻译或语音识别；整句仍走上方原有翻译通道。无匹配时如实提示，不编造。' +
+      '仅为词级匹配，不是整句翻译或语音识别；整句仍走上方原有翻译通道。无匹配时如实提示，不编造。IPA读音仅供展示参考，不参与语音合成；朗读只用设备系统声线（粤语须zh-HK声线，无声线时明示不可用、不以普通话代替）。' +
       '覆盖29个地点（市/县级调查点），无乡镇级数据；桂南平话（南宁等）无数据，桂林为桂北平话。',
-      'color:#94a3b8;font-size:13px;line-height:1.6;margin-bottom:10px'));
-    var status = el('div', '词级索引未加载（点“检索”或“翻译”时按需加载，不占首页流量）', 'color:#cbd5e1;font-size:13px;margin-bottom:10px');
+      'color:var(--dim,#41617e);font-size:13px;line-height:1.6;margin-bottom:10px'));
+    var status = el('div', '词级索引未加载（点“检索”或“翻译”时按需加载，不占首页流量）', 'color:var(--text,#14304a);font-size:13px;margin-bottom:10px');
     status.id = 'dLexStatus'; box.appendChild(status);
 
     function labelled(label, control) {
@@ -162,7 +162,7 @@
 
     var query = labelled('词汇 / 读音（IPA）/ 概念', el('input', null, INPUT_CSS));
     query.id = 'dLexQuery'; query.placeholder = '如：太阳 / 太陽 / sun / IPA读音';
-    var btn = el('button', '检索词级资料', 'background:#38bdf8;color:#082f49;border:0;border-radius:999px;padding:12px 22px;font-weight:700');
+    var btn = el('button', '检索词级资料', 'background:var(--accent,#1f6fae);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700');
     btn.id = 'dLexGo'; box.appendChild(btn);
     var out = el('div', null, 'margin-top:12px;line-height:1.7;font-size:15px'); out.id = 'dLexOut'; box.appendChild(out);
 
@@ -172,13 +172,13 @@
         ? '检索状态：matched · 共 ' + res.total + ' 条（显示前 ' + res.results.length + ' 条）' +
           (res.preferredRegion ? ' · 优先地区 ' + res.preferredRegion + (res.preferredHit ? ' 已排前' : ' 无该地点数据，未冒充') : '')
         : '检索状态：no_match · 无匹配（不编造方言词汇）';
-      if (note) out.appendChild(el('div', note, 'color:#fbbf24;font-size:13px;margin-bottom:8px'));
+      if (note) out.appendChild(el('div', note, 'color:var(--warm,#b45a24);font-size:13px;margin-bottom:8px'));
       res.results.forEach(function (r) {
         var line = (r.concept_zh || r.concept_en || '') + ' · ' + r.region_zh + '（' + r.dialect_zh + '）读音 ' +
           r.form_ipa + ' · 来源 ' + r.source + ' · ' + r.license;
-        out.appendChild(el('div', line, 'border-bottom:1px solid #263650;padding:6px 0'));
+        out.appendChild(el('div', line, 'border-bottom:1px solid var(--border,rgba(61,124,168,.35));padding:6px 0'));
       });
-      out.appendChild(el('div', res.disclaimer + ' ' + res.attribution, 'color:#94a3b8;font-size:12px;margin-top:8px'));
+      out.appendChild(el('div', res.disclaimer + ' ' + res.attribution, 'color:var(--dim,#41617e);font-size:12px;margin-top:8px'));
     }
 
     btn.onclick = function () {
@@ -212,13 +212,13 @@
       handle.statusEl.textContent = aux.status === 'matched'
         ? '句中词级候选：' + aux.matched_concepts.join('、') + '（整句译文在上方，走原有通道）'
         : '句中无词级概念匹配（no_match，不编造；整句译文在上方）';
-      if (aux.mapping.note) out.appendChild(el('div', aux.mapping.note, 'color:#fbbf24;font-size:13px;margin-bottom:8px'));
+      if (aux.mapping.note) out.appendChild(el('div', aux.mapping.note, 'color:var(--warm,#b45a24);font-size:13px;margin-bottom:8px'));
       aux.candidates.forEach(function (c) {
         c.results.slice(0, 3).forEach(function (r) {
           out.appendChild(el('div',
             (r.concept_zh || r.concept_en) + ' · ' + r.region_zh + '（' + r.dialect_zh + '）读音 ' + r.form_ipa +
             ' · 来源 ' + r.source + ' · ' + r.license,
-            'border-bottom:1px solid #263650;padding:6px 0'));
+            'border-bottom:1px solid var(--border,rgba(61,124,168,.35));padding:6px 0'));
         });
       });
       return aux;

@@ -62,7 +62,7 @@ async function searchSun(page) {
     await page.evaluate(async () => {
       const req = new Request(new URL('./s09-9-2/data/lexical_index.json', location.href).href);
       const stale = new Response('{"records":[]}', { headers: { 'Content-Type': 'application/json' } });
-      const shell = await caches.open('ai-translation-shell-v76'); await shell.put(req, stale.clone());
+      const shell = await caches.open('ai-translation-shell-v77-test'); await shell.put(req, stale.clone());
       const lex = await caches.open('ai-translation-lexical-5e04c1f2-v1'); await lex.put(req, stale);
     });
     await openDialectPanel(page);
