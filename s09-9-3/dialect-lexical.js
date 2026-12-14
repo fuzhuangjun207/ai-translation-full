@@ -91,7 +91,7 @@
       }
       function fetchIndex() {
         var t0 = Date.now(); indexStats.status = 'loading'; indexStats.error = '';
-        fetch(INDEX_URL).then(function (r) {
+        fetch(INDEX_URL, { cache: 'reload' }).then(function (r) { // S09.9.3.2: revalidate; SW network-first, SHA256 still verified below
           if (!r.ok) throw new Error('index HTTP ' + r.status);
           return r.arrayBuffer();
         }).then(function (buf) {
