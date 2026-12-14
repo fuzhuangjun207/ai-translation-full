@@ -10,6 +10,9 @@
   var INDEX_URL = './s09-9-2/data/lexical_index.json';
   var RETRIEVER_URL = './s09-9-2/lexical-retrieval.js';
   var EXPECTED_TOTAL = 25150;
+  var EXPECTED_INDEX_SHA256 = '5e04c1f28d260e1ce838a0ca783b566161105c4c8133673551f6facdac5bdf1e';
+  var EXPECTED_INDEX_BYTES = 11726586;
+  var indexStats = { status: 'not_loaded', bytes: 0, sha256: '', expected_sha256: EXPECTED_INDEX_SHA256, load_ms: null, error: '' };
 
   /* Existing formal-page dialect key -> lexical dialect / preferred locality.
      preferredRegion only re-ranks; it never relabels another locality as the
@@ -80,15 +83,33 @@
   function loadRetriever() {
     if (retrieverPromise) return retrieverPromise;
     retrieverPromise = new Promise(function (resolve, reject) {
+      function sha256Hex(buf) {
+        if (!global.crypto || !global.crypto.subtle) return Promise.reject(new Error('WebCrypto SHA256 unavailable (needs secure context)'));
+        return global.crypto.subtle.digest('SHA-256', buf).then(function (h) {
+          return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        });
+      }
       function fetchIndex() {
+        var t0 = Date.now(); indexStats.status = 'loading'; indexStats.error = '';
         fetch(INDEX_URL).then(function (r) {
           if (!r.ok) throw new Error('index HTTP ' + r.status);
-          return r.json();
-        }).then(function (index) {
-          if (!index.records || index.records.length !== EXPECTED_TOTAL)
-            throw new Error('index records ' + (index.records || []).length + ' != ' + EXPECTED_TOTAL);
-          resolve(global.LexicalRetrieval.createRetriever(index));
-        }).catch(reject);
+          return r.arrayBuffer();
+        }).then(function (buf) {
+          indexStats.bytes = buf.byteLength;
+          return sha256Hex(buf).then(function (hex) {
+            indexStats.sha256 = hex;
+            if (hex !== EXPECTED_INDEX_SHA256)
+              throw new Error('index SHA256 mismatch: got ' + hex + ' expected ' + EXPECTED_INDEX_SHA256 + ' (损坏索引已拒绝使用)');
+            var index = JSON.parse(new TextDecoder('utf-8').decode(buf));
+            if (!index.records || index.records.length !== EXPECTED_TOTAL)
+              throw new Error('index records ' + (index.records || []).length + ' != ' + EXPECTED_TOTAL);
+            indexStats.status = 'verified'; indexStats.load_ms = Date.now() - t0;
+            resolve(global.LexicalRetrieval.createRetriever(index));
+          });
+        }).catch(function (e) {
+          indexStats.status = 'failed'; indexStats.load_ms = Date.now() - t0; indexStats.error = e.message;
+          reject(e);
+        });
       }
       if (global.LexicalRetrieval) { fetchIndex(); return; }
       var s = document.createElement('script');
@@ -162,9 +183,10 @@
 
     btn.onclick = function () {
       var q = query.value.trim(); if (!q) { status.textContent = '请先输入词汇或读音'; return; }
-      status.textContent = '正在加载词级索引…';
+      status.textContent = '正在加载并校验词级索引（SHA256）…';
       loadRetriever().then(function (R) {
         render(searchLexical(R, q, { dialect: dialectSel.value, region: regionSel.value, source: sourceSel.value }));
+        status.textContent += ' · 索引 ' + indexStats.bytes + ' 字节 SHA256校验通过 ' + indexStats.load_ms + 'ms';
       }).catch(function (e) { status.textContent = '词级索引加载失败：' + e.message + '（整句翻译不受影响）'; });
     };
 
@@ -207,7 +229,8 @@
   }
 
   var api = { mapDialectKey: mapDialectKey, searchLexical: searchLexical, auxiliary: auxiliary,
-    attach: attach, showAuxiliary: showAuxiliary, loadRetriever: loadRetriever, EXPECTED_TOTAL: EXPECTED_TOTAL };
+    attach: attach, showAuxiliary: showAuxiliary, loadRetriever: loadRetriever, EXPECTED_TOTAL: EXPECTED_TOTAL,
+    EXPECTED_INDEX_SHA256: EXPECTED_INDEX_SHA256, EXPECTED_INDEX_BYTES: EXPECTED_INDEX_BYTES, indexStats: indexStats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.DialectLexical = api;
 })(typeof window !== 'undefined' ? window : globalThis);

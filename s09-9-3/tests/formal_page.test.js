@@ -70,8 +70,7 @@ for (const [dialect, region, key, sample, expectSub] of GROUPS) {
   const wrongRegion = dialect === '平话' ? '南宁' : '广州';
   const wrongDialect = dialect === '粤语' ? '晋语' : dialect;
   r = Lex.searchLexical(R, '太阳', { dialect: wrongDialect, region: wrongRegion });
-  const expectMiss = !(dialect === '粤语' && wrongDialect === '晋语' && wrongRegion === '广州') ? true : true;
-  check(dialect, 'wrong_selection', expectMiss && r.status === 'no_match',
+  check(dialect, 'wrong_selection', r.status === 'no_match' && r.total === 0,
     `${wrongDialect}+${wrongRegion} total=${r.total}` + (dialect === '平话' ? '（桂南南宁无数据，未以桂林冒充）' : ''));
 }
 // preferred-region ranking: cantonese key prioritises 广州 within 粤语
