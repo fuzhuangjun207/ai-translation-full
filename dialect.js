@@ -35,7 +35,8 @@ function open(){
  +'<label style="font-size:13px;color:var(--dim,#41617e)">方向</label><select id="dDir" style="width:100%;padding:12px;border-radius:12px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));margin:6px 0 12px"><option value="toDialect">普通话 → 方言</option><option value="toMandarin">方言 → 普通话</option><option value="dialectToEn">方言 → 英文</option><option value="enToDialect">英文 → 方言</option></select>'
  +'<textarea id="dIn" placeholder="输入要翻译的话，如：你好，吃饭了吗，多少钱" style="width:100%;box-sizing:border-box;min-height:110px;padding:14px;border-radius:16px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));font-size:17px"></textarea>'
  +'<div style="display:flex;gap:10px;margin:12px 0;flex-wrap:wrap"><button id="dGo" style="background:var(--accent,#1f6fae);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700">翻译</button><button id="dSpeakZh" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">普通话朗读</button><button id="dSpeakYue" style="background:var(--success,#17805f);color:#fff;border:0;border-radius:999px;padding:12px 22px">广州粤语朗读</button><button id="dSample" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">示例短句</button></div>'
-  +'<div id="dTtsStatus" style="color:var(--dim,#41617e);font-size:13px;margin:0 0 10px;line-height:1.6">正在检测本机普通话 / 粤语语音…</div>'
+  +'<details id="dVoiceDiagWrap" style="margin:0 0 10px;background:var(--surface,#fbfdfe);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:12px;padding:10px 12px"><summary style="font-size:13px;font-weight:700;cursor:pointer">系统语音列表诊断（截图发给开发者）</summary><div id="dVoiceDiag" style="font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;margin-top:8px">正在枚举系统语音…</div><button id="dVoiceDiagBtn" style="margin-top:8px;background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:8px 16px">重新枚举语音</button></details>'
++'<div id="dTtsStatus" style="color:var(--dim,#41617e);font-size:13px;margin:0 0 10px;line-height:1.6">正在检测本机普通话 / 粤语语音…</div>'
  +'<div id="dOut" style="background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:16px;padding:16px;min-height:70px;font-size:19px;line-height:1.7;white-space:pre-wrap">译文会出现在这里</div>'
  +'<div id="dMeta" style="color:var(--dim,#41617e);font-size:13px;margin-top:10px;line-height:1.6"></div>'
  +'<div id="dWords" style="margin-top:16px"></div></div>';
@@ -77,7 +78,7 @@ function open(){
  /* S09.9.3: formal-page lexical integration (lazy; index loads on demand).
     Failure here must never break sentence translation / vision / OCR. */
  (function(){function attachLex(){try{p.__lexHandle=window.DialectLexical.attach(p,function(){return document.getElementById("dLang").value});}catch(e){}}
-  if(window.DialectLexical)attachLex();else{var ls=document.createElement("script");ls.src="./s09-9-3/dialect-lexical.js";ls.onload=attachLex;ls.onerror=function(){};document.body.appendChild(ls);}})();
+  if(window.DialectLexical)attachLex();else{var ls=document.createElement("script");ls.src="./s09-9-3/dialect-lexical.js?v=78";ls.onload=attachLex;ls.onerror=function(){};document.body.appendChild(ls);}})();
  document.getElementById("dLang").onchange=function(){renderWords();if(p.__lexHandle)p.__lexHandle.syncFromPage();};
  document.getElementById("dClose").onclick=function(){stopMic();p.style.display="none"};
  document.getElementById("dSample").onclick=function(){document.getElementById("dIn").value="你好，今天吃饭了吗？这个多少钱？谢谢你，明天见。";document.getElementById("dGo").click();};
@@ -93,8 +94,11 @@ function open(){
    return {mandarin:zh,cantonese:yue};
   }
   window.__dialectTtsStatus=ttsStatus;
-  ttsStatus();
-  if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",function(){ttsStatus()});
+  function voiceDiag(){var el=document.getElementById("dVoiceDiag");if(!el)return;try{var vs=(window.speechSynthesis&&speechSynthesis.getVoices)?speechSynthesis.getVoices():[];if(!vs.length){el.textContent="speechSynthesis.getVoices() 返回 0 条（iOS 可能需等 voiceschanged，或系统未下载语音）。请点「重新枚举语音」再看。";return}el.textContent="共 "+vs.length+" 条系统语音：\n"+vs.map(function(v,i){return (i+1)+". name="+v.name+" | lang="+v.lang+" | voiceURI="+v.voiceURI+" | localService="+v.localService+" | default="+v.default}).join("\n")}catch(e){el.textContent="枚举系统语音出错："+(e&&e.message||e)}}
+  window.__dialectVoiceDiag=voiceDiag;
+  var vdb=document.getElementById("dVoiceDiagBtn");if(vdb)vdb.onclick=voiceDiag;
+  ttsStatus();voiceDiag();
+  if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",function(){ttsStatus();voiceDiag()});
   document.getElementById("dSpeakZh").onclick=function(){var t=window.__dialectLastResult||document.getElementById("dOut").textContent;var r=window.__dialectSpeak(t,"zh");ttsStatus(r&&r.ok?"正在用普通话声线朗读。":"普通话朗读未启动。");};
   document.getElementById("dSpeakYue").onclick=function(){var t=window.__dialectLastResult||document.getElementById("dOut").textContent;var r=window.__dialectSpeak(t,"yue");if(r&&r.ok)ttsStatus("正在用粤语声线 "+(r.voice?r.voice.name+"（"+r.voice.lang+"）":r.lang)+" 朗读。");else ttsStatus("广州粤语朗读不可用：当前设备没有可用的粤语语音，未改用普通话朗读。");};
  document.getElementById("dGo").onclick=async function(){

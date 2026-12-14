@@ -17,9 +17,9 @@
   function init(){
     if(document.getElementById("moreBtn"))return;
     var btn=document.createElement("button");btn.id="moreBtn";btn.textContent="☰ 更多";
-    btn.style.cssText="position:absolute;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9998;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35)";
+    btn.style.cssText="position:absolute;right:14px;top:calc(64px + env(safe-area-inset-top));z-index:9998;background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35)";
     var menu=document.createElement("div");menu.id="moreMenu";
-    menu.style.cssText="position:absolute;right:14px;top:calc(108px + env(safe-area-inset-top));z-index:9999;background:#111c30;border:1px solid #263650;border-radius:16px;padding:8px;display:none;min-width:190px;max-height:calc(100dvh - 130px);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.45)";
+    menu.style.cssText="position:absolute;right:14px;top:calc(108px + env(safe-area-inset-top));z-index:9999;background:var(--surface,#fbfdfe);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:16px;padding:8px;display:none;min-width:190px;max-height:calc(100dvh - 130px);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.45)";
     document.body.appendChild(btn);document.body.appendChild(menu);
     function refresh(){
       var btns=collect();menu.innerHTML="";
@@ -27,11 +27,18 @@
         b.style.setProperty("display","none","important");
         var item=document.createElement("button");
         item.textContent=(b.textContent||"").trim();
-        item.style.cssText="display:block;width:100%;text-align:left;background:none;border:0;color:#e2e8f0;padding:12px 14px;font-size:15px;border-radius:10px";
+        item.style.cssText="display:block;width:100%;text-align:left;background:none;border:0;color:var(--text,#14304a);padding:12px 14px;font-size:15px;border-radius:10px";
         item.onclick=function(){menu.style.display="none";b.click();};
         menu.appendChild(item);
       });
-      if(!btns.length)menu.innerHTML='<div style="color:#94a3b8;padding:12px">暂无更多功能</div>';
+      if(!btns.some(function(b){return (b.textContent||"").indexOf("方言翻译")>=0;})){
+        var ditem=document.createElement("button");
+        ditem.textContent="🗣 方言翻译";
+        ditem.style.cssText="display:block;width:100%;text-align:left;background:none;border:0;color:var(--text,#14304a);padding:12px 14px;font-size:15px;border-radius:10px";
+        ditem.onclick=function(){menu.style.display="none";if(window.__openDialect)window.__openDialect();else if(window.DialectTranslate)window.DialectTranslate.open();};
+        menu.insertBefore(ditem,menu.firstChild);
+      }
+      if(!btns.length&&!menu.querySelector("button"))menu.innerHTML='<div style="color:var(--dim,#41617e);padding:12px">暂无更多功能</div>';
       // 文字大小调节
       var cur=(window.__fontScale?window.__fontScale.get():100);
       var sec=document.createElement("div");
