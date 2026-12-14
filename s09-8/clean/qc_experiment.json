@@ -1,0 +1,83 @@
+{
+  "stats": {
+    "hui_jixi": {
+      "rows": 223,
+      "unique_chars": 218,
+      "dup_removed": 0,
+      "empty": 0
+    },
+    "jin_taiyuan_liu": {
+      "rows": 234,
+      "unique_chars": 232,
+      "dup_removed": 0,
+      "empty": 0
+    },
+    "pinghua_guilin_guibei": {
+      "rows": 203,
+      "unique_chars": 200,
+      "dup_removed": 0,
+      "empty": 0
+    },
+    "hui_shexian": {
+      "rows": 192,
+      "unique_chars": 189,
+      "dup_removed": 0,
+      "empty": 0
+    },
+    "jin_taiyuan_hou": {
+      "rows": 201,
+      "unique_chars": 198,
+      "dup_removed": 0,
+      "empty": 0
+    },
+    "jin_wikihan_chars": {
+      "rows": 1392,
+      "unique_chars": 1366,
+      "dup_removed": 17,
+      "empty": 0,
+      "total_tsv_rows": 21227,
+      "placeholder_dash": 19818
+    }
+  },
+  "experiment": {
+    "liusinitic_common_parameter_ids": 203,
+    "taiyuan_two_source_common": 1,
+    "taiyuan_ipa_exact_match": 0,
+    "hui_jixi": {
+      "train": 171,
+      "test": 52,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    },
+    "jin_taiyuan_liu": {
+      "train": 181,
+      "test": 53,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    },
+    "pinghua_guilin_guibei": {
+      "train": 166,
+      "test": 37,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    },
+    "hui_shexian": {
+      "train": 153,
+      "test": 39,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    },
+    "jin_taiyuan_hou": {
+      "train": 163,
+      "test": 38,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    },
+    "jin_wikihan_chars": {
+      "train": 1115,
+      "test": 277,
+      "char_lookup_hit": 0,
+      "hit_rate": 0.0
+    }
+  }
+}
