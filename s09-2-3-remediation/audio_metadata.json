@@ -1,0 +1,44 @@
+{
+  "source": "CanCLID 張悦楷講古語音數據集 https://canclid.github.io/zoengjyutgaai/ ; HF CanCLID/zoengjyutgaai revision 829b30725811cabe9b8e2fd0513966470b304f12",
+  "license": "CC0-1.0 declared by dataset publisher; underlying 1980s radio recordings rights chain has no original authorization document on file - PENDING independent review, samples isolated, trainable=0",
+  "speaker": "張悦楷 single speaker, storytelling register, not natural multi-speaker dialogue",
+  "asr": "PENDING: no local ASR environment (faster_whisper/whisper/vosk/funasr/transformers all unavailable, checked 2026-12-14); no ASR output fabricated; independent native listening PENDING",
+  "samples": [
+    {
+      "file": "saamgwokjinji_029_201.wav",
+      "bytes": 1344740,
+      "duration_s": 7.623,
+      "sample_rate": 44100,
+      "channels": 2,
+      "sha256": "2ef7c275639f89c8c93d4e68d118d6afc15ff8a1169b89d730ccb78dbcd946e8",
+      "transcription": "當今天下嘅英雄，就係使君你，同我喇。",
+      "work": "三國演義",
+      "episode": 29,
+      "segment": 201
+    },
+    {
+      "file": "seoiwuzyun_030_266.wav",
+      "bytes": 1710414,
+      "duration_s": 8.908,
+      "sample_rate": 48000,
+      "channels": 2,
+      "sha256": "88a17c64cc01f9c5a85d5045450f7c5f8bf1d54b7eaf53ff618146c547da9ce0",
+      "transcription": "武松見到隻老虎返轉頭唄，就雙手捹起條棍出盡平生之力，將條棍喺半空中劈落去嘞喎。",
+      "work": "水滸傳",
+      "episode": 30,
+      "segment": 266
+    },
+    {
+      "file": "mouzaakdung_004_053.wav",
+      "bytes": 521646,
+      "duration_s": 5.433,
+      "sample_rate": 48000,
+      "channels": 1,
+      "sha256": "215f31cb992b17d11216e78d4ce049af80ee26d153a6a2cdaec7179e969ad9bc",
+      "transcription": "佢連珠炮噉話：孟錦雲，你反動透頂，你反對毛主席，你罪該萬死！",
+      "work": "走進毛澤東的最後歲月",
+      "episode": 4,
+      "segment": 53
+    }
+  ]
+}

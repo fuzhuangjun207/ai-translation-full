@@ -1,0 +1,26 @@
+[
+  {
+    "file": "data/hkcancor_train.jsonl",
+    "rows": 8394,
+    "chars": 165881,
+    "bytes": 1705511,
+    "sha256": "9c8640af80dfcc22c1f75f45b6668c799d0cd93ab0df79930e1d3cb3fc81c364",
+    "conversations": 46
+  },
+  {
+    "file": "data/hkcancor_val.jsonl",
+    "rows": 1117,
+    "chars": 19868,
+    "bytes": 220291,
+    "sha256": "43dd05812395c31f8b99f1e48aac67556d07ef879e2e5b3a0edd2f193d859ca9",
+    "conversations": 6
+  },
+  {
+    "file": "data/hkcancor_test.jsonl",
+    "rows": 1290,
+    "chars": 25143,
+    "bytes": 259700,
+    "sha256": "72c04ec6f93edbb34ad7f33353d40e4626392355d45bf746f83fa22609e618ce",
+    "conversations": 6
+  }
+]

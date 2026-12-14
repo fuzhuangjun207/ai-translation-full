@@ -1,0 +1,2 @@
+# Attribution
+HKCanCor (Hong Kong Cantonese Corpus), creator Luke Kang Kwong, source https://github.com/fcbond/hkcancor , license CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Changes: extracted word forms from <sent_tag> annotations, concatenated into sentences, split by conversation into train/val/test JSONL. Original zip data/hkcancor-utf8.zip 961514 bytes SHA256 09223963b8756254e15353cad843f8a4b0cbc4b9223dc8a8fa27fb1cf846057e; data/LICENSE SHA256 ca2b19c8e224511f96187a44139da2d33a8cf9ff9d4695b584de7cc8c964638e.
