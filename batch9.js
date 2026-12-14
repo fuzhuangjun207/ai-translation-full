@@ -140,7 +140,7 @@ function injectCards(){
     b.onclick=function(e){e.stopPropagation();
       if(c[1]==="__lang"){var lb=document.getElementById("recog-lang-btn");if(lb){lb.click();setTimeout(injectCardsRefresh,300);}else toast("识别语言入口加载中");return;}
       if(c[1]==="__pwa"){try{localStorage.removeItem("batch9.pwaDismissed")}catch(err){}showPwa();return;}
-      if(!clickMenuItem(c[1],c[2]))toast("入口加载中，稍后再点");};
+      if(!clickMenuItem(c[1],c[2])){if(c[1]==="方言翻译"&&window.__openDialect)window.__openDialect();else toast("入口加载中，稍后再点");}};
     box.appendChild(b);
   });
   menu.insertBefore(box,menu.firstChild);

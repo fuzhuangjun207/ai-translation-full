@@ -87,8 +87,13 @@
   /* Baidu TTS is reachable on China networks (Google is not).
      Verified 200 audio/mpeg for lan=zh/en/jp/kor; other lan values
      return 403, so unsupported languages fall back to Google. */
-  var BAIDU_LAN = { zh: "zh", "zh-TW": "zh", yue: "zh", en: "en", ja: "jp", ko: "kor" };
+  /* Cantonese (yue) deliberately has NO Baidu mapping: lan=zh is Mandarin
+     audio and must never be used to read Cantonese text. Cantonese is
+     spoken only by a real Cantonese system voice (see pickCantoneseVoice);
+     with no such voice it is reported unavailable, never downgraded. */
+  var BAIDU_LAN = { zh: "zh", "zh-TW": "zh", en: "en", ja: "jp", ko: "kor" };
   function ttsUrl(text, lang, speed) {
+    if (/^(yue|zh-hk)/i.test(lang || "")) return ""; /* no cloud URL for Cantonese: system voice only */
     var lan = BAIDU_LAN[lang || "en"];
     if (lan) {
       var spd = Math.min(7, Math.max(2, Math.round(4 * (speed || 100) / 100)));
@@ -109,6 +114,7 @@
      primary URL twice (cache-busted), then Youdao (en) / Google, finally
      speechSynthesis. Generation counter makes interruption clean. */
   function ttsUrls(text, lang, speed) {
+    if (/^(yue|zh-hk)/i.test(lang || "")) return []; /* never build Mandarin/Google fallback URLs for Cantonese */
     var primary = ttsUrl(text, lang, speed);
     var urls = [primary, primary + (primary.indexOf("?") >= 0 ? "&" : "?") + "_r=1"];
     if ((lang || "en") === "en") urls.push("https://dict.youdao.com/dictvoice?audio=" + encodeURIComponent(text.slice(0, 200)) + "&type=2");
@@ -131,15 +137,51 @@
       clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.display = "none"; }, 2600); } catch (e) {}
   }
 
+  /* A voice counts as Cantonese only if its language tag is a Cantonese
+     tag (yue*, zh-yue*, zh-HK, *-Hant-HK) or its name explicitly says
+     Cantonese / Sin-ji (the iOS Cantonese voice). A zh-CN Mandarin voice
+     such as Ting-Ting NEVER qualifies, however natural it sounds. */
+  function isCantoneseVoice(v) {
+    var lang = String((v && v.lang) || "").toLowerCase().replace(/_/g, "-");
+    var name = String((v && v.name) || "").toLowerCase();
+    if (/^(yue|zh-yue)(-|$)/.test(lang)) return true;
+    if (lang === "zh-hk" || /^(zh|yue)-hant-hk$/.test(lang)) return true;
+    if (/sin-?ji|cantonese|粵語|粤语|廣東話|广东话/.test(name)) return true;
+    return false;
+  }
+  function pickCantoneseVoice() {
+    try {
+      var pool = (speechSynthesis.getVoices() || []).filter(isCantoneseVoice);
+      if (!pool.length) return null;
+      var score = function (v) {
+        var lang = String(v.lang || "").toLowerCase(), n = String(v.name || "").toLowerCase(), s = 0;
+        if (/^yue/.test(lang)) s += 40;
+        if (lang === "zh-hk") s += 35;
+        if (/sin-?ji/.test(n)) s += 30;
+        if (/premium|enhanced|neural|natural/.test(n)) s += 20;
+        if (v.localService) s += 5;
+        return s;
+      };
+      pool.sort(function (a, b) { return score(b) - score(a); });
+      return pool[0];
+    } catch (e) { return null; }
+  }
+  function voiceInfo(v) {
+    return v ? { name: v.name || "", lang: v.lang || "", voiceURI: v.voiceURI || "", localService: !!v.localService, default: !!v.default } : null;
+  }
   function pickNaturalVoice(lang) {
     try {
+      if (/^(yue|zh-hk)/i.test(lang || "")) return pickCantoneseVoice();
       var vs = speechSynthesis.getVoices() || [];
       var want = { zh: "zh", en: "en", ja: "ja", ko: "ko" }[lang] || lang;
       var pool = vs.filter(function (v) { return (v.lang || "").toLowerCase().indexOf(want) === 0; });
-      if (!pool.length) pool = vs;
+      /* Mandarin pool must exclude Cantonese voices (zh-HK / Sin-ji),
+         otherwise "Mandarin" reading could silently become Cantonese. */
+      if (want === "zh") pool = pool.filter(function (v) { return !isCantoneseVoice(v); });
+      if (!pool.length && want !== "zh") pool = vs;
       var score = function (v) {
         var n = (v.name || "").toLowerCase(), s = 0;
-        if (/xiaoxiao|yunxi|tingting|meijia|sin-ji|siri/.test(n)) s += 50;
+        if (/xiaoxiao|yunxi|tingting|meijia|siri/.test(n)) s += 50;
         if (/premium|enhanced|neural|natural/.test(n)) s += 40;
         if (/google/.test(n)) s += 20;
         if (v.localService) s += 5;
@@ -154,8 +196,11 @@
     if (!window.speechSynthesis || !meta.text) { el.dispatchEvent(new Event("ended")); return; }
     try { speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(meta.text);
-      u.lang = meta.lang === "en" ? ((window.__voiceCtl && window.__voiceCtl.accent()) || "en-US") : ({ zh: "zh-CN", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang);
-      u.rate = Math.min(1.15, Math.max(0.85, (meta.speed || 100) / 100)); u.pitch = 1; var nv = pickNaturalVoice(meta.lang); if (nv) u.voice = nv;
+      var isYueFb = /^(yue|zh-hk)/i.test(meta.lang || "");
+      var nv = pickNaturalVoice(meta.lang);
+      if (isYueFb && !nv) { ttsToast("当前设备没有可用的粤语语音，未改用普通话朗读"); el.dispatchEvent(new Event("ended")); return; }
+      u.lang = isYueFb ? (nv.lang || "zh-HK") : meta.lang === "en" ? ((window.__voiceCtl && window.__voiceCtl.accent()) || "en-US") : ({ zh: "zh-CN", ja: "ja-JP", ko: "ko-KR" }[meta.lang] || meta.lang);
+      u.rate = Math.min(1.15, Math.max(0.85, (meta.speed || 100) / 100)); u.pitch = 1; if (nv) u.voice = nv;
       var done = false;
       u.onstart = function () { if (gen === el.__ttsGen) el.dispatchEvent(new Event("playing")); };
       u.onend = u.onerror = function () { if (!done && gen === el.__ttsGen) { done = true; el.dispatchEvent(new Event("ended")); } };
@@ -1030,6 +1075,16 @@
     synthesizeSpeech: async function (a) {
       var text = (a && a.text || "").trim();
       if (!text) return { ok: false, audioBase64: "", mimeType: "", error: "empty text" };
+      if (/^(yue|zh-hk)/i.test((a && a.lang) || "")) {
+        /* Cantonese: speak with a real Cantonese system voice, or fail
+           honestly. Never return Mandarin (Baidu lan=zh) audio as Cantonese. */
+        var tm = window.TTSManager;
+        var cv = tm && tm.getCantoneseVoice ? tm.getCantoneseVoice() : null;
+        if (!cv) return { ok: false, audioBase64: "", mimeType: "", error: "当前设备没有可用的粤语语音，粤语朗读不可用（未用普通话代替）" };
+        if (window.__echoGuard) window.__echoGuard.noteSpoken(text);
+        tm.speak(text, "yue");
+        return { ok: true, audioBase64: SILENT_MP3_B64, mimeType: "audio/mpeg", error: "", voice: cv };
+      }
       var meta = makeMeta(text, a.lang, a.speed); ttsQueue.push(meta);
       if (window.__echoGuard) window.__echoGuard.noteSpoken(text);
       try { var pre = new Audio(); pre.referrerPolicy = "no-referrer"; pre.preload = "auto"; pre.src = meta.url; pre.load(); } catch (e) {}
@@ -1201,8 +1256,41 @@
     if (ttsLog.length > 100) ttsLog = ttsLog.slice(-100);
     save("tts-log", ttsLog);
   }
+
+  /* Cantonese naturalness: copied written Chinese (書面語) read aloud
+     verbatim sounds robotic. For TTS only (display text unchanged),
+     convert common written forms to spoken Cantonese, strip markdown/
+     emoji/links, keep longer intonation chunks and punctuation pauses. */
+  function cleanForSpeech(text){
+    return String(text||"")
+      .replace(/https?:\/\/\S+/g,"")
+      .replace(/[#>*_`~|]/g,"")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,"")
+      .replace(/\s+/g," ").trim();
+  }
+  var SPOKEN_YUE=[["我们","我哋"],["我們","我哋"],["你们","你哋"],["你們","你哋"],["他们","佢哋"],["他們","佢哋"],["她们","佢哋"],["她們","佢哋"],
+    ["什麼","乜嘢"],["什么","乜嘢"],["為什麼","點解"],["为什么","點解"],["怎麼","點"],["怎么","點"],["現在","而家"],["现在","而家"],
+    ["今天","今日"],["明天","聽日"],["昨天","琴日"],["沒有","冇"],["没有","冇"],["不是","唔係"],["不知道","唔知"],["不要","唔好"],
+    ["謝謝你","唔該你"],["谢谢你","唔該你"],["謝謝","唔該"],["谢谢","唔該"],["多少錢","幾多錢"],["多少钱","幾多錢"],
+    ["這裡","呢度"],["这里","呢度"],["那裡","嗰度"],["那里","嗰度"],["這個","呢個"],["这个","呢個"],["那個","嗰個"],["那个","嗰個"],
+    ["是的","係嘅"],["是","係"],["的","嘅"],["了","咗"],["不","唔"],["這","呢"],["那","嗰"],["他","佢"],["她","佢"]];
+  function spokenCantonese(text){
+    var t=cleanForSpeech(text);
+    SPOKEN_YUE.slice().sort(function(a,b){return b[0].length-a[0].length}).forEach(function(p){ t=t.split(p[0]).join(p[1]); });
+    return t;
+  }
+  function speechChunks(text,isYue){
+    var src=isYue?spokenCantonese(text):cleanForSpeech(text);
+    var parts=src.match(/[^。！？!?；;\n]+[。！？!?；;]?/g)||[src];
+    var out=[];
+    parts.forEach(function(p){ p=p.trim(); if(!p)return;
+      while(p.length>120){ var cut=Math.max(p.lastIndexOf("，",120),p.lastIndexOf("、",120),p.lastIndexOf(",",120)); if(cut<40)cut=120; out.push(p.slice(0,cut+1)); p=p.slice(cut+1); }
+      if(p)out.push(p);
+    });
+    return out.map(function(t){ var pause=/[。！？!?]$/.test(t)?420:/[；;]$/.test(t)?300:/[，、,]$/.test(t)?180:260; return {text:t,pause:pause}; });
+  }
   var TTS = {
-    unlocked: false, rate: 1, voice: "", queue: [], playing: false,
+    unlocked: false, rate: 1, voice: "", queue: [], playing: false, paused: false, currentLang: "", currentText: "", __resume: null,
     audio: null, ctx: null, listeners: {},
     on: function (ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     emit: function (ev, data) { (this.listeners[ev] || []).forEach(function (f) { try { f(data); } catch (e) {} }); logTts(ev, data); },
@@ -1225,9 +1313,12 @@
          MP3. Whole sentences (no clause chopping -> no 一字一顿),
          forecast pace ~210 chars/min (rate 0.92), 320ms pause between
          sentences. Falls back to Baidu audio if synth fails to start. */
-      if (clean && /^(zh|yue)/.test(lang || "") && window.speechSynthesis) {
-        this.speakNatural(clean, lang);
-        return;
+      if (clean && /^(zh|yue)/.test(lang || "")) {
+        if (!window.speechSynthesis) {
+          if (/^(yue|zh-hk)/i.test(lang || "")) { this.emit("cantonese-unavailable", { lang: lang, reason: "no-speech-synthesis" }); ttsToast("当前设备没有可用的粤语语音，未改用普通话朗读"); return { ok: false, engine: "none", lang: lang, error: "cantonese-voice-unavailable" }; }
+        } else {
+          return this.speakNatural(clean, lang);
+        }
       }
       var segs = chunks(clean, 90).filter(Boolean);
       segs.forEach(function (s) { TTS.queue.push({ text: s, lang: lang || "en" }); });
@@ -1240,48 +1331,68 @@
       try { speechSynthesis.cancel(); } catch (e) {}
       if (this.audio) { try { this.audio.pause(); } catch (e) {} }
       this.queue = []; this.playing = true;
-      var parts = text.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [text];
-      var sentences = [];
-      parts.forEach(function (p) {
-        p = p.trim(); if (!p) return;
-        while (p.length > 70) { var cut = Math.max(p.lastIndexOf("，", 70), p.lastIndexOf("、", 70)); if (cut < 20) cut = 70; sentences.push(p.slice(0, cut + 1)); p = p.slice(cut + 1); }
-        if (p) sentences.push(p);
-      });
+      var isYueEarly = /^(yue|zh-hk)/i.test(lang || "");
+      var chunks2 = speechChunks(text, isYueEarly);
+      var sentences = chunks2.map(function(c){return c.text;});
       this.emit("queued", { segments: sentences.length, len: text.length, lang: lang, engine: "system-natural" });
-      var voice = pickNaturalVoice("zh");
+      var isYue = /^(yue|zh-hk)/i.test(lang || "");
+      var voice = isYue ? pickCantoneseVoice() : pickNaturalVoice("zh");
+      if (isYue && !voice) {
+        /* Hard stop: no Cantonese voice -> report unavailable.
+           Falling back to Mandarin here was the original bug. */
+        this.playing = false;
+        this.emit("cantonese-unavailable", { lang: lang, reason: "no-cantonese-voice", voices: (speechSynthesis.getVoices() || []).map(function (v) { return { name: v.name, lang: v.lang }; }) });
+        ttsToast("当前设备没有可用的粤语语音，请在系统设置中下载粤语（香港）语音后再试。未改用普通话朗读。");
+        return { ok: false, engine: "none", lang: lang, voice: null, error: "cantonese-voice-unavailable" };
+      }
       var started = false, fellBack = false;
       var fallback = function () {
         if (fellBack || gen !== self.__synthGen) return;
         fellBack = true;
         try { speechSynthesis.cancel(); } catch (e) {}
         self.playing = false;
+        if (isYue) {
+          /* Cantonese synth failed to start: report, do NOT queue Mandarin audio. */
+          self.emit("cantonese-unavailable", { lang: lang, reason: "synth-failed-to-start", voice: voiceInfo(voice) });
+          ttsToast("粤语语音启动失败，未改用普通话朗读");
+          return;
+        }
         self.emit("natural-fallback", { lang: lang });
         chunks(text, 90).filter(Boolean).forEach(function (s) { TTS.queue.push({ text: s, lang: lang }); });
         self.pump();
       };
       var watchdog = setTimeout(function () { if (!started) fallback(); }, 2500);
       var i = 0;
+      self.paused = false; self.currentLang = lang; self.currentText = text;
       var next = function () {
         if (gen !== self.__synthGen || fellBack) return;
-        if (i >= sentences.length) { clearTimeout(watchdog); self.playing = false; self.emit("ended", {}); return; }
-        var u = new SpeechSynthesisUtterance(sentences[i++]);
-        u.lang = "zh-CN";
-        try { if (voice && /^zh/i.test(voice.lang || "")) u.voice = voice; } catch (e) {}
-        u.rate = Math.min(1.1, Math.max(0.8, 0.92 * (self.rate || 1)));
+        if (i >= sentences.length) { clearTimeout(watchdog); self.playing = false; self.paused = false; self.currentLang = ""; self.emit("ended", {}); return; }
+        var curIdx = i; var u = new SpeechSynthesisUtterance(sentences[i++]); self.__curIdx = curIdx;
+        u.lang = isYue ? (voice.lang || "zh-HK") : "zh-CN";
+        try { if (voice) u.voice = voice; } catch (e) {}
+        u.rate = isYue ? Math.min(1.15, Math.max(0.8, (self.cantoneseRate || 1) * (self.rate || 1))) : Math.min(1.1, Math.max(0.8, 0.92 * (self.rate || 1)));
         u.pitch = 1;
-        u.onstart = function () { started = true; clearTimeout(watchdog); self.emit("playing", { lang: lang, engine: "system-natural" }); };
-        u.onend = function () { setTimeout(next, 320); };
+        u.onstart = function () { started = true; clearTimeout(watchdog); self.emit("playing", { lang: lang, engine: isYue ? "system-cantonese" : "system-mandarin", voice: voiceInfo(voice), utteranceLang: u.lang }); };
+        u.onend = function () { if (self.paused) return; setTimeout(next, chunks2[curIdx] ? chunks2[curIdx].pause : 300); };
         u.onerror = function (e) {
           if (e && (e.error === "interrupted" || e.error === "canceled")) return;
           if (!started) fallback(); else setTimeout(next, 200);
         };
         try { speechSynthesis.speak(u); } catch (e) { fallback(); }
       };
+      self.__resume = function () { i = self.__curIdx || 0; self.paused = false; self.playing = true; started = true; next(); };
       next();
+      return { ok: true, engine: isYue ? "system-cantonese" : "system-mandarin", lang: isYue ? (voice.lang || "zh-HK") : "zh-CN", voice: voiceInfo(voice) };
     },
     pump: function () {
       if (this.playing || !this.queue.length) return;
-      var item = this.queue.shift(); this.playing = true;
+      var item = this.queue.shift();
+      if (/^(yue|zh-hk)/i.test(item.lang || "")) {
+        this.emit("cantonese-unavailable", { lang: item.lang, reason: "cloud-audio-refused" });
+        ttsToast("当前设备没有可用的粤语语音，未改用普通话朗读");
+        this.pump(); return;
+      }
+      this.playing = true;
       if (!this.audio) { this.audio = new Audio(); this.audio.referrerPolicy = "no-referrer"; }
       var self = this;
       this.audio.onplaying = function () { self.emit("playing", { lang: item.lang, len: item.text.length }); };
@@ -1291,12 +1402,44 @@
       var p = this.audio.play();
       if (p) p.catch(function (e) { self.playing = false; self.emit("play-rejected", { name: e && e.name }); });
     },
-    stop: function () { this.__synthGen = (this.__synthGen || 0) + 1; this.queue = []; this.playing = false; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
-    pause: function () { if (this.audio) this.audio.pause(); },
-    resume: function () { if (this.audio) this.audio.play(); },
+    stop: function () { this.__synthGen = (this.__synthGen || 0) + 1; this.queue = []; this.playing = false; this.paused = false; this.currentLang = ""; this.__resume = null; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
+    pause: function () {
+      if (!this.playing || this.paused) return { ok: false, action: "noop" };
+      this.paused = true;
+      /* iOS Safari speechSynthesis.pause() is unreliable; cancel the
+         current utterance and remember the sentence index so resume
+         re-speaks that sentence. Works for Mandarin and Cantonese. */
+      try { speechSynthesis.cancel(); } catch (e) {}
+      if (this.audio) this.audio.pause();
+      this.emit("paused", { lang: this.currentLang });
+      return { ok: true, action: "paused", lang: this.currentLang };
+    },
+    resume: function () {
+      if (!this.paused) return { ok: false, action: "noop" };
+      if (this.__resume) { this.__resume(); this.emit("resumed", { lang: this.currentLang }); return { ok: true, action: "resumed", lang: this.currentLang }; }
+      this.paused = false; if (this.audio) this.audio.play();
+      this.emit("resumed", { lang: this.currentLang });
+      return { ok: true, action: "resumed", lang: this.currentLang };
+    },
+    toggle: function (text, lang) {
+      var same = this.currentLang && String(lang||"").slice(0,2) === String(this.currentLang).slice(0,2) || (this.currentLang && /^(yue|zh-hk)/i.test(lang||"") && /^(yue|zh-hk)/i.test(this.currentLang));
+      if (this.playing && !this.paused && same) return this.pause();
+      if (this.paused && same) return this.resume();
+      var r = this.speak(text, lang);
+      return { ok: !r || r.ok !== false, action: "started", lang: lang, result: r };
+    },
+    getState: function () { return { playing: this.playing, paused: this.paused, lang: this.currentLang }; },
+    cantoneseRate: (function(){ try { var v = parseFloat(localStorage.getItem("cantonese-rate")); return (v>=0.8&&v<=1.15)?v:1; } catch(e){ return 1; } })(),
+    setCantoneseRate: function (r) { this.cantoneseRate = Math.min(1.15, Math.max(0.8, r || 1)); try { localStorage.setItem("cantonese-rate", String(this.cantoneseRate)); } catch(e){} return this.cantoneseRate; },
+    __prosody: { spokenCantonese: spokenCantonese, speechChunks: speechChunks, cleanForSpeech: cleanForSpeech },
     setRate: function (r) { this.rate = Math.min(2, Math.max(0.5, r || 1)); if (this.audio) this.audio.playbackRate = this.rate; },
     setVoice: function (v) { this.voice = v || ""; },
-    getVoices: function () { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(function (v) { return { name: v.name, lang: v.lang }; }); },
+    getVoices: function () { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(voiceInfo); },
+    getCantoneseVoice: function () { return voiceInfo(pickCantoneseVoice()); },
+    getMandarinVoice: function () { return voiceInfo(pickNaturalVoice("zh")); },
+    isCantoneseVoice: isCantoneseVoice,
+    speakCantonese: function (text) { return this.speak(text, "yue"); },
+    speakMandarin: function (text) { return this.speak(text, "zh"); },
     getStatus: function () { return { unlocked: this.unlocked, playing: this.playing, queued: this.queue.length, rate: this.rate, voice: this.voice, log: ttsLog.slice(-20) }; }
   };
   window.TTSManager = TTS;
