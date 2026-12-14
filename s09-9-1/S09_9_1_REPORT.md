@@ -2,7 +2,7 @@
 等待GPT独立审查，不宣布通过。未改正式gh-pages，未部署，未合并，未联系机构/个人，未招募，未发新邮件，未付费算力。
 
 基线 s09-9-national-lexical b480b932403602ac3e4b425bf2547820852341e4
-分支 s09-9-1-ingest-repro（HEAD见提交后报告）
+分支 s09-9-1-ingest-repro
 
 ## 正式入库（实际文件，非仅报告）
 三源均为CC-BY-4.0，raw/保留forms/languages/parameters/LICENSE/README/metadata，clean/为规范化JSONL，ATTRIBUTION.md保留署名。
@@ -16,7 +16,7 @@
 scripts/download_and_clean.py 仓库相对路径，一键下载/复用raw并生成clean+manifest.json。
 scripts/validate.py 断言行数18059/4302/2789、总25150、forms SHA256、LICENSE存在、JSONL字段与license，失败非零退出。
 本地实跑：download_and_clean OK total 25150；validate 三源PASS，VALIDATION PASS。
-.github/workflows/s09-9-1-validate.yml 已配置push到本分支自动运行（Actions运行链接待推送后核）。
+GitHub Actions工作流未能提交：当前令牌无workflow权限，tree创建返回404；已移除工作流文件，Actions运行记录无，不冒充。本地校验日志如上。
 
 ## 桂南平话专项（仍0）
 实际搜索3组：桂南/南宁平话词表许可、横县/宾阳/邕宁语料、Guinan Pinghua dataset。
