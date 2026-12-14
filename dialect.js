@@ -73,7 +73,11 @@ function open(){
   document.getElementById("dWords").innerHTML='<div style="color:#94a3b8;font-size:13px;margin-bottom:8px">常用词（点选填入）· 共 '+Object.keys(d[2]).length+' 条</div>'+words;
   p.querySelectorAll(".dWord").forEach(function(b){b.onclick=function(){document.getElementById("dIn").value=b.dataset.w;document.getElementById("dGo").click();};});}
  renderWords();
- document.getElementById("dLang").onchange=renderWords;
+ /* S09.9.3: formal-page lexical integration (lazy; index loads on demand).
+    Failure here must never break sentence translation / vision / OCR. */
+ (function(){function attachLex(){try{p.__lexHandle=window.DialectLexical.attach(p,function(){return document.getElementById("dLang").value});}catch(e){}}
+  if(window.DialectLexical)attachLex();else{var ls=document.createElement("script");ls.src="./s09-9-3/dialect-lexical.js";ls.onload=attachLex;ls.onerror=function(){};document.body.appendChild(ls);}})();
+ document.getElementById("dLang").onchange=function(){renderWords();if(p.__lexHandle)p.__lexHandle.syncFromPage();};
  document.getElementById("dClose").onclick=function(){stopMic();p.style.display="none"};
  document.getElementById("dSample").onclick=function(){document.getElementById("dIn").value="你好，今天吃饭了吗？这个多少钱？谢谢你，明天见。";document.getElementById("dGo").click();};
  document.getElementById("dSpeak").onclick=function(){var t=document.getElementById("dOut").textContent;if(window.TTSManager)window.TTSManager.speak(t,"zh");else{var u=new SpeechSynthesisUtterance(t);u.lang="zh-CN";speechSynthesis.speak(u);}};
@@ -84,6 +88,8 @@ function open(){
   if(dir==="toDialect"||dir==="toMandarin"){var r=convert(text,key,dir);out.textContent=r.text;window.__dialectSpeak(r.text,"zh");meta.textContent="词库命中 "+r.hit+" 处 · "+DIALECTS[key][0]+"词库共 "+r.total+" 条。未命中的词保留原文。"+(DIALECTS[key][3]||"");}
   else if(dir==="dialectToEn"){var m=convert(text,key,"toMandarin");var en=await translateAPI(m.text,"zh-CN","en");out.textContent=en||"翻译接口暂时不可用";if(en)window.__dialectSpeak(en,"en");meta.textContent="先经词库转普通话："+m.text+"，再经翻译接口转英文。";}
   else{var zh=await translateAPI(text,"en","zh-CN");if(!zh){out.textContent="翻译接口暂时不可用";return}var r2=convert(zh,key,"toDialect");out.textContent=r2.text;window.__dialectSpeak(r2.text,"zh");meta.textContent="先经翻译接口转普通话："+zh+"，再经词库转方言，命中 "+r2.hit+" 处。";}
+  /* S09.9.3 auxiliary lexical candidates (word-level only, not sentence translation) */
+  if(window.DialectLexical)window.DialectLexical.showAuxiliary(p,text,key);
  };
 }
 function init(){
