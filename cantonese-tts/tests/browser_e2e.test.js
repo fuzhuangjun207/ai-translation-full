@@ -73,6 +73,7 @@ async function openPanel(page, base) {
       { name: 'Mei-Jia', lang: 'zh-TW', voiceURI: 'meijia', localService: true },
     ]));
     await openPanel(page, base);
+    await page.evaluate(()=>{const a=document.getElementById('dLang');a.value='cantonese';a.dispatchEvent(new Event('change',{bubbles:true}))}); // S09.9.3.5: button follows selected dialect
     const statusA = await page.textContent('#dTtsStatus');
     check('A status shows Mandarin + Cantonese voices', /Ting-Ting（zh-CN）/.test(statusA) && /Sin-ji（zh-HK）/.test(statusA), statusA);
     check('A Cantonese button enabled label', (await page.textContent('#dSpeakYue')).trim() === '广州粤语朗读', await page.textContent('#dSpeakYue'));
@@ -125,6 +126,7 @@ async function openPanel(page, base) {
       { name: 'Ting-Ting', lang: 'zh-CN', voiceURI: 'tingting', localService: true },
     ]));
     await openPanel(page, base);
+    await page.evaluate(()=>{const a=document.getElementById('dLang');a.value='cantonese';a.dispatchEvent(new Event('change',{bubbles:true}))}); // S09.9.3.5: button follows selected dialect
     const statusB = await page.textContent('#dTtsStatus');
     check('B status honestly reports no Cantonese voice', /粤语声线：未检测到/.test(statusB) && /不会用普通话代替/.test(statusB), statusB);
     check('B Cantonese button labelled 不可用', /不可用/.test(await page.textContent('#dSpeakYue')), await page.textContent('#dSpeakYue'));

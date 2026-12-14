@@ -137,7 +137,7 @@ async function openDialectPanel(page) {
       await c.route('**/lexical-retrieval.js', r => r.abort());
     }, /加载失败.*retriever load failed/);
     await failureScenario('dialect-lexical module load fail', async c => {
-      await c.route('**/s09-9-3/dialect-lexical.js', r => r.abort());
+      await c.route('**/s09-9-3/dialect-lexical.js*', r => r.abort());
     }, /no lexical box/);
   } finally { await browser.close(); server.close(); }
   const passed = rows.filter(r => r.ok).length;
