@@ -34,7 +34,7 @@ function open(){
  +'<label style="font-size:13px;color:var(--dim,#41617e)">方言</label><select id="dLang" style="width:100%;padding:12px;border-radius:12px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));margin:6px 0 12px">'+opts+'</select>'
  +'<label style="font-size:13px;color:var(--dim,#41617e)">方向</label><select id="dDir" style="width:100%;padding:12px;border-radius:12px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));margin:6px 0 12px"><option value="toDialect">普通话 → 方言</option><option value="toMandarin">方言 → 普通话</option><option value="dialectToEn">方言 → 英文</option><option value="enToDialect">英文 → 方言</option></select>'
  +'<textarea id="dIn" placeholder="输入要翻译的话，如：你好，吃饭了吗，多少钱" style="width:100%;box-sizing:border-box;min-height:110px;padding:14px;border-radius:16px;background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));font-size:17px"></textarea>'
- +'<div style="display:flex;gap:10px;margin:12px 0;flex-wrap:wrap"><button id="dGo" style="background:var(--accent,#1f6fae);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700">翻译</button><button id="dSpeakZh" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">普通话朗读</button><button id="dSpeakYue" style="background:var(--success,#17805f);color:#fff;border:0;border-radius:999px;padding:12px 22px">方言朗读</button><button id="dSample" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">示例短句</button></div>'
+ +'<div style="display:flex;gap:10px;margin:12px 0;flex-wrap:wrap"><button id="dGo" style="background:var(--accent,#1f6fae);color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700">翻译</button><button id="dSpeakZh" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">普通话朗读</button><button id="dSpeakYue" style="background:var(--success,#17805f);color:#fff;border:0;border-radius:999px;padding:12px 22px">方言朗读</button><button id="dSpeakStop" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">⏹ 停止</button><span style="align-self:center;font-size:13px">粤语语速</span><button class="dRate" data-rate="0.9" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:10px 14px">慢</button><button class="dRate" data-rate="1" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:10px 14px">自然</button><button class="dRate" data-rate="1.08" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:10px 14px">快</button><button id="dSample" style="background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:12px 22px">示例短句</button></div>'
   +'<details id="dVoiceDiagWrap" style="margin:0 0 10px;background:var(--surface,#fbfdfe);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:12px;padding:10px 12px"><summary style="font-size:13px;font-weight:700;cursor:pointer">系统语音列表诊断（截图发给开发者）</summary><div id="dVoiceDiag" style="font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all;margin-top:8px">正在枚举系统语音…</div><button id="dVoiceDiagBtn" style="margin-top:8px;background:var(--surface-alt,#d8eaf4);color:var(--text,#14304a);border:0;border-radius:999px;padding:8px 16px">重新枚举语音</button></details>'
 +'<div id="dTtsStatus" style="color:var(--dim,#41617e);font-size:13px;margin:0 0 10px;line-height:1.6">正在检测本机普通话 / 粤语语音…</div>'
  +'<div id="dOut" style="background:var(--surface,#fbfdfe);color:var(--text,#14304a);border:1px solid var(--border,rgba(61,124,168,.35));border-radius:16px;padding:16px;min-height:70px;font-size:19px;line-height:1.7;white-space:pre-wrap">译文会出现在这里</div>'
@@ -78,7 +78,7 @@ function open(){
  /* S09.9.3: formal-page lexical integration (lazy; index loads on demand).
     Failure here must never break sentence translation / vision / OCR. */
  (function(){function attachLex(){try{p.__lexHandle=window.DialectLexical.attach(p,function(){return document.getElementById("dLang").value});}catch(e){}}
-  if(window.DialectLexical)attachLex();else{var ls=document.createElement("script");ls.src="./s09-9-3/dialect-lexical.js?v=79";ls.onload=attachLex;ls.onerror=function(){};document.body.appendChild(ls);}})();
+  if(window.DialectLexical)attachLex();else{var ls=document.createElement("script");ls.src="./s09-9-3/dialect-lexical.js?v=80";ls.onload=attachLex;ls.onerror=function(){};document.body.appendChild(ls);}})();
  document.getElementById("dLang").onchange=function(){renderWords();if(p.__lexHandle)p.__lexHandle.syncFromPage();if(window.__dialectTtsStatus)window.__dialectTtsStatus();};
  document.getElementById("dDir").onchange=function(){if(window.__dialectTtsStatus)window.__dialectTtsStatus();};
  document.getElementById("dClose").onclick=function(){stopMic();p.style.display="none"};
@@ -113,6 +113,7 @@ function open(){
    el.textContent="普通话声线："+(zh?zh.name+"（"+zh.lang+"）":"未检测到系统普通话声线，将用普通话通道")
     +" · "+targetInfo
     +(extra?" "+extra:"");
+   if(window.__dialectSyncSpeakBtns)window.__dialectSyncSpeakBtns();
    return {mandarin:zh,cantonese:yue,target:tg};
   }
   window.__dialectTtsStatus=ttsStatus;
@@ -121,12 +122,38 @@ function open(){
   var vdb=document.getElementById("dVoiceDiagBtn");if(vdb)vdb.onclick=voiceDiag;
   ttsStatus();voiceDiag();
   if(window.speechSynthesis&&speechSynthesis.addEventListener)speechSynthesis.addEventListener("voiceschanged",function(){ttsStatus();voiceDiag()});
-  document.getElementById("dSpeakZh").onclick=function(){var t=window.__dialectLastResult||document.getElementById("dOut").textContent;var r=window.__dialectSpeak(t,"zh");ttsStatus(r&&r.ok?"正在用普通话声线朗读。":"普通话朗读未启动。");};
+
+  function syncSpeakBtns(){
+    var st=window.TTSManager&&window.TTSManager.getState?window.TTSManager.getState():{playing:false,paused:false,lang:""};
+    var zhBtn=document.getElementById("dSpeakZh"), yb=document.getElementById("dSpeakYue");
+    var isYue=/^(yue|zh-hk)/i.test(st.lang||""), isZh=/^zh/i.test(st.lang||"")&&!isYue;
+    if(zhBtn)zhBtn.textContent=st.paused&&isZh?"▶ 继续朗读":(st.playing&&isZh?"⏸ 暂停朗读":"普通话朗读");
+    if(yb&&speakTarget().kind==="cantonese")yb.textContent=st.paused&&isYue?"▶ 继续粤语朗读":(st.playing&&isYue?"⏸ 暂停粤语朗读":(window.TTSManager&&window.TTSManager.getCantoneseVoice&&window.TTSManager.getCantoneseVoice()?"广州粤语朗读":"广州粤语朗读（不可用）"));
+  }
+  window.__dialectSyncSpeakBtns=syncSpeakBtns;
+  if(window.TTSManager&&window.TTSManager.on){["playing","paused","resumed","ended","stopped"].forEach(function(ev){window.TTSManager.on(ev,function(){syncSpeakBtns();});});}
+  function toggleSpeak(t,lang,label){
+    if(window.TTSManager&&window.TTSManager.toggle){
+      if(window.TTSManager.initFromGesture)window.TTSManager.initFromGesture();
+      var r=window.TTSManager.toggle(t,lang);
+      syncSpeakBtns();
+      if(r.action==="paused")ttsStatus(label+"已暂停，点继续朗读接着读。");
+      else if(r.action==="resumed")ttsStatus(label+"继续朗读。");
+      else if(r.ok)ttsStatus("正在用"+label+"声线朗读，再点一次暂停。");
+      else ttsStatus(label+"朗读不可用，未改用其他声线代替。");
+      return r;
+    }
+    return window.__dialectSpeak(t,lang);
+  }
+  var stopBtn=document.getElementById("dSpeakStop");
+  if(stopBtn)stopBtn.onclick=function(){if(window.TTSManager)window.TTSManager.stop();syncSpeakBtns();ttsStatus("朗读已停止。");};
+  Array.prototype.forEach.call(document.querySelectorAll(".dRate"),function(b){b.onclick=function(){var r=parseFloat(b.getAttribute("data-rate"));if(window.TTSManager&&window.TTSManager.setCantoneseRate)window.TTSManager.setCantoneseRate(r);ttsStatus("粤语语速已设为"+b.textContent+"（"+r+"），下次朗读生效。");};});
+  document.getElementById("dSpeakZh").onclick=function(){var t=window.__dialectLastResult||document.getElementById("dOut").textContent;toggleSpeak(t,"zh","普通话");};
   document.getElementById("dSpeakYue").onclick=function(){var tg=speakTarget();var t=window.__dialectLastResult||document.getElementById("dOut").textContent;
    if(tg.kind==="unavailable"){ttsStatus(dialectName(tg.key)+"语音暂不可用，未改用普通话朗读。");return;}
-   if(tg.kind==="mandarin"){var r0=window.__dialectSpeak(t,"zh");ttsStatus(r0&&r0.ok?"正在用普通话声线朗读。":"普通话朗读未启动。");return;}
+   if(tg.kind==="mandarin"){toggleSpeak(t,"zh","普通话");return;}
    if(tg.kind==="english"){var r1=window.__dialectSpeak(t,"en");ttsStatus(r1&&r1.ok?"正在用英文声线朗读。":"英文朗读未启动。");return;}
-   var r=window.__dialectSpeak(t,"yue");if(r&&r.ok)ttsStatus("正在用粤语声线 "+(r.voice?r.voice.name+"（"+r.voice.lang+"）":r.lang)+" 朗读。");else ttsStatus("广州粤语朗读不可用：当前设备没有可用的粤语语音，未改用普通话朗读。");};
+   toggleSpeak(t,"yue","广州粤语");};
  document.getElementById("dGo").onclick=async function(){
   var text=document.getElementById("dIn").value.trim();if(!text)return;
   var key=document.getElementById("dLang").value,dir=document.getElementById("dDir").value,out=document.getElementById("dOut"),meta=document.getElementById("dMeta");

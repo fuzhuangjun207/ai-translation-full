@@ -1256,8 +1256,41 @@
     if (ttsLog.length > 100) ttsLog = ttsLog.slice(-100);
     save("tts-log", ttsLog);
   }
+
+  /* Cantonese naturalness: copied written Chinese (書面語) read aloud
+     verbatim sounds robotic. For TTS only (display text unchanged),
+     convert common written forms to spoken Cantonese, strip markdown/
+     emoji/links, keep longer intonation chunks and punctuation pauses. */
+  function cleanForSpeech(text){
+    return String(text||"")
+      .replace(/https?:\/\/\S+/g,"")
+      .replace(/[#>*_`~|]/g,"")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,"")
+      .replace(/\s+/g," ").trim();
+  }
+  var SPOKEN_YUE=[["我们","我哋"],["我們","我哋"],["你们","你哋"],["你們","你哋"],["他们","佢哋"],["他們","佢哋"],["她们","佢哋"],["她們","佢哋"],
+    ["什麼","乜嘢"],["什么","乜嘢"],["為什麼","點解"],["为什么","點解"],["怎麼","點"],["怎么","點"],["現在","而家"],["现在","而家"],
+    ["今天","今日"],["明天","聽日"],["昨天","琴日"],["沒有","冇"],["没有","冇"],["不是","唔係"],["不知道","唔知"],["不要","唔好"],
+    ["謝謝你","唔該你"],["谢谢你","唔該你"],["謝謝","唔該"],["谢谢","唔該"],["多少錢","幾多錢"],["多少钱","幾多錢"],
+    ["這裡","呢度"],["这里","呢度"],["那裡","嗰度"],["那里","嗰度"],["這個","呢個"],["这个","呢個"],["那個","嗰個"],["那个","嗰個"],
+    ["是的","係嘅"],["是","係"],["的","嘅"],["了","咗"],["不","唔"],["這","呢"],["那","嗰"],["他","佢"],["她","佢"]];
+  function spokenCantonese(text){
+    var t=cleanForSpeech(text);
+    SPOKEN_YUE.slice().sort(function(a,b){return b[0].length-a[0].length}).forEach(function(p){ t=t.split(p[0]).join(p[1]); });
+    return t;
+  }
+  function speechChunks(text,isYue){
+    var src=isYue?spokenCantonese(text):cleanForSpeech(text);
+    var parts=src.match(/[^。！？!?；;\n]+[。！？!?；;]?/g)||[src];
+    var out=[];
+    parts.forEach(function(p){ p=p.trim(); if(!p)return;
+      while(p.length>120){ var cut=Math.max(p.lastIndexOf("，",120),p.lastIndexOf("、",120),p.lastIndexOf(",",120)); if(cut<40)cut=120; out.push(p.slice(0,cut+1)); p=p.slice(cut+1); }
+      if(p)out.push(p);
+    });
+    return out.map(function(t){ var pause=/[。！？!?]$/.test(t)?420:/[；;]$/.test(t)?300:/[，、,]$/.test(t)?180:260; return {text:t,pause:pause}; });
+  }
   var TTS = {
-    unlocked: false, rate: 1, voice: "", queue: [], playing: false,
+    unlocked: false, rate: 1, voice: "", queue: [], playing: false, paused: false, currentLang: "", currentText: "", __resume: null,
     audio: null, ctx: null, listeners: {},
     on: function (ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     emit: function (ev, data) { (this.listeners[ev] || []).forEach(function (f) { try { f(data); } catch (e) {} }); logTts(ev, data); },
@@ -1298,13 +1331,9 @@
       try { speechSynthesis.cancel(); } catch (e) {}
       if (this.audio) { try { this.audio.pause(); } catch (e) {} }
       this.queue = []; this.playing = true;
-      var parts = text.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [text];
-      var sentences = [];
-      parts.forEach(function (p) {
-        p = p.trim(); if (!p) return;
-        while (p.length > 70) { var cut = Math.max(p.lastIndexOf("，", 70), p.lastIndexOf("、", 70)); if (cut < 20) cut = 70; sentences.push(p.slice(0, cut + 1)); p = p.slice(cut + 1); }
-        if (p) sentences.push(p);
-      });
+      var isYueEarly = /^(yue|zh-hk)/i.test(lang || "");
+      var chunks2 = speechChunks(text, isYueEarly);
+      var sentences = chunks2.map(function(c){return c.text;});
       this.emit("queued", { segments: sentences.length, len: text.length, lang: lang, engine: "system-natural" });
       var isYue = /^(yue|zh-hk)/i.test(lang || "");
       var voice = isYue ? pickCantoneseVoice() : pickNaturalVoice("zh");
@@ -1334,22 +1363,24 @@
       };
       var watchdog = setTimeout(function () { if (!started) fallback(); }, 2500);
       var i = 0;
+      self.paused = false; self.currentLang = lang; self.currentText = text;
       var next = function () {
         if (gen !== self.__synthGen || fellBack) return;
-        if (i >= sentences.length) { clearTimeout(watchdog); self.playing = false; self.emit("ended", {}); return; }
-        var u = new SpeechSynthesisUtterance(sentences[i++]);
+        if (i >= sentences.length) { clearTimeout(watchdog); self.playing = false; self.paused = false; self.currentLang = ""; self.emit("ended", {}); return; }
+        var curIdx = i; var u = new SpeechSynthesisUtterance(sentences[i++]); self.__curIdx = curIdx;
         u.lang = isYue ? (voice.lang || "zh-HK") : "zh-CN";
         try { if (voice) u.voice = voice; } catch (e) {}
-        u.rate = Math.min(1.1, Math.max(0.8, 0.92 * (self.rate || 1)));
+        u.rate = isYue ? Math.min(1.15, Math.max(0.8, (self.cantoneseRate || 1) * (self.rate || 1))) : Math.min(1.1, Math.max(0.8, 0.92 * (self.rate || 1)));
         u.pitch = 1;
         u.onstart = function () { started = true; clearTimeout(watchdog); self.emit("playing", { lang: lang, engine: isYue ? "system-cantonese" : "system-mandarin", voice: voiceInfo(voice), utteranceLang: u.lang }); };
-        u.onend = function () { setTimeout(next, 320); };
+        u.onend = function () { if (self.paused) return; setTimeout(next, chunks2[curIdx] ? chunks2[curIdx].pause : 300); };
         u.onerror = function (e) {
           if (e && (e.error === "interrupted" || e.error === "canceled")) return;
           if (!started) fallback(); else setTimeout(next, 200);
         };
         try { speechSynthesis.speak(u); } catch (e) { fallback(); }
       };
+      self.__resume = function () { i = self.__curIdx || 0; self.paused = false; self.playing = true; started = true; next(); };
       next();
       return { ok: true, engine: isYue ? "system-cantonese" : "system-mandarin", lang: isYue ? (voice.lang || "zh-HK") : "zh-CN", voice: voiceInfo(voice) };
     },
@@ -1371,9 +1402,36 @@
       var p = this.audio.play();
       if (p) p.catch(function (e) { self.playing = false; self.emit("play-rejected", { name: e && e.name }); });
     },
-    stop: function () { this.__synthGen = (this.__synthGen || 0) + 1; this.queue = []; this.playing = false; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
-    pause: function () { if (this.audio) this.audio.pause(); },
-    resume: function () { if (this.audio) this.audio.play(); },
+    stop: function () { this.__synthGen = (this.__synthGen || 0) + 1; this.queue = []; this.playing = false; this.paused = false; this.currentLang = ""; this.__resume = null; if (this.audio) this.audio.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); this.emit("stopped", {}); },
+    pause: function () {
+      if (!this.playing || this.paused) return { ok: false, action: "noop" };
+      this.paused = true;
+      /* iOS Safari speechSynthesis.pause() is unreliable; cancel the
+         current utterance and remember the sentence index so resume
+         re-speaks that sentence. Works for Mandarin and Cantonese. */
+      try { speechSynthesis.cancel(); } catch (e) {}
+      if (this.audio) this.audio.pause();
+      this.emit("paused", { lang: this.currentLang });
+      return { ok: true, action: "paused", lang: this.currentLang };
+    },
+    resume: function () {
+      if (!this.paused) return { ok: false, action: "noop" };
+      if (this.__resume) { this.__resume(); this.emit("resumed", { lang: this.currentLang }); return { ok: true, action: "resumed", lang: this.currentLang }; }
+      this.paused = false; if (this.audio) this.audio.play();
+      this.emit("resumed", { lang: this.currentLang });
+      return { ok: true, action: "resumed", lang: this.currentLang };
+    },
+    toggle: function (text, lang) {
+      var same = this.currentLang && String(lang||"").slice(0,2) === String(this.currentLang).slice(0,2) || (this.currentLang && /^(yue|zh-hk)/i.test(lang||"") && /^(yue|zh-hk)/i.test(this.currentLang));
+      if (this.playing && !this.paused && same) return this.pause();
+      if (this.paused && same) return this.resume();
+      var r = this.speak(text, lang);
+      return { ok: !r || r.ok !== false, action: "started", lang: lang, result: r };
+    },
+    getState: function () { return { playing: this.playing, paused: this.paused, lang: this.currentLang }; },
+    cantoneseRate: (function(){ try { var v = parseFloat(localStorage.getItem("cantonese-rate")); return (v>=0.8&&v<=1.15)?v:1; } catch(e){ return 1; } })(),
+    setCantoneseRate: function (r) { this.cantoneseRate = Math.min(1.15, Math.max(0.8, r || 1)); try { localStorage.setItem("cantonese-rate", String(this.cantoneseRate)); } catch(e){} return this.cantoneseRate; },
+    __prosody: { spokenCantonese: spokenCantonese, speechChunks: speechChunks, cleanForSpeech: cleanForSpeech },
     setRate: function (r) { this.rate = Math.min(2, Math.max(0.5, r || 1)); if (this.audio) this.audio.playbackRate = this.rate; },
     setVoice: function (v) { this.voice = v || ""; },
     getVoices: function () { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(voiceInfo); },
